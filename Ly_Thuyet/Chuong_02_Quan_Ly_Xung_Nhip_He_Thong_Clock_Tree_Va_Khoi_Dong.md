@@ -54,9 +54,9 @@ Trên sơ đồ gốc **Figure 21 – Clock tree** của tài liệu **RM0090 Re
 
 <div align="center">
 
-![Vùng Clock Enable trích từ Figure 21 RM0090](assets/ch02_v2/rm0090_fig21_crop_clock_gating.png)
+![Vùng Clock Enable trích từ Figure 21 RM0090](assets/ch02_v2/fig_02_1a_clock_gating.png)
 
-*Hình 2.1a – Các cổng cho phép xung nhịp (Clock enable / Peripheral clock enable) trích từ sơ đồ gốc RM0090 Rev 21 (Figure 21 – Clock tree, trang 218).*
+*Hình 2.1a – Các cổng cho phép xung nhịp (Clock enable / Peripheral clock enable) phỏng theo sơ đồ gốc RM0090 Rev 21 (Figure 21 – Clock tree, trang 218).*
 
 </div>
 
@@ -117,15 +117,15 @@ Bốn nguồn dao động gốc của STM32F407 nằm ở phía bên trái sơ �
 
 <div align="center">
 
-![Vùng 4 nguồn xung nhịp gốc trích từ Figure 21 RM0090](assets/ch02_v2/rm0090_fig21_crop_clock_sources.png)
+![Vùng 4 nguồn xung nhịp gốc trích từ Figure 21 RM0090](assets/ch02_v2/fig_02_2a_clock_sources.png)
 
-*Hình 2.2a – Vị trí bốn nguồn xung nhịp gốc (LSI, LSE, HSI, HSE) trích từ sơ đồ gốc RM0090 Rev 21 (Figure 21, trang 218). Lưu ý: khối trên cùng trong bản in RM0090 Rev 21 có lỗi in nhỏ ghi "LSE RC 32 kHz" nhưng nhánh ngõ ra là tín hiệu `LSI` cấp cho `IWDGCLK` và `RTCSEL`.*
+*Hình 2.2a – Vị trí bốn nguồn xung nhịp gốc (LSI, LSE, HSI, HSE) phỏng theo sơ đồ gốc RM0090 Rev 21 (Figure 21, trang 218). Lưu ý: khối trên cùng trong bản in RM0090 Rev 21 có lỗi in nhỏ ghi "LSE RC 32 kHz" nhưng nhánh ngõ ra là tín hiệu `LSI` cấp cho `IWDGCLK` và `RTCSEL`.*
 
 </div>
 
 <div align="center">
 
-![Cấu hình phần cứng HSE/LSE từ Figure 22 RM0090](assets/ch02_v2/rm0090_fig22_hse_lse_sources.png)
+![Cấu hình phần cứng HSE/LSE từ Figure 22 RM0090](assets/ch02_v2/fig_02_2b_hse_lse_sources.png)
 
 *Hình 2.2b – Sơ đồ cấu hình phần cứng hai chế độ nguồn ngoài HSE/LSE (External clock/Bypass và Crystal/ceramic resonators với tụ tải C_L1, C_L2) trích từ RM0090 Rev 21 (Figure 22, trang 220).*
 
@@ -211,9 +211,9 @@ Trên sơ đồ gốc **Figure 21 – Clock tree** của RM0090 (trang 218), vù
 
 <div align="center">
 
-![Vùng Main PLL trích từ Figure 21 RM0090](assets/ch02_v2/rm0090_fig21_crop_main_pll.png)
+![Vùng Main PLL trích từ Figure 21 RM0090](assets/ch02_v2/fig_02_3a_main_pll.png)
 
-*Hình 2.3a – Cấu trúc phần cứng khối Main PLL (`/M`, `VCO`, `×N`, `/P`, `/Q`, `PLL48CK`) trích từ sơ đồ gốc RM0090 Rev 21 (Figure 21, trang 218).*
+*Hình 2.3a – Cấu trúc phần cứng khối Main PLL (`/M`, `VCO`, `×N`, `/P`, `/Q`, `PLL48CK`) phỏng theo sơ đồ gốc RM0090 Rev 21 (Figure 21, trang 218).*
 
 </div>
 
@@ -383,7 +383,7 @@ Trước hết, ta quan sát **sơ đồ gốc toàn cảnh Cây phân phối xu
 
 <div align="center">
 
-![Sơ đồ gốc toàn cảnh Figure 21 Clock tree từ RM0090](assets/ch02_v2/rm0090_fig21_clock_tree_full.png)
+![Sơ đồ gốc toàn cảnh Figure 21 Clock tree từ RM0090](assets/ch02_v2/fig_02_5a_clock_tree_full.png)
 
 *Hình 2.5a – Sơ đồ gốc toàn cảnh Cây phân phối xung nhịp (Clock tree) cho STM32F405xx/07xx (SYSCLK tối đa 168 MHz) trích từ RM0090 Rev 21 (Figure 21, trang 218).*
 
@@ -625,7 +625,7 @@ Theo tài liệu **RM0090 Rev 21**, mạch phần cứng tạo tín hiệu Reset
 
 <div align="center">
 
-![Sơ đồ mạch Reset gốc từ Figure 20 RM0090](assets/ch02_v2/rm0090_fig20_reset_circuit.png)
+![Sơ đồ mạch Reset gốc từ Figure 20 RM0090](assets/ch02_v2/fig_02_6a_reset_circuit.png)
 
 *Hình 2.6a – Sơ đồ gốc mạch tạo tín hiệu Reset hệ thống trên STM32F405xx/07xx trích từ RM0090 Rev 21 (Figure 20, trang 216).*
 
