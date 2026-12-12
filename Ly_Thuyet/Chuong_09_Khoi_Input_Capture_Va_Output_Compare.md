@@ -1,5 +1,5 @@
 > **ĐIỀU HƯỚNG GIÁO TRÌNH STM32F407**
-> [← Chương 8: Output Compare và Điều chế độ rộng xung (PWM)](Chuong_08_Dieu_Che_Do_Rong_Xung_PWM_Va_Ung_Dung.md) | [🏠 Mục lục Giáo trình](README.md) | [Chương 10: Bộ chuyển đổi tương tự - số (ADC) và DAC →](Chuong_10_Bo_Chuyen_Doi_Tuong_Tu_So_ADC_Va_DAC.md)
+> [← Chương 8: Output Compare và Điều chế độ rộng xung (PWM)](Chuong_08_Dieu_Che_Do_Rong_Xung_PWM_Va_Ung_Dung.md) | [🏠 Mục lục Giáo trình](README.md) | [Chương 10: Tích hợp Kiến thức và Kỹ thuật Debugger →](Chuong_10_Tich_Hop_Kien_Thuc_Va_Ky_Thuat_Debugger.md)
 
 ---
 
@@ -888,7 +888,7 @@ Sinh viên thực hiện trọn vẹn 6 bài kiểm chứng phần cứng **`D9.
 ---
 
 > **ĐIỀU HƯỚNG GIÁO TRÌNH STM32F407**
-> [← Chương 8: Output Compare và Điều chế độ rộng xung (PWM)](Chuong_08_Dieu_Che_Do_Rong_Xung_PWM_Va_Ung_Dung.md) | [🏠 Mục lục Giáo trình](README.md) | [Chương 10: Bộ chuyển đổi tương tự - số (ADC) và DAC →](Chuong_10_Bo_Chuyen_Doi_Tuong_Tu_So_ADC_Va_DAC.md)
+> [← Chương 8: Output Compare và Điều chế độ rộng xung (PWM)](Chuong_08_Dieu_Che_Do_Rong_Xung_PWM_Va_Ung_Dung.md) | [🏠 Mục lục Giáo trình](README.md) | [Chương 10: Tích hợp Kiến thức và Kỹ thuật Debugger →](Chuong_10_Tich_Hop_Kien_Thuc_Va_Ky_Thuat_Debugger.md)
 
 ---
 

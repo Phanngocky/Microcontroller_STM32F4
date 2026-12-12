@@ -907,7 +907,7 @@ void App_UpdateDisplay(void) {
 | **LED 7 đoạn đa chữ số** | Loại LED (Anode chung hay Cathode chung), 7 chân đoạn `a–g`, các chân chọn `digit`, giá trị điện trở hạn dòng, số chữ số và tần số quét làm tươi (tránh nhấp nháy). | Mục quét đa LED 7 thanh (Phụ lục A) |
 | **Màn hình LCD 16×2 (4-bit)** | IC điều khiển tương thích HD44780, chân `RS`, `E`, `D4–D7`, nối `RW` xuống `GND` (chỉ ghi), nguồn cấp `5 V`, biến trở chỉnh tương phản `VO` và kiểm tra ngưỡng nhận mức logic `3,3 V`. | Mục LCD HD44780 4-bit (Phụ lục A) |
 
-*Bảng 4.14 – Bảng yêu cầu xác định thông số phần cứng khi mở rộng hiển thị bộ đếm GPIO (xem mã nguồn và sơ đồ ghép nối chi tiết tại [Phụ lục A: Ghép nối ngoại vi cơ bản bằng GPIO](Phu_Luc_A_Ghep_Noi_Ngoai_Vi_Co_Ban_Bang_GPIO.md)).*
+*Bảng 4.14 – Bảng yêu cầu xác định thông số phần cứng khi mở rộng hiển thị bộ đếm GPIO (xem mã nguồn và sơ đồ ghép nối chi tiết tại *Phụ lục A: Ghép nối ngoại vi cơ bản bằng GPIO (học ở học phần Ghép nối ngoại vi)*).*
 
 ### 4.5.4 Đối chiếu ba cấp độ lập trình điều khiển LED (`PA6`)
 

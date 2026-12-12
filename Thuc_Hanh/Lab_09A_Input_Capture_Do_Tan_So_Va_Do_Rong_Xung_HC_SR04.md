@@ -1,5 +1,5 @@
 > **HỆ THỐNG BÀI THỰC HÀNH STM32F407**
-> [📖 Lý thuyết Chương 9](../Ly_Thuyet/Chuong_09_Khoi_Input_Capture_Va_Output_Compare.md) | [← Lab 08A (PWM LED & Servo)](Lab_08A_Phat_Xung_PWM_Dieu_Khien_LED_Va_Servo_SG90.md) | [Bài tiếp: Lab 10A (DMA chép bộ nhớ & Timer DMA) →](Lab_10A_DMA_Chep_Bo_Nho_Va_Timer_Kich_Hoat_DMA.md)
+> [📖 Lý thuyết Chương 9](../Ly_Thuyet/Chuong_09_Khoi_Input_Capture_Va_Output_Compare.md) | [← Lab 08A (PWM LED & Servo)](Lab_08A_Phat_Xung_PWM_Dieu_Khien_LED_Va_Servo_SG90.md) | [Chương 10: Tích hợp Kiến thức & Kỹ thuật Debugger →](../Ly_Thuyet/Chuong_10_Tich_Hop_Kien_Thuc_Va_Ky_Thuat_Debugger.md)
 
 ---
 
@@ -600,7 +600,7 @@ Thực hiện kiểm thử trên kit phần cứng, dùng thước đo vật lý
 ---
 
 > **HỆ THỐNG BÀI THỰC HÀNH STM32F407**
-> [📖 Lý thuyết Chương 9](../Ly_Thuyet/Chuong_09_Khoi_Input_Capture_Va_Output_Compare.md) | [← Lab 08A (PWM LED & Servo)](Lab_08A_Phat_Xung_PWM_Dieu_Khien_LED_Va_Servo_SG90.md) | [Bài tiếp: Lab 10A (DMA chép bộ nhớ & Timer DMA) →](Lab_10A_DMA_Chep_Bo_Nho_Va_Timer_Kich_Hoat_DMA.md)
+> [📖 Lý thuyết Chương 9](../Ly_Thuyet/Chuong_09_Khoi_Input_Capture_Va_Output_Compare.md) | [← Lab 08A (PWM LED & Servo)](Lab_08A_Phat_Xung_PWM_Dieu_Khien_LED_Va_Servo_SG90.md) | [Chương 10: Tích hợp Kiến thức & Kỹ thuật Debugger →](../Ly_Thuyet/Chuong_10_Tich_Hop_Kien_Thuc_Va_Ky_Thuat_Debugger.md)
 
 ---
 **Thẻ liên kết chủ đề**: #stm32f4 #lab #lab_09a #input_capture #hc_sr04 #timer #ultrasonic #bare_metal #hal #stm32f407vet6 #f4ve #oscilloscope

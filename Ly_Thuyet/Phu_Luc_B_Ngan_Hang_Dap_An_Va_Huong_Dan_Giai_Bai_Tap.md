@@ -1,5 +1,5 @@
 > **HỆ THỐNG PHỤ LỤC GIÁO TRÌNH STM32F407**
-> [← Chương 15: Giao tiếp 1-Wire](Chuong_15_Giao_Tiep_1_Wire.md) | [🏠 Mục lục Giáo trình](README.md) | [Phụ lục C: Sổ tay Gỡ rối Phần cứng →](Phu_Luc_C_So_Tay_Tra_Cuu_Loi_Va_Go_Roi_Phan_Cung_STM32F4.md)
+> [← Chương 10: Tích hợp Kiến thức và Kỹ thuật Debugger](Chuong_10_Tich_Hop_Kien_Thuc_Va_Ky_Thuat_Debugger.md) | [🏠 Mục lục Giáo trình](README.md) | [Phụ lục C: Sổ tay Gỡ rối Phần cứng →](Phu_Luc_C_So_Tay_Tra_Cuu_Loi_Va_Go_Roi_Phan_Cung_STM32F4.md)
 
 ---
 
@@ -230,4 +230,4 @@ $$T = -\frac{880}{16} = -55.0^\circ\text{C} \quad (\text{Giới hạn dưới c�
 ---
 
 > **HỆ THỐNG PHỤ LỤC GIÁO TRÌNH STM32F407**
-> [← Chương 15: Giao tiếp 1-Wire](Chuong_15_Giao_Tiep_1_Wire.md) | [🏠 Mục lục Giáo trình](README.md) | [Phụ lục C: Sổ tay Gỡ rối Phần cứng →](Phu_Luc_C_So_Tay_Tra_Cuu_Loi_Va_Go_Roi_Phan_Cung_STM32F4.md)
+> [← Chương 10: Tích hợp Kiến thức và Kỹ thuật Debugger](Chuong_10_Tich_Hop_Kien_Thuc_Va_Ky_Thuat_Debugger.md) | [🏠 Mục lục Giáo trình](README.md) | [Phụ lục C: Sổ tay Gỡ rối Phần cứng →](Phu_Luc_C_So_Tay_Tra_Cuu_Loi_Va_Go_Roi_Phan_Cung_STM32F4.md)
