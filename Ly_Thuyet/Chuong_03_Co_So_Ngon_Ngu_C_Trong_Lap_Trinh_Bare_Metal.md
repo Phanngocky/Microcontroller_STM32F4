@@ -55,10 +55,10 @@ Khi chuyển từ dòng vi điều khiển 8-bit (như 8051) sang STM32F407, s�
 |:---|:---|:---|
 | **Không gian địa chỉ** | Tách biệt giữa RAM nội, ROM và vùng thanh ghi SFR (`0x80`–`0xFF`). | **Không gian địa chỉ phẳng 4 GB (Memory-Mapped I/O):** Bộ nhớ và toàn bộ thanh ghi ngoại vi dùng chung một không gian địa chỉ 32-bit. |
 | **Cách quản lý Port I/O** | Một thanh ghi 8-bit đại diện trực tiếp cho Port (ví dụ `P0 = 0xFF;`). | Mỗi cổng GPIO gồm **10 thanh ghi 32-bit** (`MODER`, `OTYPER`, `IDR`, `ODR`, `BSRR`...) truy cập qua con trỏ cấu trúc (`GPIOA->ODR`). |
-| **Hệ thống Bus** | Đơn bus, CPU nối trực tiếp vào cổng I/O. | **Ma trận Bus đa tầng (Bus Matrix)** qua các nhánh AHB1, APB1, APB2. |
+| **Kiến trúc truy cập Bus** | Kiến trúc bus nội đơn giản theo mô hình 8051 cổ điển, ít tầng phân chia ngoại vi. | **Ma trận Bus đa tầng (Bus Matrix)** tách các nhánh tốc độ khác nhau AHB1, APB1, APB2. |
 | **Cấp xung ngoại vi** | Ngoại vi sẵn sàng hoạt động ngay khi cấp nguồn. | **Cơ chế Clock Gating:** Sau Reset, hầu hết ngoại vi bị tắt xung nhịp; bắt buộc bật bit tương ứng trong `RCC` trước khi ghi thanh ghi. |
 
-*Bảng 3.1 – Đối chiếu đặc điểm kiến trúc truy cập phần cứng giữa 8051 và STM32F407.*
+*Bảng 3.1 – Đối chiếu đặc điểm kiến trúc truy cập phần cứng giữa mô hình 8051 cổ điển và STM32F407 (không khái quát cho mọi biến thể 8051 mở rộng).*
 
 ---
 
@@ -74,8 +74,8 @@ Một chương trình C nhúng tối thiểu gồm các chỉ thị tiền xử 
 #include <stdint.h>                 /* Nạp định nghĩa kiểu nguyên kích thước cố định */
 #include <stdbool.h>                /* Nạp kiểu logic bool, true, false */
 
-#define LED1_PIN       6U           /* Hằng thay thế bởi tiền xử lý trước khi biên dịch */
-const uint32_t MAX_BLINK = 10U;     /* Biến hằng chỉ đọc, có kiểm tra kiểu dữ liệu */
+#define LED1_PIN       6U           /* Thay thế văn bản ở giai đoạn tiền xử lý, không có kiểu riêng */
+const uint32_t MAX_BLINK = 10U;     /* Biến hằng chỉ đọc, có kiểm tra kiểu (vị trí lưu tùy scope/linker) */
 
 uint32_t Sum_Two(uint32_t a, uint32_t b);  /* Nguyên mẫu hàm (Function Prototype) */
 
@@ -106,9 +106,9 @@ uint32_t Sum_Two(uint32_t a, uint32_t b) {
 
 *Bảng 3.2 – Các nhóm toán tử cốt lõi trong ngôn ngữ C nhúng.*
 
-> [!WARNING] **Lỗi rất phổ biến: nhầm giữa `&&` và `&`, hoặc quên ngoặc khi so sánh bit:**
-> - Viết `if (a && b)` kiểm tra cả `a` và `b` đều khác `0` (AND logic), còn `reg = a & b;` thực hiện phép AND trên từng cặp bit tương ứng.
-> - Trong ngôn ngữ C, toán tử so sánh `!=` và `==` có **độ ưu tiên cao hơn** toán tử bit `&`. Do đó, bắt buộc bọc ngoặc biểu thức `if ((reg & mask) != 0U)` — nếu viết thiếu ngoặc `if (reg & mask != 0U)`, trình biên dịch hiểu thành `reg & (mask != 0U)` dẫn đến kết quả sai.
+> [!WARNING] **Hai lỗi rất phổ biến với toán tử trong C nhúng:**
+> - **Nhầm phép gán `=` với phép so sánh `==`:** Câu lệnh `if (button = 1U)` thực hiện **gán** `1U` vào `button` và luôn đánh giá là đúng (khác `0`), thay vì so sánh `if (button == 1U)`.
+> - **Nhầm `&&` với `&`, hoặc quên ngoặc khi so sánh bit:** `if (a && b)` là AND logic (đúng/sai), còn `reg = a & b;` là AND từng bit. Vì `!=` và `==` có độ ưu tiên cao hơn `&`, bắt buộc viết `if ((reg & mask) != 0U)`.
 
 ### 3.2.3 Cấu trúc điều khiển, vòng lặp, hàm và mảng
 
@@ -142,7 +142,7 @@ uint32_t Count_Active_Leds(void) {
 
 ### 3.3.1 Kiểu số nguyên kích thước cố định (`<stdint.h>`) và kiểu logic (`<stdbool.h>`)
 
-Trong chuẩn C truyền thống, độ rộng của `int`, `short`, `long` có thể thay đổi tùy kiến trúc vi xử lý (ví dụ `int` rộng 16 bit trên một số chip 8-bit, nhưng rộng 32 bit trên STM32F407). Khi làm việc với thanh ghi phần cứng 32-bit, khung truyền UART 8-bit hay bộ đếm Timer 16-bit, việc kiểm soát chính xác số byte là yêu cầu bắt buộc. Thư viện `<stdint.h>` (chuẩn C99) và `<stdbool.h>` cung cấp các kiểu tường minh:
+Trong chuẩn C truyền thống, độ rộng của `int`, `short`, `long` phụ thuộc vào kiến trúc và ABI của trình biên dịch (với toolchain ARM EABI thông dụng cho STM32F407, `int` thường rộng 32 bit, nhưng không phải quy tắc chung cho mọi nền tảng). Khi làm việc với thanh ghi phần cứng 32-bit, khung truyền UART 8-bit hay bộ đếm Timer 16-bit, việc kiểm soát chính xác số byte là yêu cầu bắt buộc. Thư viện `<stdint.h>` (chuẩn C99), `<stddef.h>` và `<stdbool.h>` cung cấp các kiểu tường minh (`size_t` biểu diễn kích thước đối tượng; `uintptr_t` là kiểu nguyên không dấu tùy chọn của chuẩn C dùng biểu diễn địa chỉ con trỏ khi được triển khai):
 
 | Kiểu dữ liệu chuẩn | Kích thước | Dấu | Miền giá trị | Ứng dụng tiêu biểu trên STM32F407 |
 |:---:|:---:|:---:|:---:|:---|
@@ -219,6 +219,20 @@ Bản đồ phân vùng bộ nhớ điển hình của một chương trình nh�
 *Hình 3.3 – Mô hình bố trí điển hình các phân vùng bộ nhớ chương trình trên STM32F407: Flash (`.text`, `.rodata`), SRAM (`.data`, `.bss`, Heap, Stack) và không gian thanh ghi ngoại vi (Peripheral).*
 
 </div>
+
+> [!NOTE] **Cơ chế khởi tạo `.data` và `.bss` lúc Reset & Ví dụ kiểm chứng:**
+> Giá trị khởi tạo của vùng `.data` được lưu trong ảnh firmware trên **Flash**; sau Reset, *Startup Code* sao chép chúng sang **SRAM**, đồng thời xóa sạch vùng `.bss` về `0` trước khi gọi `main()`. Với đoạn mã minh họa dưới đây, sinh viên cần phân loại `global_a`, `global_b`, `global_c`, `local_a`, `local_b`, dự đoán giá trị `local_b` sau 3 lần gọi (`= 3U`), rồi đối chiếu địa chỉ thực trên Debugger và tệp `.map`:
+> ```c
+> uint32_t global_a = 10U;         /* Global, .data */
+> uint32_t global_b;               /* Global, .bss (= 0 sau Startup) */
+> static uint32_t global_c = 20U;  /* File-scope static, .data */
+> void Demo_Lifetime(void) {
+>     uint32_t local_a = 5U;       /* Local automatic (Stack hoặc thanh ghi CPU) */
+>     static uint32_t local_b = 0U;/* Local static (.bss, giữ giá trị giữa các lần gọi) */
+>     local_b++;
+>     (void)local_a;
+> }
+> ```
 
 ---
 
@@ -534,7 +548,7 @@ $$\text{Địa chỉ GPIOA ODR} = \text{0x4002 0000} + \text{0x14} = \text{0x400
 | **APB2** | `0x4001 0000` | **USART1**| `+ 0x1000` | **`0x4001 1000`** |
 | **APB2** | `0x4001 0000` | **ADC1**  | `+ 0x2000` | **`0x4001 2000`** |
 
-*Bảng 3.7 – Tra cứu nhanh Base Address các khối ngoại vi chính trên STM32F407 (theo RM0090 Rev 21).*
+*Bảng 3.7 – Tra cứu nhanh Base Address các khối ngoại vi tiêu biểu trên STM32F407 theo RM0090 Rev 21 *(các dòng `USART1/2`, `ADC1` chỉ dùng để minh họa cách tra bảng Memory Map; nội dung lập trình ngoại vi này thuộc Giai đoạn 3).*
 
 ---
 
@@ -699,6 +713,13 @@ int main(void) {
 }
 ```
 
+| Trạng thái nút `WK_UP` (`PA0`) | Bit `GPIOA->IDR[0]` | Lệnh ghi `GPIOA->BSRR` | Bit `GPIOA->ODR[6]` | Trạng thái LED1 (`D1`, Active-Low) |
+|:---:|:---:|:---:|:---:|:---:|
+| Không nhấn | `0` | `1UL << 6` (Set `PA6` = `3,3 V`) | `1` | **Tắt** |
+| Đang nhấn | `1` | `1UL << 22` (Reset `PA6` = `0 V`) | `0` | **Sáng** |
+
+*Bảng 3.9 – Bảng đối chiếu trạng thái tín hiệu vào/ra của ví dụ `PA0 → PA6` (chương trình này đọc mức logic tức thời, chưa có lọc dội phím; kỹ thuật chống dội phím phi khóa học ở Chương 4).*
+
 ### 3.12.4 Cấp độ 4 – Tách chương trình thành các mô-đun `.h` / `.c`
 
 Tách mã điều khiển phần cứng thành hai mô-đun độc lập `led` và `button` để `main.c` chỉ gọi các hàm giao diện ở mức ngữ nghĩa cao:
@@ -811,7 +832,7 @@ Sau khi kết thúc Chương 3, người học phải giải mã trọn vẹn ý
 | **Debugger** | Quan sát địa chỉ/nội dung biến trên cửa sổ *Memory*, *Watch* và đối chiếu *Disassembly* ở `-O0`/`-O2`. |
 | **Tổ chức mã nguồn** | Tách chương trình thành các mô-đun `.h`/`.c` đúng cơ chế Header Guard và `extern`. |
 
-*Bảng 3.9 – Tiêu chí đánh giá năng lực hoàn thành Chương 3 trước khi bước sang Chương 4 (GPIO).*
+*Bảng 3.10 – Tiêu chí đánh giá năng lực hoàn thành Chương 3 trước khi bước sang Chương 4 (GPIO).*
 
 ### 3.13.2 Câu hỏi ôn tập và phân tích
 
