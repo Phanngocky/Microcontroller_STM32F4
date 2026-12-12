@@ -1,5 +1,5 @@
 > **HỆ THỐNG BÀI THỰC HÀNH STM32F407**
-> [📖 Lý thuyết Chương 12](../Ly_Thuyet/Chuong_12_Truyen_Thong_Noi_Tiep_UART_Va_USART.md) | [← Lab 11A (ADC DMA & DAC)](Lab_11A_Chuyen_Doi_ADC_Da_Kenh_Dung_DMA_Va_Phat_Song_DAC.md) | [Bài tiếp: Lab 13A (Flash Lưu trữ) →](Lab_13A_Luu_Tru_Cau_Hinh_Thiet_Bi_Vao_Flash_Noi_Vi_STM32F4.md)
+> [📖 Lý thuyết Chương 12](../Ly_Thuyet/Chuong_11_Truyen_Thong_Noi_Tiep_UART_Va_USART.md) | [← Lab 11A (ADC DMA & DAC)](Lab_11A_Chuyen_Doi_ADC_Da_Kenh_Dung_DMA_Va_Phat_Song_DAC.md) | [Bài tiếp: Lab 13A (Flash Lưu trữ) →](Lab_13A_Luu_Tru_Cau_Hinh_Thiet_Bi_Vao_Flash_Noi_Vi_STM32F4.md)
 
 ---
 
@@ -561,7 +561,7 @@ Kết nối module USB-TTL với máy tính, mở phần mềm Tera Term hoặc 
 ---
 
 > **HỆ THỐNG BÀI THỰC HÀNH STM32F407**
-> [📖 Lý thuyết Chương 12](../Ly_Thuyet/Chuong_12_Truyen_Thong_Noi_Tiep_UART_Va_USART.md) | [← Lab 11A (ADC DMA & DAC)](Lab_11A_Chuyen_Doi_ADC_Da_Kenh_Dung_DMA_Va_Phat_Song_DAC.md) | [Bài tiếp: Lab 13A (Flash Lưu trữ) →](Lab_13A_Luu_Tru_Cau_Hinh_Thiet_Bi_Vao_Flash_Noi_Vi_STM32F4.md)
+> [📖 Lý thuyết Chương 12](../Ly_Thuyet/Chuong_11_Truyen_Thong_Noi_Tiep_UART_Va_USART.md) | [← Lab 11A (ADC DMA & DAC)](Lab_11A_Chuyen_Doi_ADC_Da_Kenh_Dung_DMA_Va_Phat_Song_DAC.md) | [Bài tiếp: Lab 13A (Flash Lưu trữ) →](Lab_13A_Luu_Tru_Cau_Hinh_Thiet_Bi_Vao_Flash_Noi_Vi_STM32F4.md)
 
 ---
 **Thẻ liên kết chủ đề**: #stm32f4 #lab #lab_12a #uart #usart #baudrate #ring_buffer #cli #printf #bare_metal #hal #stm32f407vet6 #f4ve #serial_terminal

@@ -1,5 +1,5 @@
 > **HỆ THỐNG BÀI THỰC HÀNH STM32F407**
-> [📖 Lý thuyết Chương 16](../Ly_Thuyet/Chuong_16_Giao_Tiep_1_Wire.md) | [← Lab 15A (SPI Flash & LED)](Lab_15A_Giao_Tiep_SPI_Doc_Flash_W25Qxx_Va_Quet_LED_MAX7219.md) | [🏠 Mục lục Giáo trình](README.md)
+> [📖 Lý thuyết Chương 16](../Ly_Thuyet/Chuong_15_Giao_Tiep_1_Wire.md) | [← Lab 15A (SPI Flash & LED)](Lab_15A_Giao_Tiep_SPI_Doc_Flash_W25Qxx_Va_Quet_LED_MAX7219.md) | [🏠 Mục lục Giáo trình](README.md)
 
 ---
 
@@ -468,4 +468,4 @@ void Lab16A_Main_App(void) {
 ---
 
 > **HỆ THỐNG BÀI THỰC HÀNH STM32F407**
-> [📖 Lý thuyết Chương 16](../Ly_Thuyet/Chuong_16_Giao_Tiep_1_Wire.md) | [← Lab 15A (SPI Flash & LED)](Lab_15A_Giao_Tiep_SPI_Doc_Flash_W25Qxx_Va_Quet_LED_MAX7219.md) | [🏠 Mục lục Giáo trình](README.md)
+> [📖 Lý thuyết Chương 16](../Ly_Thuyet/Chuong_15_Giao_Tiep_1_Wire.md) | [← Lab 15A (SPI Flash & LED)](Lab_15A_Giao_Tiep_SPI_Doc_Flash_W25Qxx_Va_Quet_LED_MAX7219.md) | [🏠 Mục lục Giáo trình](README.md)

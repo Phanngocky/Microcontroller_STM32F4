@@ -1,9 +1,10 @@
 > **ĐIỀU HƯỚNG GIÁO TRÌNH STM32F407**
-> [← Chương 9: Khối Input Capture và Output Compare](Chuong_09_Khoi_Input_Capture_Va_Output_Compare.md) | [🏠 Mục lục Giáo trình](../Thuc_Hanh/README.md) | [Chương 11: Bộ chuyển đổi tương tự - số ADC và DAC →](Chuong_11_Bo_Chuyen_Doi_Tuong_Tu_So_ADC_Va_DAC.md)
+> [← Chương 10: ADC & DAC (tích hợp DMA)](Chuong_10_Bo_Chuyen_Doi_Tuong_Tu_So_ADC_Va_DAC.md) | [🏠 Mục lục Giáo trình](README.md) | [Chương 11: UART/USART (tích hợp DMA) →](Chuong_11_Truyen_Thong_Noi_Tiep_UART_Va_USART.md)
 
 ---
 
-# Chương 10: Bộ điều khiển DMA
+# Phụ lục D: Tham chiếu Kiến trúc Bộ điều khiển DMA trên STM32F4
+
 
 > [!NOTE]
 > **Tóm tắt nội dung chương:**
@@ -14,6 +15,9 @@
 > - Lập trình Bare-metal CMSIS qua các thanh ghi cốt lõi (`DMA_SxCR`, `NDTR`, `PAR`, `M0AR`, `FCR`) và lập trình chuẩn HAL (`DMA_HandleTypeDef`, `HAL_DMA_Start_IT`, macro `__HAL_LINKDMA`).
 > - Hai bài toán ứng dụng thực chiến trên kit STM32F407VET6 (F4VE) không cần linh kiện ngoài: sao chép dữ liệu Memory-to-Memory so sánh hiệu năng chu kỳ lệnh với hàm `memcpy()`, và Timer kích hoạt DMA điều khiển LED D1 (PA6) / LED D3 (PA7) nhấp nháy luân phiên tự động khi CPU hoàn toàn nghỉ trong lệnh `__WFI()`.
 > - Bảng tra cứu cấu hình DMA chuẩn hóa cho các ngoại vi sẽ học trong các chương tiếp theo (ADC, DAC, USART, SPI, I2C, Timer).
+
+> [!IMPORTANT] **Vị trí của DMA trong cấu trúc học liệu:**
+> DMA **không** tổ chức thành một chương học độc lập tách rời ngoại vi. Kiến thức DMA được tích hợp trực tiếp vào các chương ghép nối phù hợp — tiêu biểu là **[Chương 10: ADC & DAC](Chuong_10_Bo_Chuyen_Doi_Tuong_Tu_So_ADC_Va_DAC.md)** (thu thập chuỗi mẫu ADC liên tục) và **[Chương 11: UART/USART](Chuong_11_Truyen_Thong_Noi_Tiep_UART_Va_USART.md)** (truyền nhận không chặn kết hợp ngắt IDLE) — theo đúng trình tự 6 bước: *Nguyên lý → Thanh ghi → Polling → Ngắt → DMA → So sánh*. Phụ lục D này lưu giữ tài liệu tra cứu chuyên sâu về kiến trúc DMA1/DMA2, bảng ánh xạ Stream/Channel, chế độ FIFO, bẫy CCM RAM và truyền Bộ nhớ–Bộ nhớ (M2M) để sinh viên tra cứu khi cần.
 
 > [!NOTE] **Mục tiêu học tập**
 > Sau khi học xong chương này, người học có thể:
@@ -30,9 +34,9 @@
 
 ---
 
-## 10.1 Tổng quan về DMA
+## D.1 Tổng quan về DMA
 
-### 10.1.1 Vấn đề của việc CPU tự chép dữ liệu
+### D.1.1 Vấn đề của việc CPU tự chép dữ liệu
 
 Trong các ứng dụng nhúng thời gian thực, vi điều khiển thường xuyên phải giao tiếp và trao đổi dữ liệu với các khối ngoại vi tốc độ cao như cổng nối tiếp USART, bộ chuyển đổi tương tự - số ADC, bộ thu phát SPI hoặc thẻ nhớ SD. 
 
@@ -51,7 +55,7 @@ Rõ ràng, hành động chép dữ liệu từ một thanh ghi ngoại vi vào 
 
 ---
 
-### 10.1.2 DMA là gì
+### D.1.2 DMA là gì
 
 **DMA (Direct Memory Access)** là một khối ngoại vi phần cứng thông minh được trang bị cổng chủ bus (Bus Master) độc lập. Khối DMA có khả năng tự chủ động tạo địa chỉ, phát tín hiệu điều khiển đọc và ghi dữ liệu trực tiếp qua hệ thống bus ma trận (Bus Matrix) mà **hoàn toàn không cần sự can thiệp của lõi CPU**.
 
@@ -84,11 +88,11 @@ DMA trên vi điều khiển STM32F4 hỗ trợ ba chế độ truyền dữ li�
                                                   ▼
      [ CPU rảnh hoàn toàn ] <──(1 ngắt báo khi xong khối)──┘
 ```
-*Hình 10.1 – Ba cách chuyển dữ liệu từ ngoại vi vào bộ nhớ (Polling, Ngắt và DMA).*
+*Hình D.1 – Ba cách chuyển dữ liệu từ ngoại vi vào bộ nhớ (Polling, Ngắt và DMA).*
 
 ---
 
-#### Bảng 10.1 – So sánh ba phương thức chuyển dữ liệu trong hệ thống nhúng
+#### Bảng D.1 – So sánh ba phương thức chuyển dữ liệu trong hệ thống nhúng
 
 | Tiêu chí so sánh | Phương thức Polling (Hỏi vòng) | Phương thức Ngắt (Interrupt) | Phương thức DMA (Direct Memory Access) |
 |---|---|---|---|
@@ -101,7 +105,7 @@ DMA trên vi điều khiển STM32F4 hỗ trợ ba chế độ truyền dữ li�
 
 ---
 
-### 10.1.3 Khi nào nên dùng DMA
+### D.1.3 Khi nào nên dùng DMA
 
 DMA mang lại ưu thế vượt trội về hiệu năng hệ thống, nhưng việc thiết lập một luồng truyền DMA cũng đòi hỏi một số lượng chu kỳ xung nhịp nhất định để CPU ghi cấu hình vào các thanh ghi phần cứng. Do đó, kỹ sư nhúng cần cân nhắc:
 
@@ -118,9 +122,9 @@ DMA mang lại ưu thế vượt trội về hiệu năng hệ thống, nhưng v
 
 ---
 
-## 10.2 Kiến trúc DMA của STM32F407
+## D.2 Kiến trúc DMA của STM32F407
 
-### 10.2.1 Hai bộ DMA và tám Stream độc lập
+### D.2.1 Hai bộ DMA và tám Stream độc lập
 
 Vi điều khiển STM32F407 được trang bị **hai bộ điều khiển DMA độc lập: DMA1 và DMA2**. Mỗi bộ điều khiển được kết nối với hệ thống Bus Matrix đa tầng và sở hữu **8 Stream (luồng truyền dữ liệu từ Stream 0 đến Stream 7)**.
 
@@ -171,11 +175,11 @@ Mỗi Stream được tích hợp một bộ ghép kênh (Multiplexer) cho phép
    │   - KHÔNG HỖ TRỢ truyền Memory-to-Memory                                        │
    └─────────────────────────────────────────────────────────────────────────────────┘
 ```
-*Hình 10.2 – Hai bộ DMA và các vùng nhớ, ngoại vi mà chúng truy cập (Tham khảo RM0090).*
+*Hình D.2 – Hai bộ DMA và các vùng nhớ, ngoại vi mà chúng truy cập (Tham khảo RM0090).*
 
 ---
 
-#### Bảng 10.2 – So sánh đặc tính kỹ thuật giữa DMA1 và DMA2
+#### Bảng D.2 – So sánh đặc tính kỹ thuật giữa DMA1 và DMA2
 
 | Tiêu chí kỹ thuật | Bộ điều khiển DMA1 | Bộ điều khiển DMA2 |
 |---|---|---|
@@ -190,11 +194,11 @@ Mỗi Stream được tích hợp một bộ ghép kênh (Multiplexer) cho phép
 
 ---
 
-### 10.2.2 Vùng nhớ mà DMA truy cập được và Cạm bẫy CCM RAM
+### D.2.2 Vùng nhớ mà DMA truy cập được và Cạm bẫy CCM RAM
 
 Để sử dụng DMA một cách an toàn và chính xác, người lập trình phải nắm vững bản đồ bộ nhớ (Memory Map) của chip STM32F407:
 
-#### Bảng 10.3 – Khả năng truy cập của bộ điều khiển DMA vào các vùng nhớ STM32F407
+#### Bảng D.3 – Khả năng truy cập của bộ điều khiển DMA vào các vùng nhớ STM32F407
 
 | Vùng bộ nhớ | Địa chỉ bắt đầu | Dung lượng | Khả năng truy cập của DMA | Ghi chú kỹ thuật |
 |---|---|---|---|---|
@@ -214,7 +218,7 @@ Mỗi Stream được tích hợp một bộ ghép kênh (Multiplexer) cho phép
 
 ---
 
-### 10.2.3 Cấu trúc một Stream: PAR, M0AR và NDTR
+### D.2.3 Cấu trúc một Stream: PAR, M0AR và NDTR
 
 Mỗi Stream DMA được trang bị ba thanh ghi then chốt quyết định vị trí và số lượng dữ liệu:
 
@@ -245,7 +249,7 @@ Mỗi Stream DMA được trang bị ba thanh ghi then chốt quyết định v�
          └───────────── DMA_SxNDTR ────────┴────────────────────┘
                        Bộ đếm số phần tử còn lại (16-bit: 1 .. 65535)
 ```
-*Hình 10.3 – Cấu trúc chi tiết một Stream DMA (Tham khảo RM0090).*
+*Hình D.3 – Cấu trúc chi tiết một Stream DMA (Tham khảo RM0090).*
 
 1. **`DMA_SxPAR` (Peripheral Address Register - 32 bit):**
    - Chứa địa chỉ cơ sở của thanh ghi dữ liệu ngoại vi (ví dụ: `(uint32_t)&ADC1->DR`, `(uint32_t)&USART1->DR`, `(uint32_t)&GPIOA->BSRR`).
@@ -267,7 +271,7 @@ Mỗi Stream DMA được trang bị ba thanh ghi then chốt quyết định v�
 
 ---
 
-### 10.2.4 Mức ưu tiên và Bộ phân xử (Arbiter)
+### D.2.4 Mức ưu tiên và Bộ phân xử (Arbiter)
 
 Khi nhiều Stream thuộc cùng một bộ điều khiển DMA cùng nhận được yêu cầu truyền dữ liệu đồng thời, bộ phân xử phần cứng (Arbiter) sẽ quyết định quyền chiếm bus theo trình tự hai bước:
 
@@ -280,7 +284,7 @@ Khi nhiều Stream thuộc cùng một bộ điều khiển DMA cùng nhận đ�
 
 ---
 
-### 10.2.5 Direct Mode, FIFO Mode và Độ rộng dữ liệu
+### D.2.5 Direct Mode, FIFO Mode và Độ rộng dữ liệu
 
 Mỗi Stream DMA được trang bị riêng một bộ đệm hàng đợi **FIFO (First-In First-Out) dung lượng 4 từ (tương đương 16 byte)**. Stream có thể vận hành ở một trong hai chế độ:
 
@@ -305,11 +309,11 @@ Mỗi Stream DMA được trang bị riêng một bộ đệm hàng đợi **FIF
 
 ---
 
-### 10.2.6 Bảng ánh xạ yêu cầu ngoại vi (DMA Request Mapping)
+### D.2.6 Bảng ánh xạ yêu cầu ngoại vi (DMA Request Mapping)
 
-Mỗi ngoại vi trên STM32F407 chỉ được nối cứng với một số Stream và Channel xác định trước. Bảng 10.4 tổng hợp ánh xạ cho các ngoại vi trọng tâm được giảng dạy trong bộ giáo trình này:
+Mỗi ngoại vi trên STM32F407 chỉ được nối cứng với một số Stream và Channel xác định trước. Bảng D.4 tổng hợp ánh xạ cho các ngoại vi trọng tâm được giảng dạy trong bộ giáo trình này:
 
-#### Bảng 10.4 – Ánh xạ Stream và Channel của các ngoại vi trọng tâm (Trích RM0090)
+#### Bảng D.4 – Ánh xạ Stream và Channel của các ngoại vi trọng tâm (Trích RM0090)
 
 | Ngoại vi và Tín hiệu yêu cầu | Bộ điều khiển DMA | Stream hợp lệ | Channel hợp lệ |
 |---|:---:|---|:---:|
@@ -334,9 +338,9 @@ Mỗi ngoại vi trên STM32F407 chỉ được nối cứng với một số St
 
 ---
 
-## 10.3 Hoạt động của DMA
+## D.3 Hoạt động của DMA
 
-### 10.3.1 Trình tự một chu trình truyền dữ liệu chuẩn
+### D.3.1 Trình tự một chu trình truyền dữ liệu chuẩn
 
 Một chu trình thiết lập và vận hành truyền dữ liệu bằng DMA luôn tuân theo trình tự phần cứng nghiêm ngặt:
 
@@ -360,7 +364,7 @@ Một chu trình thiết lập và vận hành truyền dữ liệu bằng DMA l
 
 ---
 
-### 10.3.2 Chế độ Normal và Chế độ Circular
+### D.3.2 Chế độ Normal và Chế độ Circular
 
 ```
                      SO SÁNH CHẾ ĐỘ NORMAL VÀ CHẾ ĐỘ CIRCULAR
@@ -380,9 +384,9 @@ Một chu trình thiết lập và vận hành truyền dữ liệu bằng DMA l
                  ▼ (Truyền xong cả mảng ──> Bật cờ TCIF: CPU xử lý nửa sau)
                  └──────────────────────────────────────┘
 ```
-*Hình 10.4 – Cơ chế hoạt động của chế độ Normal và chế độ Circular Ping-Pong.*
+*Hình D.4 – Cơ chế hoạt động của chế độ Normal và chế độ Circular Ping-Pong.*
 
-#### Bảng 10.5 – So sánh giữa chế độ Normal và chế độ Circular
+#### Bảng D.5 – So sánh giữa chế độ Normal và chế độ Circular
 
 | Tiêu chí so sánh | Chế độ Normal (`CIRC = 0`) | Chế độ Circular (`CIRC = 1`) |
 |---|---|---|
@@ -400,11 +404,11 @@ Một chu trình thiết lập và vận hành truyền dữ liệu bằng DMA l
 
 ---
 
-### 10.3.3 Cờ trạng thái và Hệ thống ngắt DMA
+### D.3.3 Cờ trạng thái và Hệ thống ngắt DMA
 
 Mỗi Stream DMA sở hữu 5 cờ trạng thái báo hiệu độc lập:
 
-#### Bảng 10.6 – Hệ thống cờ trạng thái và ngắt của một Stream DMA
+#### Bảng D.6 – Hệ thống cờ trạng thái và ngắt của một Stream DMA
 
 | Ký hiệu cờ | Tên gọi tiếng Anh | Ý nghĩa chức năng | Bit cho phép ngắt tương ứng |
 |:---:|---|---|:---:|
@@ -420,15 +424,15 @@ Tất cả các cờ trạng thái của Stream 0 đến Stream 3 được gom c
 
 ---
 
-## 10.4 Thanh ghi DMA và lập trình bằng CMSIS
+## D.4 Thanh ghi DMA và lập trình bằng CMSIS
 
-### 10.4.1 Tổng hợp các thanh ghi điều khiển
+### D.4.1 Tổng hợp các thanh ghi điều khiển
 
 Địa chỉ cơ sở của hai bộ điều khiển DMA trên bus AHB1:
 - `DMA1_BASE = 0x4002 6000`
 - `DMA2_BASE = 0x4002 6400`
 
-#### Bảng 10.7 – Các thanh ghi của bộ điều khiển DMA STM32F407
+#### Bảng D.7 – Các thanh ghi của bộ điều khiển DMA STM32F407
 
 | Tên thanh ghi | Địa chỉ Offset | Chức năng kỹ thuật |
 |---|:---:|---|
@@ -446,7 +450,7 @@ Tất cả các cờ trạng thái của Stream 0 đến Stream 3 được gom c
 Mỗi Stream chiếm đúng 6 bit cờ trong thanh ghi `LISR`/`HISR` theo thứ tự: `FEIF` (bit 0), bit để dành (bit 1), `DMEIF` (bit 2), `TEIF` (bit 3), `HTIF` (bit 4), `TCIF` (bit 5). 
 Mặt nạ nhị phân để xóa toàn bộ tất cả các cờ của Stream 0 là `0x3D` (nhị phân `0011 1101b`).
 
-#### Bảng 10.8 – Ý nghĩa các trường bit trong thanh ghi điều khiển `DMA_SxCR`
+#### Bảng D.8 – Ý nghĩa các trường bit trong thanh ghi điều khiển `DMA_SxCR`
 
 | Vị trí Bit | Tên trường | Ý nghĩa cấu hình |
 |:---:|:---:|---|
@@ -468,7 +472,7 @@ Mặt nạ nhị phân để xóa toàn bộ tất cả các cờ của Stream 0
 
 ---
 
-### 10.4.2 Ví dụ: Sao chép bộ nhớ sang bộ nhớ (M2M) thuần thanh ghi CMSIS
+### D.4.2 Ví dụ: Sao chép bộ nhớ sang bộ nhớ (M2M) thuần thanh ghi CMSIS
 
 Đoạn mã sau sử dụng `DMA2_Stream0` để sao chép một mảng gồm $256$ phần tử kiểu 32-bit (`uint32_t`) từ vùng nhớ nguồn `src` sang vùng nhớ đích `dst` trong SRAM:
 
@@ -537,9 +541,9 @@ void DMA2_M2M_Copy_BareMetal(void)
 
 ---
 
-## 10.5 Lập trình DMA bằng thư viện HAL
+## D.5 Lập trình DMA bằng thư viện HAL
 
-### 10.5.1 Cấu trúc dữ liệu `DMA_HandleTypeDef`
+### D.5.1 Cấu trúc dữ liệu `DMA_HandleTypeDef`
 
 Thư viện chuẩn HAL trừu tượng hóa việc quản lý một Stream thông qua cấu trúc `DMA_HandleTypeDef`:
 
@@ -582,9 +586,9 @@ typedef struct
 
 ---
 
-### 10.5.2 Các hàm API HAL cốt lõi
+### D.5.2 Các hàm API HAL cốt lõi
 
-#### Bảng 10.9 – Danh mục các hàm API thư viện HAL điều khiển DMA
+#### Bảng D.9 – Danh mục các hàm API thư viện HAL điều khiển DMA
 
 | Tên hàm API HAL | Chức năng kỹ thuật | Lưu ý khi áp dụng |
 |---|---|---|
@@ -607,7 +611,7 @@ __HAL_LINKDMA(&hdac, DMA_Handle1, hdma_dac1);
    hdma_dac1.Parent = &hdac; */
 ```
 
-#### Bảng 10.10 – Hệ thống Macro thao tác nhanh thanh ghi DMA
+#### Bảng D.10 – Hệ thống Macro thao tác nhanh thanh ghi DMA
 
 | Tên Macro HAL | Chức năng thao tác trực tiếp |
 |---|---|
@@ -622,7 +626,7 @@ __HAL_LINKDMA(&hdac, DMA_Handle1, hdma_dac1);
 
 ---
 
-## 10.6 Các bài ứng dụng thực chiến
+## D.6 Các bài ứng dụng thực chiến
 
 Hai bài ứng dụng sau đây được thiết kế tối ưu trên **kit STM32F407VET6 (F4VE Black Board)**, hoàn toàn không cần cắm thêm bất kỳ linh kiện bên ngoài nào:
 - **LED D1:** Chân `PA6` (Nối Anode lên 3.3V, tích cực mức Thấp: Mức 0 = BẬT, Mức 1 = TẮT).
@@ -630,7 +634,7 @@ Hai bài ứng dụng sau đây được thiết kế tối ưu trên **kit STM3
 
 ---
 
-### 10.6.1 Ứng dụng 1: Chép mảng bằng DMA và so sánh hiệu năng chu kỳ lệnh với `memcpy()`
+### D.6.1 Ứng dụng 1: Chép mảng bằng DMA và so sánh hiệu năng chu kỳ lệnh với `memcpy()`
 
 **Mục tiêu kỹ thuật:**
 Sao chép khối dữ liệu $1024$ phần tử 32-bit ($4\text{ KB}$) từ mảng nguồn `src_buf` sang mảng đích `dst_buf` trong SRAM bằng hai cách: hàm phần mềm chuẩn `memcpy()` và khối phần cứng `DMA2_Stream0`. Đo đạc số chu kỳ xung nhịp CPU chính xác bằng bộ đếm chu kỳ `DWT->CYCCNT` (Data Watchpoint and Trace). Nếu dữ liệu đích sau khi sao chép khớp hoàn toàn với nguồn (`memcmp() == 0`), bật sáng LED D1; nếu sai sót dữ liệu, bật sáng LED D3 báo lỗi.
@@ -772,7 +776,7 @@ Khi nạp và chạy trên kit STM32F407VET6 ở xung nhịp $168\text{ MHz}$, q
 
 ---
 
-### 10.6.2 Ứng dụng 2: Timer kích hoạt DMA đổi trạng thái LED luân phiên khi CPU nghỉ
+### D.6.2 Ứng dụng 2: Timer kích hoạt DMA đổi trạng thái LED luân phiên khi CPU nghỉ
 
 **Yêu cầu kỹ thuật:**
 Điều khiển hai đèn LED người dùng trên kit F4VE là LED D1 (PA6) và LED D3 (PA7) nhấp nháy luân phiên với chu kỳ đúng $0.5\text{ s}$ đổi trạng thái một lần. Yêu cầu đặc biệt: **Vòng lặp chính `while(1)` của CPU hoàn toàn rỗng và CPU được đưa vào chế độ ngủ bằng lệnh `__WFI()` (Wait For Interrupt); không một dòng lệnh nào của CPU được phép can thiệp vào việc đảo trạng thái LED**.
@@ -780,7 +784,7 @@ Khi nạp và chạy trên kit STM32F407VET6 ở xung nhịp $168\text{ MHz}$, q
 **Nguyên lý giải pháp:**
 1. Bộ định thời `TIM1` tạo sự kiện cập nhật thời gian (Update Event - UEV) định kỳ đúng $0.5\text{ s}$ một lần.
 2. Bit `UDE` trong `TIM1->DIER` được bật, biến mỗi sự kiện UEV thành một **tín hiệu yêu cầu DMA Request phần cứng**.
-3. Tra cứu Bảng 10.4, tín hiệu `TIM1_UP` được nối cứng với **DMA2 Stream 5, Channel 6**.
+3. Tra cứu Bảng D.4, tín hiệu `TIM1_UP` được nối cứng với **DMA2 Stream 5, Channel 6**.
 4. Cấu hình DMA2 Stream 5 ở chế độ **Memory-to-Peripheral (M→P), Circular**. Địa chỉ đích trỏ cố định tới thanh ghi đảo trạng thái nguyên tử `GPIOA->BSRR`.
 5. Tạo một mảng gồm 2 phần tử `led_pattern[2]` trong SRAM chứa sẵn các mẫu bit điều khiển thanh ghi `BSRR` (kích thước 32-bit Word):
    - **Phần tử 0:** Bật LED D1 (kéo PA6 xuống 0V qua bit `BR6`) và Tắt LED D3 (kéo PA7 lên 3.3V qua bit `BS7`).
@@ -809,7 +813,7 @@ Khi nạp và chạy trên kit STM32F407VET6 ở xung nhịp $168\text{ MHz}$, q
                                                  ▼ (Phần cứng chân đổi mức)
                                      [ PA6: D1 ] và [ PA7: D3 ]
 ```
-*Hình 10.5 – Sơ đồ phối hợp giữa Timer TIM1, DMA2 và thanh ghi GPIOA->BSRR.*
+*Hình D.5 – Sơ đồ phối hợp giữa Timer TIM1, DMA2 và thanh ghi GPIOA->BSRR.*
 
 **Tính toán thông số Timer TIM1:**
 TIM1 nằm trên bus APB2, tần số xung nhịp Timer clock là $f_{\text{TIMCLK}} = 168\text{ MHz}$.
@@ -903,11 +907,11 @@ int main(void)
 
 ---
 
-### 10.6.3 Bảng cấu hình DMA chuẩn hóa cho các ngoại vi ở các chương sau
+### D.6.3 Bảng cấu hình DMA chuẩn hóa cho các ngoại vi ở các chương sau
 
-Để chuẩn bị kiến thức nền tảng vững chắc cho các chương tiếp theo trong giáo trình, Bảng 10.11 tổng hợp sẵn các tham số cấu hình DMA chuẩn hóa cho từng ngoại vi:
+Để chuẩn bị kiến thức nền tảng vững chắc cho các chương tiếp theo trong giáo trình, Bảng D.11 tổng hợp sẵn các tham số cấu hình DMA chuẩn hóa cho từng ngoại vi:
 
-#### Bảng 10.11 – Bảng tra cứu cấu hình DMA chuẩn hóa toàn giáo trình
+#### Bảng D.11 – Bảng tra cứu cấu hình DMA chuẩn hóa toàn giáo trình
 
 | Ngoại vi & Ứng dụng cụ thể | Bộ điều khiển, Stream & Channel | Hướng truyền | Tăng địa chỉ ngoại vi (`PINC`) | Tăng địa chỉ bộ nhớ (`MINC`) | Độ rộng dữ liệu (`PSIZE / MSIZE`) | Chế độ vận hành |
 |---|---|:---:|:---:|:---:|:---:|:---:|
@@ -924,7 +928,7 @@ int main(void)
 
 ---
 
-## 10.7 Bài thực hành
+## D.7 Bài thực hành
 
 > [!NOTE] **Thực hành Lab 10A:**
 > Sinh viên xem tài liệu hướng dẫn chi tiết tại [Lab 10A: Kỹ thuật truyền dữ liệu DMA và Ứng dụng Timer kích hoạt DMA](../Thuc_Hanh/Lab_10A_DMA_Chep_Bo_Nho_Va_Timer_Kich_Hoat_DMA.md).
@@ -935,9 +939,9 @@ int main(void)
 
 ---
 
-## 10.8 Tổng kết và Sổ tay gỡ rối phần cứng
+## D.8 Tổng kết và Sổ tay gỡ rối phần cứng
 
-### 10.8.1 Tóm tắt kiến thức cốt lõi
+### D.8.1 Tóm tắt kiến thức cốt lõi
 
 1. **Bản chất DMA:** Là bộ điều khiển phần cứng có bus master độc lập, giúp chuyển dữ liệu tự động giữa Ngoại vi $\leftrightarrow$ Bộ nhớ hoặc Bộ nhớ $\leftrightarrow$ Bộ nhớ mà không tốn tải CPU.
 2. **Kiến trúc STM32F407:** Gồm 2 bộ DMA1 và DMA2, mỗi bộ có 8 Stream độc lập, mỗi Stream ghép kênh 8 Channel phần cứng. DMA1 chỉ nối bus APB1; chỉ có DMA2 mới có thể truyền M2M và truy cập được thanh ghi các cổng GPIO trên bus AHB.
@@ -948,13 +952,13 @@ int main(void)
 
 ---
 
-### 10.8.2 Sổ tay xử lý sự cố (Troubleshooting Guide)
+### D.8.2 Sổ tay xử lý sự cố (Troubleshooting Guide)
 
-#### Bảng 10.12 – Bảng chẩn đoán và khắc phục các sự cố kinh điển khi lập trình DMA
+#### Bảng D.12 – Bảng chẩn đoán và khắc phục các sự cố kinh điển khi lập trình DMA
 
 | Triệu chứng lỗi phần cứng | Nguyên nhân kỹ thuật gốc rễ | Giải pháp khắc phục triệt để |
 |---|---|---|
-| **DMA không chạy, giá trị NDTR không giảm** | 1. Chưa bật xung nhịp RCC cho bộ DMA (`RCC_AHB1ENR_DMAxEN`).<br>2. Chưa ghi bit `EN = 1` trong thanh ghi `DMA_SxCR`.<br>3. Chọn sai Stream hoặc Channel so với ngoại vi (sai bảng 10.4).<br>4. Ngoại vi chưa bật bit cho phép DMA (ví dụ quên bit `UDE`, `DMAR`, `DMAT`, `DMA`). | 1. Kiểm tra lại hàm cấp xung nhịp `__HAL_RCC_DMAx_CLK_ENABLE()`.<br>2. Kiểm tra cờ `EN` trước khi truyền.<br>3. Tra cứu lại Bảng 10.4 chuẩn RM0090.<br>4. Bật bit DMA tương ứng trên ngoại vi. |
+| **DMA không chạy, giá trị NDTR không giảm** | 1. Chưa bật xung nhịp RCC cho bộ DMA (`RCC_AHB1ENR_DMAxEN`).<br>2. Chưa ghi bit `EN = 1` trong thanh ghi `DMA_SxCR`.<br>3. Chọn sai Stream hoặc Channel so với ngoại vi (sai bảng 10.4).<br>4. Ngoại vi chưa bật bit cho phép DMA (ví dụ quên bit `UDE`, `DMAR`, `DMAT`, `DMA`). | 1. Kiểm tra lại hàm cấp xung nhịp `__HAL_RCC_DMAx_CLK_ENABLE()`.<br>2. Kiểm tra cờ `EN` trước khi truyền.<br>3. Tra cứu lại Bảng D.4 chuẩn RM0090.<br>4. Bật bit DMA tương ứng trên ngoại vi. |
 | **Cờ lỗi `TEIF` bật lên mức 1, Stream tự động tắt ngay lập tức** | Mảng đệm dữ liệu bị đặt nhầm vào vùng nhớ cấm **CCM RAM** (`0x1000 0000`) hoặc con trỏ trỏ vào vùng nhớ không hợp lệ. | Đảm bảo mảng đệm được cấp phát trong phân vùng **SRAM1** hoặc **SRAM2** (`0x2000 0000`). Xóa bỏ thuộc tính `.ccmram` nếu có. |
 | **Dữ liệu trong mảng bị xáo trộn, sai thứ tự hoặc có byte rỗng xen kẽ** | Xung đột độ rộng dữ liệu: `PSIZE` và `MSIZE` không khớp với kiểu dữ liệu của biến (ví dụ mảng `uint16_t` nhưng cấu hình `Byte` 8-bit). | Đồng bộ độ rộng dữ liệu: Mảng `uint8_t` chọn `Byte`, mảng `uint16_t` chọn `Half-Word`, mảng `uint32_t` chọn `Word`. |
 | **DMA chỉ truyền đúng 1 lần rồi dừng hẳn, không truyền tiếp** | Cấu hình nhầm ở chế độ **Normal Mode** thay vì **Circular Mode**. | Chuyển sang cấu hình `Mode = DMA_CIRCULAR`, hoặc nếu dùng Normal mode thì phải viết lệnh nạp lại `NDTR` và bật lại bit `EN = 1`. |
@@ -969,10 +973,10 @@ int main(void)
 
 ---
 
-## 10.9 Câu hỏi ôn tập và bài tập
+## D.9 Câu hỏi ôn tập và bài tập
 
 > [!NOTE]
-> Đáp án trắc nghiệm và gợi ý giải chi tiết các bài tập được cung cấp tại **Phụ lục B (mục B.10)**.
+> Đáp án trắc nghiệm và gợi ý giải chi tiết các bài tập được cung cấp tại **Phụ lục B (mục B.D)**.
 
 ### A. Câu hỏi trắc nghiệm (Chọn một đáp án đúng nhất)
 
@@ -1077,7 +1081,7 @@ Viết chương trình cố tình cấu hình một luồng truyền Memory-to-M
 
 ---
 
-## 10.10 Tài liệu tham khảo
+## D.10 Tài liệu tham khảo
 
 1. **STMicroelectronics**, *RM0090 Reference Manual: STM32F405/415, STM32F407/417, STM32F427/437 and STM32F429/439 advanced Arm-based 32-bit MCUs*, Chương 10: Direct Memory Access Controller (DMA).
 2. **STMicroelectronics**, *Datasheet STM32F405xx, STM32F407xx (DS8626)*: Memory Mapping, Multi-AHB Bus Matrix architecture, SRAM1, SRAM2, and Core Coupled Memory (CCM).
@@ -1088,6 +1092,6 @@ Viết chương trình cố tình cấu hình một luồng truyền Memory-to-M
 ---
 
 > **ĐIỀU HƯỚNG GIÁO TRÌNH STM32F407**
-> [← Chương 9: Khối Input Capture và Output Compare](Chuong_09_Khoi_Input_Capture_Va_Output_Compare.md) | [🏠 Mục lục Giáo trình](../Thuc_Hanh/README.md) | [Chương 11: Bộ chuyển đổi tương tự - số ADC và DAC →](Chuong_11_Bo_Chuyen_Doi_Tuong_Tu_So_ADC_Va_DAC.md)
+> [← Chương 10: ADC & DAC (tích hợp DMA)](Chuong_10_Bo_Chuyen_Doi_Tuong_Tu_So_ADC_Va_DAC.md) | [🏠 Mục lục Giáo trình](README.md) | [Chương 11: UART/USART (tích hợp DMA) →](Chuong_11_Truyen_Thong_Noi_Tiep_UART_Va_USART.md)
 
-Thẻ liên kết chủ đề: #stm32f4 #arm_cortex_m4 #giao_trinh #chuong_10 #dma #stream #channel #circular #memory_to_memory #fifo
+Thẻ liên kết chủ đề: #stm32f4 #arm_cortex_m4 #giao_trinh #phu_luc_d #dma #stream #channel #circular #memory_to_memory #fifo

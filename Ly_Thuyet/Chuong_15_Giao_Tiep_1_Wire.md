@@ -1,9 +1,10 @@
 > **ĐIỀU HƯỚNG GIÁO TRÌNH STM32F407**
-> [← Chương 15: Giao tiếp SPI](Chuong_15_Giao_Tiep_SPI.md) | [🏠 Mục lục Giáo trình](../Thuc_Hanh/README.md)
+> [← Chương 14: Giao tiếp SPI](Chuong_14_Giao_Tiep_SPI.md) | [🏠 Mục lục Giáo trình](README.md) | [Phụ lục B: Ngân hàng Đáp án →](Phu_Luc_B_Ngan_Hang_Dap_An_Va_Huong_Dan_Giai_Bai_Tap.md)
 
 ---
 
-# Chương 16: Giao tiếp 1-Wire và Cảm biến nhiệt độ DS18B20
+# Chương 15: Giao tiếp 1-Wire và Cảm biến nhiệt độ DS18B20
+
 
 > [!NOTE]
 > **Tóm tắt nội dung chương:**
@@ -37,7 +38,7 @@
 
 ---
 
-## 16.1 Tổng quan về giao tiếp 1-Wire
+## 15.1 Tổng quan về giao tiếp 1-Wire
 
 Chuẩn giao tiếp 1-Wire do hãng **Dallas Semiconductor** (sau này được sáp nhập vào Maxim Integrated và hiện nay thuộc Analog Devices) phát minh và phát triển. Điểm độc đáo và mang tính đột phá của giao thức này là khả năng truyền thông nối tiếp hai chiều chỉ thông qua **duy nhất một dây tín hiệu dữ liệu** (cộng thêm một đường dây nối đất GND chung). Đặc biệt hơn nữa, các vi mạch 1-Wire còn có khả năng "hút" năng lượng trực tiếp từ chính đường truyền dữ liệu này để tự nuôi mạch điện tử bên trong thông qua một tụ điện tích hợp nội vi — cơ chế này được gọi là **nguồn ký sinh (Parasitic Power)**.
 
@@ -50,9 +51,9 @@ Nhờ việc tối giản hóa tối đa số lượng dây dẫn và đầu n�
 | **DS1990A (iButton)** | Chìa khóa điện tử dạng đồng xu bọc thép không gỉ, dùng trong hệ thống kiểm soát cửa ra vào, chấm công, thẻ căn cước nhân viên. |
 | **DS2431 / DS2433** | Bộ nhớ EEPROM dung lượng nhỏ ($1\text{ Kbit} - 4\text{ Kbit}$), dùng lưu trữ thông số hiệu chuẩn đầu đo hoặc nhận dạng phụ kiện chính hãng. |
 
-*Bảng 16.1 – Các dòng vi mạch 1-Wire thông dụng trong công nghiệp.*
+*Bảng 15.1 – Các dòng vi mạch 1-Wire thông dụng trong công nghiệp.*
 
-*Hình 16.1 – Sơ đồ kết nối tổng quan mạng cảm biến 1-Wire giữa vi điều khiển Master và nhiều Slave.*
+*Hình 15.1 – Sơ đồ kết nối tổng quan mạng cảm biến 1-Wire giữa vi điều khiển Master và nhiều Slave.*
 
 Đặc tính vận hành cốt lõi của giao thức 1-Wire:
 - **Kiến trúc Một Master – Nhiều Slave (Single-Master Multi-Drop):** Toàn bộ bus chỉ có duy nhất một thiết bị đóng vai trò Master (thường là vi điều khiển STM32) chủ động khởi phát mọi chu trình giao dịch. Tất cả các Slave nằm trên đường dây đều ở trạng thái lắng nghe thụ động và chỉ được phép truyền dữ liệu khi có lệnh triệu tập từ Master.
@@ -62,7 +63,7 @@ Nhờ việc tối giản hóa tối đa số lượng dây dẫn và đầu n�
 
 ---
 
-### 16.1.1 Bảng so sánh tổng hợp giữa 1-Wire, I2C và SPI
+### 15.1.1 Bảng so sánh tổng hợp giữa 1-Wire, I2C và SPI
 
 | Tiêu chí kỹ thuật | Chuẩn 1-Wire | Chuẩn I2C | Chuẩn SPI |
 |---|:---:|:---:|:---:|
@@ -74,19 +75,19 @@ Nhờ việc tối giản hóa tối đa số lượng dây dẫn và đầu n�
 | **Cơ chế kiểm tra lỗi** | Kiểm tra toàn vẹn bằng **CRC8** | Bit phản hồi **ACK/NACK** | Không có (chỉ có CRC ở một số ngoại vi) |
 | **Ứng dụng điển hình** | Đo nhiệt độ tầm xa, iButton, ID | Cảm biến môi trường, RTC, EEPROM | Thẻ nhớ SD, màn hình TFT LCD, Flash |
 
-*Bảng 16.2 – So sánh đặc tính giữa chuẩn 1-Wire, I2C và SPI.*
+*Bảng 15.2 – So sánh đặc tính giữa chuẩn 1-Wire, I2C và SPI.*
 
 ---
 
-## 16.2 Đặc tính điện và Cấu hình phần cứng của bus 1-Wire
+## 15.2 Đặc tính điện và Cấu hình phần cứng của bus 1-Wire
 
-### 16.2.1 Cực máng để hở (Open-Drain) và Điện trở kéo lên ngoài
+### 15.2.1 Cực máng để hở (Open-Drain) và Điện trở kéo lên ngoài
 
 Tương tự như đường truyền SDA/SCL của bus I2C, đường dây dữ liệu `DQ` của chuẩn 1-Wire hoạt động theo nguyên lý **cực máng để hở (Open-Drain / Open-Collector)**:
 - Cả vi điều khiển Master và tất cả các cảm biến Slave đều chỉ có transistor kéo đường dây xuống mức Thấp ($0\text{V}$). Không một thiết bị nào được phép chủ động cấp điện áp mức Cao ($3.3\text{V}$ hoặc $5\text{V}$) ra dây.
 - Mức điện áp logic Cao trên bus hoàn toàn được duy trì bởi một **điện trở kéo lên ngoài (External Pull-Up Resistor, ký hiệu $R_{\text{PU}}$)** nối từ đường `DQ` lên nguồn cấp $V_{\text{DD}}$.
 
-*Hình 16.2 – Mạch ngõ ra cực máng để hở (Open-Drain) và điện trở kéo lên $4.7\text{ k}\Omega$ trên đường dữ liệu DQ.*
+*Hình 15.2 – Mạch ngõ ra cực máng để hở (Open-Drain) và điện trở kéo lên $4.7\text{ k}\Omega$ trên đường dữ liệu DQ.*
 
 **Quy tắc lựa chọn giá trị điện trở kéo lên $R_{\text{PU}}$:**
 - Trong điều kiện chuẩn (đường dây ngắn $< 2\text{ m}$, tải điện dung nhỏ), giá trị điện trở kéo lên tối ưu được nhà sản xuất Maxim khuyến nghị là **$R_{\text{PU}} = 4.7\text{ k}\Omega$** (nối lên nguồn $3.3\text{V}$ hoặc $5\text{V}$).
@@ -96,21 +97,21 @@ Tương tự như đường truyền SDA/SCL của bus I2C, đường dây dữ 
 
 ---
 
-### 16.2.2 Hai phương thức cấp nguồn cho cảm biến DS18B20
+### 15.2.2 Hai phương thức cấp nguồn cho cảm biến DS18B20
 
 | Phương thức | Cấu hình đấu nối dây | Ưu điểm kỹ thuật | Hạn chế & Thách thức thiết kế |
 |---|---|---|---|
 | **Nguồn ngoài độc lập (3 dây)** *(Quy chuẩn giáo trình)* | - Chân `VDD` nối nguồn $3.3\text{V}$ (hoặc $5\text{V}$).<br>- Chân `GND` nối đất chung.<br>- Chân `DQ` nối vào GPIO và có trở kéo $4.7\text{ k}\Omega$. | Hoạt động cực kỳ ổn định, đọc dữ liệu tin cậy; Master có thể phát lệnh thăm dò trạng thái chuyển đổi (Polling bit). | Tốn 3 sợi dây truyền dẫn trong ống bảo vệ. |
 | **Nguồn ký sinh (Parasitic Power - 2 dây)** | - Chân `VDD` và chân `GND` của DS18B20 **được nối tắt chung với nhau xuống Mass**.<br>- Cảm biến chỉ nối 2 dây: `DQ` và `GND`. | Tiết kiệm tối đa chi phí dây dẫn; rất tiện lợi cho các ứng dụng đo nhiệt độ luồn qua vỏ cáp hẹp. | Trong lúc cảm biến thực hiện biến đổi nhiệt độ ADC (Convert T), dòng tiêu thụ tăng vọt lên khoảng $1.5\text{ mA}$. Điện trở $4.7\text{ k}\Omega$ sẽ làm sụt áp đường DQ khiến cảm biến bị mất nguồn. Bắt buộc phải có mạch đóng ngắt transistor MOSFET kéo nguồn trực tiếp (Strong Pull-Up). |
 
-*Hình 16.3 – Hai phương thức cấp nguồn cho cảm biến DS18B20: Nguồn ngoài độc lập (3 dây) và Nguồn ký sinh Parasitic Power (2 dây).*
+*Hình 15.3 – Hai phương thức cấp nguồn cho cảm biến DS18B20: Nguồn ngoài độc lập (3 dây) và Nguồn ký sinh Parasitic Power (2 dây).*
 
 > [!IMPORTANT] **Quy chuẩn kỹ thuật áp dụng trong Giáo trình & Thực hành Lab:**
 > Toàn bộ các bài giảng lý thuyết, mạch nguyên lý thí nghiệm và bài thực hành mẫu trong giáo trình này **quy chuẩn sử dụng 100% phương thức cấp nguồn ngoài 3 dây (VDD = 3.3V, DQ = PB0, GND = Mass)** để đảm bảo mạch hoạt động ổn định nhất, không bị lỗi sụt nguồn trong quá trình đo nhiệt độ.
 
 ---
 
-### 16.2.3 Khả năng tương thích mức điện áp với STM32F407
+### 15.2.3 Khả năng tương thích mức điện áp với STM32F407
 
 Vi mạch DS18B20 hỗ trợ dải điện áp nguồn rất rộng từ **$3.0\text{V}$ đến $5.5\text{V}$**:
 - Khi cấp nguồn $V_{\text{DD}} = 3.3\text{V}$ cho cảm biến và treo điện trở kéo lên $4.7\text{ k}\Omega$ về đường $3.3\text{V}$, mức logic trên đường `DQ` hoàn toàn tương thích chuẩn điện áp $3.3\text{V}$ LVTTL/LVCMOS của STM32F4. Bạn có thể cắm trực tiếp vào bất kỳ chân GPIO nào.
@@ -118,9 +119,9 @@ Vi mạch DS18B20 hỗ trợ dải điện áp nguồn rất rộng từ **$3.0\
 
 ---
 
-## 16.3 Giao thức tầng liên kết của bus 1-Wire
+## 15.3 Giao thức tầng liên kết của bus 1-Wire
 
-### 16.3.1 Cấu trúc định danh toàn cầu: Mã ROM 64-bit
+### 15.3.1 Cấu trúc định danh toàn cầu: Mã ROM 64-bit
 
 Mỗi một thiết bị 1-Wire đều sở hữu một mã định danh 64-bit bất biến được nhà sản xuất ghi cố định vào bộ nhớ ROM bằng công nghệ khắc laser trong quá trình đóng gói chip:
 
@@ -133,7 +134,7 @@ MSB                                                                    LSB
        8 bits                        48 bits                   8 bits
 ```
 
-*Hình 16.4 – Cấu trúc định dạng mã định danh ROM 64-bit khắc laser của thiết bị 1-Wire.*
+*Hình 15.4 – Cấu trúc định dạng mã định danh ROM 64-bit khắc laser của thiết bị 1-Wire.*
 
 Cấu trúc 8 byte của mã ROM bao gồm:
 1. **Byte 0 - Mã họ thiết bị (8-bit Family Code):** Xác định mã định danh chủng loại linh kiện. Ví dụ:
@@ -146,11 +147,11 @@ Cấu trúc 8 byte của mã ROM bao gồm:
 
 ---
 
-### 16.3.2 Chi tiết 4 loại khe thời gian (Time Slots) của 1-Wire
+### 15.3.2 Chi tiết 4 loại khe thời gian (Time Slots) của 1-Wire
 
 Giao tiếp 1-Wire là giao thức bất đồng bộ định thời nghiêm ngặt. Mỗi một bit dữ liệu truyền nhận đều diễn ra trong một khoảng cửa sổ thời gian gọi là **khe thời gian (Time Slot)**. Mọi khe thời gian **luôn luôn do Master chủ động khởi xướng** bằng cách kéo đường dây `DQ` từ mức Cao xuống mức Thấp ($0\text{V}$).
 
-*Hình 16.5 – Giản đồ định thời các khe thời gian chuẩn 1-Wire: Xung Reset/Presence, Khe ghi bit 1, Khe ghi bit 0 và Khe đọc bit.*
+*Hình 15.5 – Giản đồ định thời các khe thời gian chuẩn 1-Wire: Xung Reset/Presence, Khe ghi bit 1, Khe ghi bit 0 và Khe đọc bit.*
 
 #### 1. Chu trình Reset và Bắt xung nhận diện (Reset & Presence Pulse)
 Đây là chu trình đồng bộ mở đầu cho bất kỳ phiên làm việc nào trên bus:
@@ -185,11 +186,11 @@ Giao tiếp 1-Wire là giao thức bất đồng bộ định thời nghiêm ng�
 | **Ghi bit 0** | $60\ \mu\text{s}$ | Thả nổi, chờ $10\ \mu\text{s}$ | Không lấy mẫu | $70\ \mu\text{s}$ |
 | **Đọc bit** | $6\ \mu\text{s}$ | Thả nổi, chờ $9\ \mu\text{s}$ | **Tại $t = 15\ \mu\text{s}$ kể từ cạnh xuống** | $70\ \mu\text{s}$ |
 
-*Bảng 16.3 – Bảng quy chuẩn thời gian khuyến nghị của Maxim AN126 cho bus 1-Wire.*
+*Bảng 15.3 – Bảng quy chuẩn thời gian khuyến nghị của Maxim AN126 cho bus 1-Wire.*
 
 ---
 
-### 16.3.3 Trình tự 3 bước của một giao dịch truyền thông 1-Wire
+### 15.3.3 Trình tự 3 bước của một giao dịch truyền thông 1-Wire
 
 Bất kỳ một tương tác nào giữa Master và các vi mạch trên bus 1-Wire đều phải tuân thủ nghiêm ngặt theo đúng trình tự 3 bước nối tiếp nhau:
 
@@ -210,14 +211,14 @@ Sau khi nhận được xung Presence hợp lệ, Master phát đi một byte m�
 | **Skip ROM** | `0xCC` | Bỏ qua bước định danh ROM, gửi lệnh tiếp theo cho **toàn bộ tất cả các thiết bị** trên bus. Thường dùng khi bus chỉ có 1 cảm biến duy nhất, hoặc khi Master muốn phát lệnh đồng loạt yêu cầu tất cả các cảm biến đo nhiệt độ cùng một lúc. |
 | **Alarm Search** | `0xEC` | Tương tự như Search ROM nhưng chỉ có các cảm biến nào đang có nhiệt độ vượt ngưỡng báo động ($TH$ hoặc $TL$) mới được phép phản hồi. |
 
-*Bảng 16.4 – Danh mục mã lệnh ROM tiêu chuẩn của bus 1-Wire.*
+*Bảng 15.4 – Danh mục mã lệnh ROM tiêu chuẩn của bus 1-Wire.*
 
 > [!WARNING] **Cảnh báo lỗi dùng lệnh Skip ROM (0xCC)**
 > Không bao giờ được phép kết hợp lệnh `Skip ROM (0xCC)` với các **lệnh đọc dữ liệu** (như lệnh đọc bộ nhớ nháp `Read Scratchpad 0xBE`) khi trên đường dây có nhiều hơn 1 cảm biến! Nếu vi phạm, tất cả các cảm biến sẽ cùng lúc phát dữ liệu ra dây, gây đoản mạch logic giữa các bit 0 và 1, khiến Master đọc về toàn byte rác.
 
 ---
 
-### 16.3.4 Thuật toán kiểm tra mã dư thừa tuần hoàn CRC8 Dallas/Maxim
+### 15.3.4 Thuật toán kiểm tra mã dư thừa tuần hoàn CRC8 Dallas/Maxim
 
 Để phát hiện sai số truyền thông do xung gai điện từ trường hoặc dây nối quá dài, chuẩn 1-Wire tích hợp thuật toán mã kiểm tra CRC 8-bit sử dụng đa thức sinh:
 $$G(x) = x^8 + x^5 + x^4 + 1$$
@@ -229,7 +230,7 @@ Nguyên lý vận hành:
 
 ---
 
-## 16.4 Thuật toán tìm kiếm thiết bị trên bus: Search ROM (0xF0)
+## 15.4 Thuật toán tìm kiếm thiết bị trên bus: Search ROM (0xF0)
 
 Khi một hệ thống nhúng có nhiều cảm biến 1-Wire mắc song song trên cùng một đường dây nhưng lập trình viên không biết trước mã ROM của từng con, làm thế nào để vi điều khiển có thể tự động dò tìm và liệt kê đầy đủ danh sách mã ROM của từng thiết bị mà không bị xung đột bus?
 
@@ -237,7 +238,7 @@ Khi một hệ thống nhúng có nhiều cảm biến 1-Wire mắc song song tr
 - Nếu trên bus có ít nhất một thiết bị kéo đường dây xuống mức Thấp ($0\text{V}$), toàn bộ bus sẽ nằm ở mức $0\text{V}$.
 - Đường dây chỉ có thể ở mức Cao ($3.3\text{V}$) khi và chỉ khi **tất cả mọi thiết bị** trên bus đều thả nổi đường dây.
 
-*Hình 16.6 – Cây nhị phân và quá trình phân nhánh phát hiện xung đột trong thuật toán Search ROM.*
+*Hình 15.6 – Cây nhị phân và quá trình phân nhánh phát hiện xung đột trong thuật toán Search ROM.*
 
 ### Cơ chế hỏi đáp từng bit của thuật toán Search ROM:
 Đối với mỗi một bit trong số 64-bit của mã ROM, Master sẽ thực hiện tuần tự 3 thao tác:
@@ -252,15 +253,15 @@ Khi một hệ thống nhúng có nhiều cảm biến 1-Wire mắc song song tr
 | **0** | **0** | Dây bị kéo xuống cả hai lần. | **XUNG ĐỘT (DISCREPANCY):** Trên bus có một nhóm Slave có bit bằng **0**, và một nhóm Slave khác có bit bằng **1**! | Master **chọn một nhánh** (thông thường ưu tiên chọn nhánh $0$ trước), ghi lại vị trí xung đột này vào biến `LastDiscrepancy`, và gửi bit đã chọn ra dây. Các Slave có bit khác với bit Master vừa gửi sẽ **tự động rút lui khỏi cuộc tìm kiếm**! |
 | **1** | **1** | Đường dây không bị ai kéo xuống cả 2 lần. | Không có thiết bị nào phản hồi. | Lỗi mất kết nối phần cứng hoặc bus bị hở mạch. |
 
-*Bảng 16.5 – Ý nghĩa logic của cặp bit trong chu trình Search ROM.*
+*Bảng 15.5 – Ý nghĩa logic của cặp bit trong chu trình Search ROM.*
 
 Quá trình này lặp lại liên tục cho trọn vẹn 64 bit, Master sẽ thu được mã ROM hoàn chỉnh của cảm biến đầu tiên. Ở lần gọi Search ROM kế tiếp, Master lần theo dấu vết các vị trí xung đột đã lưu và chuyển hướng sang nhánh $1$ tại vị trí xung đột sâu nhất (`LastDiscrepancy`), từ đó tìm ra cảm biến thứ hai. Thuật toán tiếp tục lặp lại cho đến khi toàn bộ các nhánh của cây nhị phân đều được duyệt hết. Số lần thực hiện Search ROM đúng bằng tổng số lượng cảm biến đang có mặt trên bus.
 
 ---
 
-## 16.5 Cảm biến nhiệt độ số DS18B20
+## 15.5 Cảm biến nhiệt độ số DS18B20
 
-### 16.5.1 Thông số kỹ thuật đo lường cốt lõi
+### 15.5.1 Thông số kỹ thuật đo lường cốt lõi
 - **Dải nhiệt độ hoạt động:** $-55^\circ\text{C}$ đến $+125^\circ\text{C}$ (tương đương $-67^\circ\text{F}$ đến $+257^\circ\text{F}$).
 - **Độ chính xác cao:** Đạt sai số tuyệt đối trong khoảng $\mathbf{\pm 0.5^\circ\text{C}}$ trong dải đo thực tế từ $-10^\circ\text{C}$ đến $+85^\circ\text{C}$ mà hoàn toàn không cần mạch vi chỉnh hay điện trở bù nhiệt bên ngoài.
 - **Độ phân giải cấu hình linh hoạt:** Người dùng có thể cấu hình độ phân giải của bộ chuyển đổi ADC nhiệt độ nội vi sang các mức: **9-bit, 10-bit, 11-bit hoặc 12-bit**.
@@ -268,7 +269,7 @@ Quá trình này lặp lại liên tục cho trọn vẹn 64 bit, Master sẽ th
 
 ---
 
-### 16.5.2 Cấu trúc bộ nhớ nháp (Scratchpad Memory) 9 byte
+### 15.5.2 Cấu trúc bộ nhớ nháp (Scratchpad Memory) 9 byte
 Toàn bộ dữ liệu đo lường, cấu hình ngưỡng nhiệt độ báo động và cờ chức năng của DS18B20 được lưu trữ trong một mảng bộ nhớ SRAM nội bộ gồm **9 byte (Byte 0 đến Byte 8)**:
 
 | Vị trí Byte | Tên trường thanh ghi | Kiểu dữ liệu / Định dạng | Ý nghĩa kỹ thuật chi tiết |
@@ -283,11 +284,11 @@ Toàn bộ dữ liệu đo lường, cấu hình ngưỡng nhiệt độ báo đ
 | **Byte 7** | Reserved | `0x10` | Byte dự phòng nội bộ của nhà sản xuất. |
 | **Byte 8** | **CRC Byte** | `uint8_t` | Mã kiểm tra CRC8 tính toán từ 8 byte đứng trước (Byte 0 đến Byte 7). |
 
-*Bảng 16.6 – Cấu trúc bản đồ ô nhớ Scratchpad của vi mạch DS18B20.*
+*Bảng 15.6 – Cấu trúc bản đồ ô nhớ Scratchpad của vi mạch DS18B20.*
 
 ---
 
-### 16.5.3 Thanh ghi cấu hình và Thời gian biến đổi nhiệt độ ADC
+### 15.5.3 Thanh ghi cấu hình và Thời gian biến đổi nhiệt độ ADC
 
 Thanh ghi cấu hình (Byte 4 trong Scratchpad) cho phép lập trình viên đánh đổi giữa **độ phân giải đo lường** và **tốc độ chuyển đổi ADC**:
 
@@ -305,11 +306,11 @@ Bit 7    Bit 6    Bit 5    Bit 4    Bit 3    Bit 2    Bit 1    Bit 0
 | **11-bit**| 1 | 0 | `0x5F` | $0.125^\circ\text{C}$ ($1/8^\circ\text{C}$) | **$375.0\text{ ms}$** |
 | **12-bit** *(Mặc định)*| 1 | 1 | `0x7F` | $\mathbf{0.0625^\circ\text{C}}$ ($1/16^\circ\text{C}$) | **$750.0\text{ ms}$** |
 
-*Bảng 16.7 – Bảng thông số độ phân giải và thời gian biến đổi nhiệt độ của DS18B20.*
+*Bảng 15.7 – Bảng thông số độ phân giải và thời gian biến đổi nhiệt độ của DS18B20.*
 
 ---
 
-### 16.5.4 Danh mục các mã lệnh chức năng điều khiển DS18B20
+### 15.5.4 Danh mục các mã lệnh chức năng điều khiển DS18B20
 
 Sau khi phát lệnh ROM (ví dụ `Skip ROM 0xCC` hoặc `Match ROM 0x55`), Master phát tiếp một byte mã lệnh chức năng chuyên biệt cho DS18B20:
 
@@ -322,11 +323,11 @@ Sau khi phát lệnh ROM (ví dụ `Skip ROM 0xCC` hoặc `Match ROM 0x55`), Mas
 | **Recall E²** | `0xB8` | Tải lại các giá trị $TH, TL$ và cấu hình từ bộ nhớ EEPROM nạp ngược trở lại Scratchpad SRAM. |
 | **Read Power Supply**| `0xB4` | Master phát xung đọc để xác định cảm biến đang dùng nguồn ngoài (trả về bit 1) hay nguồn ký sinh (trả về bit 0). |
 
-*Bảng 16.8 – Các mã lệnh chức năng của cảm biến nhiệt độ DS18B20.*
+*Bảng 15.8 – Các mã lệnh chức năng của cảm biến nhiệt độ DS18B20.*
 
 ---
 
-### 16.5.5 Công thức toán học tính nhiệt độ từ giá trị thô (Raw Temperature)
+### 15.5.5 Công thức toán học tính nhiệt độ từ giá trị thô (Raw Temperature)
 
 Hai byte đầu tiên đọc về từ Scratchpad (Byte 0: LSB và Byte 1: MSB) ghép lại thành một **số nguyên có dấu 16-bit (`int16_t`)** theo định dạng bù hai (Two's Complement), trong đó trọng số của bit thấp nhất tương ứng với **$1/16^\circ\text{C} = 0.0625^\circ\text{C}$**:
 
@@ -351,7 +352,7 @@ $$\text{temp-centi} = \frac{\text{raw-temp} \times 100}{16}$$
 | **$-25.0000^\circ\text{C}$** | `1111 1110 0111 0000` | `0xFE70` |
 | **$-55.0000^\circ\text{C}$** | `1111 1100 1001 0000` | `0xFC90` |
 
-*Bảng 16.9 – Bảng quy đổi các giá trị nhiệt độ mẫu theo định dạng số nguyên 16-bit của DS18B20.*
+*Bảng 15.9 – Bảng quy đổi các giá trị nhiệt độ mẫu theo định dạng số nguyên 16-bit của DS18B20.*
 
 > [!CAUTION] **LỖI KINH ĐIỂN: TẠI SAO ĐỌC CẢM BIẾN LUÔN RA ĐÚNG 85°C?**
 > Giá trị `0x0550` (tương ứng với đúng $+85^\circ\text{C}$) là **giá trị mặc định được ghi sẵn trong thanh ghi nhiệt độ của DS18B20 ngay sau khi vừa cấp nguồn**. Nếu chương trình của bạn liên tục đọc ra kết quả $85^\circ\text{C}$, điều đó có nghĩa là:
@@ -360,7 +361,7 @@ $$\text{temp-centi} = \frac{\text{raw-temp} \times 100}{16}$$
 
 ---
 
-## 16.6 Chiến lược hiện thực hóa 1-Wire trên STM32F407
+## 15.6 Chiến lược hiện thực hóa 1-Wire trên STM32F407
 
 Vi điều khiển STM32F407 không hỗ trợ khối ngoại vi phần cứng 1-Wire. Kỹ sư nhúng có ba giải pháp công nghệ:
 
@@ -379,9 +380,9 @@ Chân tín hiệu quy chuẩn cho 1-Wire trong giáo trình: **Chân `PB0` trên
 
 ---
 
-## 16.7 Lớp vật lý bằng thanh ghi Bare-metal (CMSIS)
+## 15.7 Lớp vật lý bằng thanh ghi Bare-metal (CMSIS)
 
-### 16.7.1 Cấu hình Timer cơ bản TIM6 tạo xung nhịp trễ micro-giây ($1\ \mu\text{s}/\text{tick}$)
+### 15.7.1 Cấu hình Timer cơ bản TIM6 tạo xung nhịp trễ micro-giây ($1\ \mu\text{s}/\text{tick}$)
 Trên STM32F407, khối Timer TIM6 nằm trên bus APB1. Với cấu hình Clock Tree chuẩn của giáo trình ($HCLK = 168\text{ MHz}$, $PCLK1 = 42\text{ MHz}$ chia 4), bộ nhân đôi tần số tự động của Timer sẽ cấp cho TIM6 xung nhịp đầu vào là **$84\text{ MHz}$**.
 
 Để bộ đếm `TIM6->CNT` tăng đúng 1 đơn vị sau mỗi $1\ \mu\text{s}$ (tần số đếm $1\text{ MHz}$):
@@ -421,7 +422,7 @@ static inline void delay_us(uint16_t us)
 
 ---
 
-### 16.7.2 Cấu hình chân GPIO PB0 ở chế độ cực máng để hở (Open-Drain)
+### 15.7.2 Cấu hình chân GPIO PB0 ở chế độ cực máng để hở (Open-Drain)
 
 ```c
 #define OW_PORT   GPIOB
@@ -469,9 +470,9 @@ static inline uint8_t ow_read(void) {
 
 ---
 
-## 16.8 Lớp giao thức 1-Wire dùng chung (Protocol Layer)
+## 15.8 Lớp giao thức 1-Wire dùng chung (Protocol Layer)
 
-### 16.8.1 Cơ chế bảo vệ khe thời gian bằng kỹ thuật khóa ngắt (Atomic Critical Section)
+### 15.8.1 Cơ chế bảo vệ khe thời gian bằng kỹ thuật khóa ngắt (Atomic Critical Section)
 
 Vì các khe thời gian của 1-Wire rất ngắn (đặc biệt là khe đọc bit: Master chỉ có vỏn vẹn **$15\ \mu\text{s}$** để lấy mẫu kể từ cạnh xuống), nếu một ngắt hệ thống (như ngắt `SysTick` chu kỳ 1 ms hoặc ngắt UART) xen ngang đúng thời điểm này, chương trình sẽ bị trễ hàng chục micro-giây, dẫn đến đọc sai toàn bộ bit dữ liệu.
 
@@ -493,7 +494,7 @@ static inline void ow_exit_critical(uint32_t primask)
 
 ---
 
-### 16.8.2 Triển khai hàm Reset, Ghi bit và Đọc bit
+### 15.8.2 Triển khai hàm Reset, Ghi bit và Đọc bit
 
 ```c
 /**
@@ -563,7 +564,7 @@ uint8_t OW_ReadBit(void)
 
 ---
 
-### 16.8.3 Hàm truyền nhận Byte (LSB First) và Hàm tính CRC8
+### 15.8.3 Hàm truyền nhận Byte (LSB First) và Hàm tính CRC8
 
 ```c
 /**
@@ -617,7 +618,7 @@ uint8_t OW_CRC8(const uint8_t *pData, uint8_t len)
 
 ---
 
-### 16.8.4 Hàm chọn đích Match ROM và Thuật toán tìm kiếm Search ROM
+### 15.8.4 Hàm chọn đích Match ROM và Thuật toán tìm kiếm Search ROM
 
 ```c
 /**
@@ -727,7 +728,7 @@ uint8_t OW_Search_Next(uint8_t new_rom[8])
 
 ---
 
-### 16.8.5 Hàm đọc nhiệt độ cảm biến DS18B20 hoàn chỉnh
+### 15.8.5 Hàm đọc nhiệt độ cảm biến DS18B20 hoàn chỉnh
 
 ```c
 /* Mã trạng thái trả về của hàm đọc nhiệt độ */
@@ -794,13 +795,13 @@ float DS18B20_RawToFloat(int16_t raw)
 
 ---
 
-## 16.9 Lập trình 1-Wire với Thư viện chuẩn STM32Cube HAL
+## 15.9 Lập trình 1-Wire với Thư viện chuẩn STM32Cube HAL
 
-### 16.9.1 Bảng tra cứu tổng hợp các hàm API HAL và Macro phục vụ 1-Wire
+### 15.9.1 Bảng tra cứu tổng hợp các hàm API HAL và Macro phục vụ 1-Wire
 
-Bảng 16.10 hệ thống hóa các hàm API và macro của STM32Cube HAL được sử dụng để xây dựng lớp vật lý cho bus 1-Wire theo chuẩn 6 cột:
+Bảng 15.10 hệ thống hóa các hàm API và macro của STM32Cube HAL được sử dụng để xây dựng lớp vật lý cho bus 1-Wire theo chuẩn 6 cột:
 
-###### Bảng 16.10: Bảng tra cứu các hàm và macro HAL hỗ trợ hiện thực 1-Wire trên STM32F4
+###### Bảng 15.10: Bảng tra cứu các hàm và macro HAL hỗ trợ hiện thực 1-Wire trên STM32F4
 | Hàm API / Macro HAL | Việc làm / Chức năng | Tham số chính | Kiểu trả về | Tương đương Bare-metal | Lưu ý / Lỗi thường gặp |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `HAL_GPIO_Init()` | Cấu hình chân GPIO ở chế độ Open-Drain | `GPIO_TypeDef *GPIOx, GPIO_InitTypeDef *init` | `void` | Ghi `MODER`, `OTYPER`, `OSPEEDR`, `PUPDR` | Bắt buộc chọn `GPIO_MODE_OUTPUT_OD` và `GPIO_NOPULL`. |
@@ -816,7 +817,7 @@ Bảng 16.10 hệ thống hóa các hàm API và macro của STM32Cube HAL đư�
 
 ---
 
-### 16.9.2 Hiện thực Lớp vật lý (PHY Layer) bằng thư viện HAL
+### 15.9.2 Hiện thực Lớp vật lý (PHY Layer) bằng thư viện HAL
 
 ```c
 #include "main.h"
@@ -909,11 +910,11 @@ int main(void)
 
 ---
 
-## 16.10 Xử lý lỗi và Gỡ rối chuyên sâu (Troubleshooting Table)
+## 15.10 Xử lý lỗi và Gỡ rối chuyên sâu (Troubleshooting Table)
 
-Bảng 16.11 tổng hợp 10 lỗi thường gặp kinh điển nhất trong kỹ thuật triển khai giao tiếp 1-Wire trên STM32F4, phân tích cơ chế vật lý gốc rễ và đưa ra giải pháp triệt để:
+Bảng 15.11 tổng hợp 10 lỗi thường gặp kinh điển nhất trong kỹ thuật triển khai giao tiếp 1-Wire trên STM32F4, phân tích cơ chế vật lý gốc rễ và đưa ra giải pháp triệt để:
 
-###### Bảng 16.11: 10 lỗi thường gặp kinh điển khi lập trình 1-Wire trên STM32F4
+###### Bảng 15.11: 10 lỗi thường gặp kinh điển khi lập trình 1-Wire trên STM32F4
 | STT | Hiện tượng lỗi thực tế | Nguyên nhân cơ chế gốc rễ | Giải pháp khắc phục triệt để |
 |:---:|:---|:---|:---|
 | **1** | **`OW_Reset()` luôn trả về 0 (Không phát hiện sự có mặt của thiết bị)** | 1. Quên hàn điện trở kéo lên ngoài $4.7\text{ k}\Omega$.<br>2. Đấu nối ngược chân cảm biến (nhầm chân `VDD` và `GND` khiến cảm biến bị nóng ran).<br>3. Chưa cấp nguồn nuôi hoặc chân GPIO chọn sai cổng. | Dùng đồng hồ đo điện áp trên chân `DQ`: khi rảnh rỗi điện áp bắt buộc phải là **$3.3\text{V}$**. Kiểm tra kỹ sơ đồ chân theo mặt vát lưng phẳng của vỏ TO-92 (Chân 1: GND, Chân 2: DQ, Chân 3: VDD). |
@@ -929,7 +930,7 @@ Bảng 16.11 tổng hợp 10 lỗi thường gặp kinh điển nhất trong k�
 
 ---
 
-## 16.11 Tóm tắt kiến thức cốt lõi toàn chương
+## 15.11 Tóm tắt kiến thức cốt lõi toàn chương
 
 1. **Chuẩn 1-Wire:** Chuẩn truyền thông nối tiếp 1 dây dữ liệu duy nhất (`DQ`) cực máng hở Open-Drain với điện trở kéo lên ngoài $4.7\text{ k}\Omega$, hoạt động theo mô hình Một Master - Nhiều Slave, tốc độ chuẩn $15.4\text{ kbps}$.
 2. **Mã ROM 64-bit:** Gồm Mã họ 8-bit (DS18B20 là `0x28`), Số sê-ri 48-bit và mã kiểm tra toàn vẹn CRC8 8-bit. Cho phép ghép song song không giới hạn cảm biến trên một đường dây duy nhất.
@@ -942,9 +943,9 @@ Bảng 16.11 tổng hợp 10 lỗi thường gặp kinh điển nhất trong k�
 
 ---
 
-## 16.12 Câu hỏi ôn tập và Bài tập tự luyện
+## 15.12 Câu hỏi ôn tập và Bài tập tự luyện
 
-### 16.12.1 Câu hỏi lý thuyết
+### 15.12.1 Câu hỏi lý thuyết
 1. **Câu 1:** Tại sao đường dây truyền dữ liệu của bus 1-Wire bắt buộc phải cấu hình ở chế độ cực máng để hở (Open-Drain) và cần điện trở kéo lên ngoài? Nếu vô tình cấu hình chân GPIO ở chế độ Push-Pull thì hiện tượng nguy hiểm gì sẽ xảy ra khi Slave kéo xung Presence?
 2. **Câu 2:** Vẽ giản đồ thời gian minh họa chu trình Reset và bắt xung nhận diện Presence. Tại sao thời điểm tối ưu để Master đọc kiểm tra sự có mặt của thiết bị là khoảng $70\ \mu\text{s}$ sau khi nhả đường dây?
 3. **Câu 3:** Phân tích sự khác biệt về mặt định thời giữa khe thời gian Ghi bit 1, Ghi bit 0 và Đọc bit. Tại sao trong khe đọc bit, Master bắt buộc phải lấy mẫu tín hiệu trong khoảng thời gian không được vượt quá $15\ \mu\text{s}$ kể từ cạnh xuống?
@@ -954,7 +955,7 @@ Bảng 16.11 tổng hợp 10 lỗi thường gặp kinh điển nhất trong k�
 7. **Câu 7:** Tại sao khi lập trình đọc cảm biến DS18B20, nhiều sinh viên luôn nhận được kết quả nhiệt độ bằng đúng $85^\circ\text{C}$? Trình bày nguyên nhân cốt lõi và biện pháp xử lý.
 8. **Câu 8:** So sánh ưu điểm và hạn chế giữa hai phương thức cấp nguồn ngoài (3 dây) và nguồn ký sinh Parasitic Power (2 dây) cho DS18B20.
 
-### 16.12.2 Bài tập tính toán định lượng
+### 15.12.2 Bài tập tính toán định lượng
 9. **Bài 1:** Cho biết giá trị thô 16-bit đọc về từ Byte 0 và Byte 1 của Scratchpad DS18B20 lần lượt là:
    - Trường hợp A: `raw = 0x0191`
    - Trường hợp B: `raw = 0x0550`
@@ -968,14 +969,14 @@ Bảng 16.11 tổng hợp 10 lỗi thường gặp kinh điển nhất trong k�
 11. **Bài 3:** Tính toán thời gian lý thuyết tối thiểu để Master thực hiện hoàn tất một chu trình đo và đọc nhiệt độ của 1 cảm biến DS18B20 ở độ phân giải 12-bit (bao gồm: 1 lần Reset phát lệnh Convert T, thời gian chờ đo $750\text{ ms}$, 1 lần Reset phát lệnh Read Scratchpad, và đọc đủ 9 byte dữ liệu).
 12. **Bài 4:** Ngoại vi TIM6 gắn trên bus APB1 có tần số xung nhịp cấp phát là $84\text{ MHz}$. Nếu xung nhịp bus APB1 bị giảm xuống còn $21\text{ MHz}$ (dẫn tới tần số xung Timer cấp cho TIM6 là $42\text{ MHz}$), hãy tính lại giá trị nạp vào thanh ghi `TIM6->PSC` để bộ đếm vẫn duy trì tốc độ đếm chuẩn xác $1\ \mu\text{s}/\text{tick}$.
 
-### 16.12.3 Bài tập lập trình thực hành
+### 15.12.3 Bài tập lập trình thực hành
 13. **Bài 5:** Dựa trên lớp giao thức đã học, hãy viết hàm `int DS18B20_SetResolution(uint8_t res_bits)` cho phép cấu hình độ phân giải cảm biến linh hoạt sang 9, 10, 11 hoặc 12 bit bằng cách ghi vào Byte 4 của Scratchpad, sau đó phát lệnh `Copy Scratchpad (0x48)` để lưu vĩnh viễn vào EEPROM.
 14. **Bài 6:** Viết chương trình hoàn chỉnh sử dụng thư viện STM32Cube HAL: Quét và hiển thị mã ROM 64-bit của toàn bộ các cảm biến DS18B20 có mặt trên bus lên máy tính qua cổng USART1 (115200 bps, Chương 12), sau đó định kỳ mỗi giây đọc và in ra nhiệt độ của từng cảm biến tương ứng theo mã ROM.
 15. **Bài 7:** Viết thuật toán cảnh báo nhiệt độ: Đọc cảm biến DS18B20; nếu nhiệt độ vượt ngưỡng $+35.0^\circ\text{C}$, bật sáng đèn LED1 trên chân PA6 và nhấp nháy còi báo động; nếu nhiệt độ hạ dưới $+30.0^\circ\text{C}$, tự động tắt đèn cảnh báo (ứng dụng điều khiển quạt làm mát thông minh có trễ trễ Hysteresis).
 
 ---
 
-## 16.13 Tài liệu tham khảo
+## 15.13 Tài liệu tham khảo
 
 1. **STMicroelectronics**, *RM0090 Reference Manual: STM32F405/415, STM32F407/417, STM32F427/437 and STM32F429/439 advanced Arm®-based 32-bit MCUs*, Section 6: General-purpose I/Os (GPIO) & Section 19: Basic timers (TIM6/TIM7).
 2. **STMicroelectronics**, *STM32F407xx Datasheet: Arm Cortex-M4 32-bit MCU+FPU*, Table 9: Alternate function mapping & Five-volt tolerant (FT) pin specifications.
@@ -987,8 +988,8 @@ Bảng 16.11 tổng hợp 10 lỗi thường gặp kinh điển nhất trong k�
 ---
 
 > **ĐIỀU HƯỚNG GIÁO TRÌNH STM32F407**
-> [← Chương 15: Giao tiếp SPI](Chuong_15_Giao_Tiep_SPI.md) | [🏠 Mục lục Giáo trình](../Thuc_Hanh/README.md)
+> [← Chương 14: Giao tiếp SPI](Chuong_14_Giao_Tiep_SPI.md) | [🏠 Mục lục Giáo trình](README.md) | [Phụ lục B: Ngân hàng Đáp án →](Phu_Luc_B_Ngan_Hang_Dap_An_Va_Huong_Dan_Giai_Bai_Tap.md)
 
 ---
 
-**Thẻ liên kết chủ đề**: #stm32f4 #arm_cortex_m4 #giao_trinh #chuong_16 #one_wire #ds18b20 #temperature_sensor #open_drain #pull_up #parasitic_power #rom_64bit #search_rom #crc8 #time_slots #tim6 #delay_us #bare_metal #hal_gpio
+**Thẻ liên kết chủ đề**: #stm32f4 #arm_cortex_m4 #giao_trinh #chuong_15 #one_wire #ds18b20 #temperature_sensor #open_drain #pull_up #parasitic_power #rom_64bit #search_rom #crc8 #time_slots #tim6 #delay_us #bare_metal #hal_gpio

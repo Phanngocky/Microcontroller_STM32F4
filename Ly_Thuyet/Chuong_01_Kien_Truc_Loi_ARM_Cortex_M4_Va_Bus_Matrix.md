@@ -1,9 +1,10 @@
 > **ĐIỀU HƯỚNG GIÁO TRÌNH STM32F407**
-> [Chương 00: Lời nói đầu & Khung đề cương](00_Phan_Mo_Dau.md) | [🏠 Mục lục Giáo trình](../Thuc_Hanh/README.md) | [Chương 02: Quản lý xung nhịp hệ thống Clock Tree và Khởi động →](Chuong_02_Quan_Ly_Xung_Nhip_He_Thong_Clock_Tree_Va_Khoi_Dong.md)
+> [Chương 00: Lời nói đầu & Khung đề cương](00_Phan_Mo_Dau.md) | [🏠 Mục lục Giáo trình](README.md) | [Chương 02: Quản lý xung nhịp hệ thống Clock Tree và Khởi động →](Chuong_02_Quan_Ly_Xung_Nhip_He_Thong_Clock_Tree_Va_Khoi_Dong.md)
 
 ---
 
 # Chương 1: Kiến trúc lõi ARM Cortex-M4 và Hệ thống Bus Matrix
+
 
 > [!NOTE]
 > **Tóm tắt nội dung chương:**

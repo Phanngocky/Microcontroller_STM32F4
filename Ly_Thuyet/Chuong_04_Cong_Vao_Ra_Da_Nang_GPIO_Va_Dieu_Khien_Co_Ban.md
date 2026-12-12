@@ -1,9 +1,10 @@
 > **ĐIỀU HƯỚNG GIÁO TRÌNH STM32F407**
-> [← Chương 3: Cơ sở ngôn ngữ C trong lập trình Bare-Metal](Chuong_03_Co_So_Ngon_Ngu_C_Trong_Lap_Trinh_Bare_Metal.md) | [🏠 Mục lục Giáo trình](../Thuc_Hanh/README.md) | [Chương 5: Bộ định thời System Tick Timer (SysTick) →](Chuong_05_Bo_Dinh_Thoi_System_Tick_Timer_SysTick.md)
+> [← Chương 3: Cơ sở ngôn ngữ C trong lập trình Bare-Metal](Chuong_03_Co_So_Ngon_Ngu_C_Trong_Lap_Trinh_Bare_Metal.md) | [🏠 Mục lục Giáo trình](README.md) | [Chương 5: Bộ định thời System Tick Timer (SysTick) →](Chuong_05_Bo_Dinh_Thoi_System_Tick_Timer_SysTick.md)
 
 ---
 
 # Chương 4: Cổng vào ra đa năng (GPIO) và Điều khiển cơ bản
+
 
 > [!NOTE]
 > **Tóm tắt nội dung chương:**
@@ -66,7 +67,7 @@ Bốn khối chức năng trên Hình 4.2 không hoạt động tách rời mà 
 - **Khối ③ – Tầng đệm ngõ vào (*Input driver – Schmitt trigger*):** Chuyển điện áp tại chân thành mức logic `0`/`1` qua mạch Schmitt Trigger chống nhiễu ngưỡng rồi chốt vào `IDR`. Nhờ đấu song song với **Khối ②**, ngay cả khi chân ở chế độ Output (đặc biệt Open-Drain), Khối ③ vẫn đọc ngược được mức điện áp thực tế tại chân.
 - **Khối ④ – Điện trở kéo nội (*Pull-up / Pull-down*):** Đóng/ngắt điện trở kéo lên $V_{DD}$ hoặc kéo xuống $V_{SS}$ qua `PUPDR` để cố định mức áp nền trên chân. Khối này phối hợp trực tiếp với **Khối ③** nhằm chống thả nổi (*Floating*) khi làm Input, và có thể hỗ trợ kéo lên nhẹ cho chế độ Open-Drain của **Khối ②** (tự ngắt khi chọn Analog).
 
-*(Các nhánh ngoài phạm vi Chương 4 trên Hình 4.1: **diode bảo vệ ESD** xem Datasheet STM32F407xx. **Bộ ghép kênh AF** cho Timer/UART xem Chương 7–12; **đường Analog** nối ADC/DAC xem Chương 11.)*
+*(Các nhánh ngoài phạm vi Chương 4 trên Hình 4.1: **diode bảo vệ ESD** xem Datasheet STM32F407xx. **Bộ ghép kênh AF** cho Timer/UART xem Chương 7–11; **đường Analog** nối ADC/DAC xem Chương 10.)*
 
 | Khối | Tên trong RM0090 Rev 21 | Thanh ghi / bit liên quan | Trường / Hàm HAL tương ứng |
 | :-: | :--- | :--- | :--- |
@@ -504,7 +505,7 @@ Bản chất phần cứng bên dưới ba hàm vận hành lõi của HAL khớ
 - **`HAL_GPIO_TogglePin(GPIOx, GPIO_Pin)`:** Trên STM32CubeF4 hiện hành, hàm đọc `odr = GPIOx->ODR` rồi ghi `GPIOx->BSRR = ((odr & pin) << 16U) | (~odr & pin)`. Do vẫn có bước đọc `ODR` trước khi ghi `BSRR`, thao tác này không bảo đảm nguyên tử nếu nhiều ngữ cảnh cùng đảo **một** chân.
 - **`HAL_GPIO_ReadPin(GPIOx, GPIO_Pin)`:** Kiểm tra `(GPIOx->IDR & GPIO_Pin) != 0` để trả về `GPIO_PIN_SET` hoặc `GPIO_PIN_RESET` (chỉ đọc **một** chân mỗi lần gọi).
 
-**Hai cơ chế đặc trưng dùng xuyên suốt thư viện STM32Cube HAL (từ Chương 4 đến Chương 16):**
+**Hai cơ chế đặc trưng dùng xuyên suốt thư viện STM32Cube HAL (từ Chương 4 đến Chương 15):**
 
 1. **Nhóm Macro thao tác mặt nạ bit (Bitmask Macros trong `stm32f4xx.h`):** Bên dưới mọi hàm HAL là bộ macro chuẩn hóa truy cập thanh ghi: `SET_BIT(REG, BIT)` (đặt bit), `CLEAR_BIT(REG, BIT)` (xóa bit), `READ_BIT(REG, BIT)` (đọc bit) và **`MODIFY_REG(REG, CLEARMASK, SETMASK)`**. Macro `MODIFY_REG` xóa các bit cũ theo `CLEARMASK` rồi nạp giá trị mới `SETMASK` trong một biểu thức, kết hợp hằng mặt nạ CMSIS (`_Pos`, `_Msk` và `GPIO_PIN_x = 1U << x`).
 2. **Cơ chế trả về trạng thái `HAL_StatusTypeDef` (`HAL_OK`) và kiểm tra tham số `assert_param()`:**
@@ -721,6 +722,18 @@ void App_LedMode_Step(void) {
 > [!NOTE] **Hướng mở rộng sang học phần ghép nối ngoại vi:**
 > Trong phạm vi học phần Vi điều khiển cơ bản, Chương 4 tập trung làm vững 4 khối phần cứng GPIO và điều khiển trực tiếp các linh kiện trên Kit F4VE. Từ nền tảng này, người học mở rộng sang ghép nối **ma trận phím bấm 4×4**, **quét đa LED 7 thanh** và **màn hình LCD ký tự HD44780 chế độ 4-bit** tại [Phụ lục mở rộng: Ghép nối ngoại vi cơ bản bằng GPIO](Phu_Luc_A_Ghep_Noi_Ngoai_Vi_Co_Ban_Bang_GPIO.md).
 
+### 4.5.1 Đối chiếu ba cấp độ lập trình điều khiển LED (`PA6`)
+
+Để tổng kết xuyên suốt triết lý đi từ phần cứng lên phần mềm, bảng dưới đây đối chiếu cùng thao tác bật/tắt LED1 (`PA6`, Active-Low) theo 3 cấp độ: truy cập địa chỉ tuyệt đối, dùng cấu trúc chuẩn **CMSIS-Device** (`stm32f407xx.h`), và dùng thư viện **STM32Cube HAL**:
+
+| Cấp độ lập trình | Mã nguồn tiêu biểu (bật sáng LED1 `PA6` = mức `0`) | Đặc điểm & Mối liên hệ phần cứng |
+|:---|:---|:---|
+| **1. Bare-metal (địa chỉ thô)** | `*(volatile uint32_t *)0x40020018UL = (1UL << 22);` | Ghi trực tiếp xuống địa chỉ `GPIOA_BSRR` (`0x4002 0018`); dễ sai địa chỉ nếu viết tay nhiều thanh ghi. |
+| **2. Bare-metal dùng CMSIS-Device** | `GPIOA->BSRR = GPIO_BSRR_BR6;` | Vẫn là lập trình trực tiếp trên thanh ghi (1 lệnh `STR`), nhưng tên thanh ghi và bitmask được chuẩn hóa bởi `stm32f407xx.h`. |
+| **3. Thư viện STM32Cube HAL** | `HAL_GPIO_WritePin(GPIOA, GPIO_PIN_6, GPIO_PIN_RESET);` | Gọi hàm bọc kiểm tra `assert_param()` rồi bên trong vẫn thực thi đúng `GPIOx->BSRR = (uint32_t)GPIO_Pin << 16U;`. |
+
+*Bảng 4.10 – So sánh ba cấp độ lập trình cùng một thao tác điều khiển LED1 (`PA6`) trên Kit F4VE.*
+
 ---
 
 ## 4.6 Tổng kết chương, Câu hỏi vấn đáp và Bài tập phân tầng
@@ -740,6 +753,7 @@ void App_LedMode_Step(void) {
 4. **Câu 4 (Khối ① – `AFR`):** Để cấu hình chân `PB10` làm `I2C2_SCL` (mã `AF4`), ta ghi vào thanh ghi nào (`AFR[0]` hay `AFR[1]`), dải bit nào và giá trị bao nhiêu?
 5. **Câu 5 (Trạng thái sau Reset):** Tại sao ngay sau Reset chưa chạy dòng lệnh nào, thanh ghi `GPIOA->MODER` đã có giá trị `0xA800 0000` và `GPIOB->MODER` có giá trị `0x0000 0280`?
 6. **Câu 6 (HAL ↔ Debugger):** Nếu truyền nhầm `gpio.Pin = 6;` thay vì `GPIO_PIN_6`, giá trị `GPIOA->MODER` trên Debugger sẽ đổi ở những chân nào?
+7. **Câu 7 (Tính toán thanh ghi dạng Hex):** Giả sử sau Reset (`GPIOA->MODER = 0xA800 0000`, `PUPDR = 0x6400 0000`, `OTYPER = 0x0000 0000`), ta cấu hình đồng thời **`PA6`** làm ngõ ra Push-Pull không kéo và **`PA0`** làm ngõ vào có trở kéo xuống (`Pull-down`), giữ nguyên các chân còn lại. Hãy tính chính xác giá trị hệ thập lục phân (Hex) của `GPIOA->MODER`, `GPIOA->OTYPER` và `GPIOA->PUPDR` sau cấu hình.
 
 > [!TIP] **Gợi ý trả lời nhanh (đối chiếu khi tự học và vấn đáp):**
 > 1. Push-Pull có cả P-MOS và N-MOS; Open-Drain chỉ dùng N-MOS kéo `0 V`. Chỉ kéo lên `5 V` trên chân **FT** đáp ứng đúng bảng *Absolute Maximum Ratings* của datasheet và tắt trở kéo nội.
@@ -748,6 +762,7 @@ void App_LedMode_Step(void) {
 > 4. Chân `10 ≥ 8` nằm ở `GPIOB->AFR[1]` (`AFRH`), dải bit `[11:8]`, nạp `0x4` (`0100b`).
 > 5. Vì 5 chân `PA13/14/15` và `PB3/4` mặc định được gán chế độ `AF0` cho mạch nạp và gỡ lỗi JTAG/SWD (xem Bảng 4.2).
 > 6. `6 = 0b0110` bật bit 1 và bit 2 nên `MODER1 [3:2]` (`PA1`) và `MODER2 [5:4]` (`PA2`) bị đổi, trong khi `MODER6 [13:12]` (`PA6`) giữ nguyên `00`.
+> 7. `PA6` Output đặt `MODER[13:12] = 01` (`+0x1000`), `PA0` Input giữ `MODER[1:0] = 00` → **`GPIOA->MODER = 0xA800 1000`**. `PA6` Push-Pull giữ `OTYPER[6] = 0` → **`GPIOA->OTYPER = 0x0000 0000`**. `PA0` Pull-down đặt `PUPDR[1:0] = 10` (`+0x2`) → **`GPIOA->PUPDR = 0x6400 0002`**.
 
 ### 4.6.3 Bài tập khảo sát Debugger và Lập trình phân tầng
 
@@ -761,7 +776,7 @@ void App_LedMode_Step(void) {
 | **Q4.4** | **③, ④** | Cấu hình `PA0` (`WK_UP`, Active-High) làm Input; đọc `GPIOA->IDR[0]` khi thả và khi nhấn, rồi đổi `PUPDR0` giữa `10` (Pull-down) và `00` (No pull). | Có Pull-down: thả = `0`, nhấn = `1`. Không kéo (`00`): khi thả, bit `IDR[0]` có thể trôi bất định (Floating). |
 | **Q4.5** | **①–④** | Đặt breakpoint tại `HAL_GPIO_Init(GPIOA, &gpio)` cho `PA6` (`OUTPUT_PP`, `NOPULL`, `LOW`), dùng **Step Into** ghi lại `MODER`, `OTYPER`, `OSPEEDR`, `PUPDR` trước và sau khi hàm chạy. | `MODER[13:12]` chuyển sang `01`; `OTYPER[6] = 0`; `OSPEEDR[13:12] = 00`; `PUPDR[13:12] = 00`. Đối chiếu trực tiếp với đoạn mã Bare-metal ở Mục 4.2.1. |
 
-*Bảng 4.10 – Năm bài thực hành khảo sát thanh ghi GPIO trên Debugger (`Q4.1–Q4.5`).*
+*Bảng 4.11 – Năm bài thực hành khảo sát thanh ghi GPIO trên Debugger (`Q4.1–Q4.5`).*
 
 #### Phần B – Bài tập lập trình GPIO thuần phân tầng trên Kit F4VE
 
@@ -769,7 +784,7 @@ void App_LedMode_Step(void) {
    - **Bài 1 (HAI nút `K0`/`K1` điều khiển `D1`/`D3`):** Cấu hình `PE4` (`K0`, Active-Low, Pull-up), `PE3` (`K1`, Active-Low, Pull-up), `PA6` (`D1`) và `PA7` (`D3`) bằng STM32CubeMX + HAL. Dùng các macro `K0_PRESSED()`, `K1_PRESSED()`, `LED1_ON()` ở Mục 4.3.3 sao cho nhấn `K0` bật cả hai LED, nhấn `K1` tắt cả hai LED, không lóe sáng lúc cấp nguồn.
    - **Bài 2 (Chuyển chế độ bằng máy trạng thái phi khóa):** Dùng `WK_UP` (`PA0`, Active-High, Pull-down) với thuật toán chống dội non-blocking (`HAL_GetTick()`) để chuyển vòng tròn 3 chế độ nháy của `D1`/`D3`: xen kẽ, đồng thời, tắt hẳn.
 2. **Mức 2 – Đối chiếu HAL và Thanh ghi trên Debugger (Kiểm chứng vấn đáp):**
-   Hoàn thành đầy đủ 5 bài khảo sát **`Q4.1` đến `Q4.5`** ở Bảng 4.10, nộp bảng chụp giá trị từ *System Viewer / SFRs* và giải thích rõ mối liên hệ với 4 khối ①–④.
+   Hoàn thành đầy đủ 5 bài khảo sát **`Q4.1` đến `Q4.5`** ở Bảng 4.11, nộp bảng chụp giá trị từ *System Viewer / SFRs* và giải thích rõ mối liên hệ với 4 khối ①–④.
 3. **Mức 3 – Tự phát triển thư viện mức CMSIS (Nâng cao – Phân loại):**
    Không sử dụng bất kỳ hàm `HAL_GPIO_*` nào, viết chương trình Bare-metal chớp tắt xen kẽ LED1 (`PA6`) và LED2 (`PA7`) bằng thanh ghi `BSRR`, sau đó mở rộng thư viện tự tạo `my_gpio.h/.c` (Mục 4.2.2) bổ sung hàm chọn tốc độ `OSPEEDR` và hàm ghi cụm chân theo mặt nạ 16-bit, kiểm chứng trên Debugger và Kit F4VE.
 
@@ -789,7 +804,7 @@ void App_LedMode_Step(void) {
 ---
 
 > **ĐIỀU HƯỚNG GIÁO TRÌNH STM32F407**
-> [← Chương 3: Cơ sở ngôn ngữ C trong lập trình Bare-Metal](Chuong_03_Co_So_Ngon_Ngu_C_Trong_Lap_Trinh_Bare_Metal.md) | [🏠 Mục lục Giáo trình](../Thuc_Hanh/README.md) | [Chương 5: Bộ định thời System Tick Timer (SysTick) →](Chuong_05_Bo_Dinh_Thoi_System_Tick_Timer_SysTick.md)
+> [← Chương 3: Cơ sở ngôn ngữ C trong lập trình Bare-Metal](Chuong_03_Co_So_Ngon_Ngu_C_Trong_Lap_Trinh_Bare_Metal.md) | [🏠 Mục lục Giáo trình](README.md) | [Chương 5: Bộ định thời System Tick Timer (SysTick) →](Chuong_05_Bo_Dinh_Thoi_System_Tick_Timer_SysTick.md)
 
 ---
 

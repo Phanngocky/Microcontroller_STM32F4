@@ -1,9 +1,10 @@
 > **ĐIỀU HƯỚNG GIÁO TRÌNH STM32F407**
-> [← Chương 01: Kiến trúc lõi ARM Cortex-M4 và Bus Matrix](Chuong_01_Kien_Truc_Loi_ARM_Cortex_M4_Va_Bus_Matrix.md) | [🏠 Mục lục Giáo trình](../Thuc_Hanh/README.md) | [Chương 03: Cơ sở ngôn ngữ C trong lập trình Bare-Metal →](Chuong_03_Co_So_Ngon_Ngu_C_Trong_Lap_Trinh_Bare_Metal.md)
+> [← Chương 01: Kiến trúc lõi ARM Cortex-M4 và Bus Matrix](Chuong_01_Kien_Truc_Loi_ARM_Cortex_M4_Va_Bus_Matrix.md) | [🏠 Mục lục Giáo trình](README.md) | [Chương 03: Cơ sở ngôn ngữ C trong lập trình Bare-Metal →](Chuong_03_Co_So_Ngon_Ngu_C_Trong_Lap_Trinh_Bare_Metal.md)
 
 ---
 
 # Chương 2: Quản lý xung nhịp hệ thống (Clock Tree) và Khởi động
+
 
 > [!NOTE]
 > **Tóm tắt nội dung chương:**
@@ -732,6 +733,9 @@ FLASH->ACR = FLASH_ACR_ICEN
 
 ### 2.7.2 Cấu hình bằng CMSIS truy cập thanh ghi (Bare-Metal)
 
+> [!TIP] **Gợi ý trình tự đọc cùng Chương 03:**
+> Đoạn mã dưới đây sử dụng toán tử con trỏ cấu trúc (`RCC->CR`), phép toán bit (`|=`, `&= ~`) và mặt nạ bit của **CMSIS-Device** (`stm32f407xx.h`). Sinh viên mới tiếp cận C nhúng nên đọc phần nguyên lý Clock Tree (Mục 2.1–2.6) ở chương này, sau đó ôn tập **Chương 03** (Mục 3.4–3.8) rồi quay lại phân tích chi tiết từng dòng mã của Mục 2.7.2 và kiểm chứng trên Debugger.
+
 Đoạn mã dưới đây minh họa trình tự cấu hình cây xung nhịp chuẩn **168 MHz** từ **HSE 8 MHz** thông qua các định nghĩa thanh ghi chuẩn CMSIS-Device (`stm32f4xx.h`):
 
 ```c
@@ -839,10 +843,24 @@ uint32_t SystemClock_Config_BareMetal(void)
 | **10** | Gọi `SystemCoreClockUpdate()` | Đọc ngược thanh ghi RCC thực tế để đồng bộ biến toàn cục `SystemCoreClock` của CMSIS |
 
 > [!NOTE] **Các lưu ý kỹ thuật quan trọng đối với đoạn mã mẫu:**
-> - Đây là ví dụ chuẩn hóa cho mục đích giảng dạy và khảo sát; trong sản phẩm thực tế cần có kịch bản xử lý mã lỗi trả về và phục hồi hệ thống hoàn chỉnh.
-> - Hằng số `CLK_TIMEOUT` là **số vòng lặp đếm của CPU**, không phải đại lượng thời gian tính theo microgiây hay miligiây.
-> - Sử dụng `SystemCoreClockUpdate()` để đọc trạng thái thanh ghi thực tế tốt hơn so với việc gán cứng `SystemCoreClock = 168000000U;`, giúp phát hiện sai lệch nếu cấu hình không thành công.
-> - Khi CSS phát hiện sự cố và chuyển hệ thống về HSI, chương trình ứng dụng cần cập nhật lại tần số hệ thống và cấu hình lại các ngoại vi phụ thuộc clock (nếu tiếp tục hoạt động).
+> - **Ghi toàn bộ thanh ghi so với Đọc–Sửa–Ghi:** Tại Bước 4 (`FLASH->ACR = ...`), phép gán ghi đè toàn bộ thanh ghi phù hợp trong ngữ cảnh khởi tạo mới ngay sau Reset. Trong các hàm driver tổng quát chỉ muốn thay đổi một phần cấu hình, cần dùng thao tác xóa mặt nạ rồi đặt bit (`MODIFY_REG` hoặc `&= ~mask; |= val;`) để bảo toàn các bit khác.
+> - **Xử lý mã lỗi trả về:** Hàm mẫu trả về mã `1..4` khi HSE không khởi động, Flash Latency chưa xác nhận, PLL không khóa pha hoặc chuyển mạch `SYSCLK` thất bại. Trong ứng dụng thực tế, `main()` cần kiểm tra giá trị trả về (ví dụ giữ hệ thống chạy tạm bằng HSI `16 MHz` và bật đèn cảnh báo thay vì bỏ qua lỗi).
+> - **Bản chất `CLK_TIMEOUT`:** Hằng số này là **số vòng lặp đếm của CPU**, không phải thời gian tuyệt đối tính theo microgiây hay miligiây.
+> - **Đồng bộ `SystemCoreClockUpdate()`:** Đọc ngược thanh ghi RCC thực tế để cập nhật `SystemCoreClock` an toàn hơn so với gán cứng `168000000U`, giúp phát hiện ngay sai lệch nếu PLL không khóa.
+
+Khi bật giám sát xung nhịp `CSSON` (Bước 8), nếu thạch anh ngoài HSE bị hỏng hoặc mất dao động, phần cứng tự động chuyển `SYSCLK` về **HSI (`16 MHz`)** và phát ngắt không thể che chắn **NMI**. Chương trình cần triển khai `NMI_Handler()` để xóa cờ `CSSF`, cập nhật lại tần số hệ thống và thông báo cấu hình lại các ngoại vi phụ thuộc clock (SysTick, UART, Timer):
+
+```c
+volatile uint8_t g_hse_clock_fault = 0U;
+
+void NMI_Handler(void) {
+    if ((RCC->CIR & RCC_CIR_CSSF) != 0U) {
+        RCC->CIR |= RCC_CIR_CSSC;        /* Xóa cờ ngắt lỗi xung nhịp CSS */
+        SystemCoreClockUpdate();         /* Cập nhật SystemCoreClock về 16 MHz (HSI) */
+        g_hse_clock_fault = 1U;          /* Báo vòng lặp chính cấu hình lại SysTick/UART/Timer */
+    }
+}
+```
 
 ### 2.7.3 Cấu hình bằng thư viện HAL (STM32CubeMX)
 
@@ -1096,7 +1114,7 @@ Thực hiện trên dự án STM32F407VET6 (Keil MDK hoặc STM32CubeIDE) ở ch
 ---
 
 > **ĐIỀU HƯỚNG GIÁO TRÌNH STM32F407**
-> [← Chương 01: Kiến trúc lõi ARM Cortex-M4 và Bus Matrix](Chuong_01_Kien_Truc_Loi_ARM_Cortex_M4_Va_Bus_Matrix.md) | [🏠 Mục lục Giáo trình](../Thuc_Hanh/README.md) | [Chương 03: Cơ sở ngôn ngữ C trong lập trình Bare-Metal →](Chuong_03_Co_So_Ngon_Ngu_C_Trong_Lap_Trinh_Bare_Metal.md)
+> [← Chương 01: Kiến trúc lõi ARM Cortex-M4 và Bus Matrix](Chuong_01_Kien_Truc_Loi_ARM_Cortex_M4_Va_Bus_Matrix.md) | [🏠 Mục lục Giáo trình](README.md) | [Chương 03: Cơ sở ngôn ngữ C trong lập trình Bare-Metal →](Chuong_03_Co_So_Ngon_Ngu_C_Trong_Lap_Trinh_Bare_Metal.md)
 
 ---
 

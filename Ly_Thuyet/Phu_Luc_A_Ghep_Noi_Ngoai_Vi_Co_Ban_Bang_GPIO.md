@@ -1,5 +1,5 @@
 > **TÀI LIỆU MỞ RỘNG — HỌC PHẦN GHÉP NỐI NGOẠI VI STM32F407**
-> [← Quay lại Chương 4: GPIO cơ bản](Chuong_04_Cong_Vao_Ra_Da_Nang_GPIO_Va_Dieu_Khien_Co_Ban.md) | [🏠 Mục lục Giáo trình](../Thuc_Hanh/README.md)
+> [← Quay lại Chương 4: GPIO cơ bản](Chuong_04_Cong_Vao_Ra_Da_Nang_GPIO_Va_Dieu_Khien_Co_Ban.md) | [🏠 Mục lục Giáo trình](README.md)
 
 ---
 

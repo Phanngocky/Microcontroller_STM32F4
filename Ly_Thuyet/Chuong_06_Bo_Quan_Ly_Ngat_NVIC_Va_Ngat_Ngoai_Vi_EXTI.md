@@ -1,9 +1,10 @@
 > **ĐIỀU HƯỚNG GIÁO TRÌNH STM32F407**
-> [← Chương 5: Bộ định thời System Tick Timer (SysTick)](Chuong_05_Bo_Dinh_Thoi_System_Tick_Timer_SysTick.md) | [🏠 Mục lục Giáo trình](../Thuc_Hanh/README.md) | [Chương 7: Bộ định thời Timers (Cơ bản, Đa năng, Bộ đếm Counter) →](Chuong_07_Bo_Dinh_Thoi_Timers_Co_Ban_Va_Da_Nang.md)
+> [← Chương 5: Bộ định thời System Tick Timer (SysTick)](Chuong_05_Bo_Dinh_Thoi_System_Tick_Timer_SysTick.md) | [🏠 Mục lục Giáo trình](README.md) | [Chương 7: Bộ định thời Timers (Cơ bản, Đa năng, Bộ đếm Counter) →](Chuong_07_Bo_Dinh_Thoi_Timers_Co_Ban_Va_Da_Nang.md)
 
 ---
 
 # Chương 6: Bộ quản lý ngắt NVIC và ngắt ngoại vi EXTI
+
 
 > [!NOTE]
 > **Tóm tắt nội dung chương:**
@@ -419,9 +420,17 @@ void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin) {
 ```
 
 > [!WARNING] **Cảnh báo Deadlock với `HAL_Delay()` và quy tắc cấu hình ưu tiên `SysTick`:**
-> Ở cấu hình mặc định của HAL (Chương 5, Mục 5.3.1), `TICK_INT_PRIORITY = 15` (ưu tiên thấp nhất). Vì vậy **mọi ngắt có Preemption từ `0` đến `15`** (kể cả mức `15`, vì hai ngắt cùng mức không chen ngang nhau) nếu gọi `HAL_Delay()` bên trong ISR đều làm `uwTick` đứng yên và **treo vĩnh viễn**.
+> Ở cấu hình mặc định của HAL (Chương 5, Mục 5.3.1), `TICK_INT_PRIORITY = 15` (ưu tiên thấp nhất). Vì vậy **mọi ngắt có Preemption từ `0` đến `15`** (kể cả mức `15`, vì hai ngắt cùng mức không chen ngang nhau) nếu gọi `HAL_Delay()` bên trong ISR đều làm `uwTick` đứng yên và **treo vĩnh viễn** (minh họa trực quan trên **Hình 6.13**).
 > - **Cách chuẩn khuyến nghị:** Tuyệt đối không gọi `HAL_Delay()` trong ISR/Callback; chỉ bật cờ `volatile` và xử lý trong `main()`.
 > - **Nếu bắt buộc nâng ưu tiên `SysTick` (ví dụ cho thí nghiệm Q6.5):** `SysTick` phải có số Preemption **nhỏ hơn hẳn** ngắt đang gọi (ví dụ `SysTick = 0`, `EXTI3 = 1`). Chỉnh trực tiếp `TICK_INT_PRIORITY` trong `stm32f4xx_hal_conf.h` (hoặc ô *System tick timer* trên CubeMX). Nếu cấu hình bằng mã tay, **không gọi `SysTick_Config()` sau `HAL_NVIC_SetPriority()`** vì `SysTick_Config()` sẽ tự đặt lại ưu tiên về `15` (ghi đè mức `0`); phải gọi `HAL_SYSTICK_Config(...)` **trước**, rồi mới gọi `HAL_NVIC_SetPriority(SysTick_IRQn, 0U, 0U)`.
+
+<div align="center">
+
+![Minh họa dòng thời gian xảy ra Deadlock khi gọi HAL_Delay bên trong EXTI3_IRQHandler](assets/ch06/fig_06_13_deadlock_timeline.png)
+
+*Hình 6.13 – Dòng thời gian minh họa lỗi treo cứng (Deadlock) khi `EXTI3_IRQHandler()` (`Preemption = 0`) gọi `HAL_Delay()` làm ngắt `SysTick` (`Preemption = 15`) bị NVIC chặn ở trạng thái Pending.*
+
+</div>
 
 ### 6.3.3 Kiểm chứng thanh ghi SYSCFG, EXTI và NVIC trên Debugger (SFR View)
 
@@ -492,6 +501,17 @@ Bảng 6.9 đối chiếu ba mô hình tổ chức phần mềm khi viết ngắ
 | **Khả năng mở rộng** | Khó bảo trì khi nhiều nguồn ngắt | Tốt cho dự án Bare-metal và HAL vừa | **Khuyến nghị chuẩn** cho đồ án STM32Cube HAL |
 
 *Bảng 6.9 – So sánh ba mô hình kiến trúc phần mềm xử lý ngắt trên STM32F4.*
+
+Khi thiết kế nút nhấn trên ngắt ngoài EXTI, việc chọn phương pháp chống dội tiếp điểm ảnh hưởng trực tiếp đến độ ổn định của toàn hệ thống. Bảng 6.10 đối chiếu 4 kỹ thuật chống dội thường dùng:
+
+| Phương pháp chống dội | Nguyên lý thực hiện | Ưu điểm | Hạn chế & Trường hợp khuyến nghị |
+|:---|:---|:---|:---|
+| **1. Delay chặn (`HAL_Delay`)** | Chờ cứng `20 ms` rồi đọc lại chân | Dễ hiểu lúc mới học | **Cấm dùng trong ISR** (gây Deadlock); khóa CPU trong `main()`. Chỉ dùng thử nghiệm đơn giản ngoài ngắt. |
+| **2. Dấu thời gian (`HAL_GetTick`)** | Trong EXTI Callback chỉ nhận sự kiện nếu `(now - last_t) >= 25 ms` | Rất gọn, không chặn CPU, đáp ứng tức thời cạnh đầu | Vẫn có thể nhảy vào ISR vài lần trong khoảng dội (dù bị bỏ qua); phù hợp hầu hết ứng dụng nút nhấn EXTI cơ bản. |
+| **3. Máy trạng thái + Timer định kỳ** | Tắt ngắt EXTI hoặc quét chân đều đặn mỗi `5–10 ms` bằng SysTick/Timer; xác nhận sau `N` mẫu ổn định | Chống nhiễu xung gai rất tốt, không bị bão ngắt khi nút chập chờn | Nhiều mã trạng thái hơn; **khuyến nghị cho hệ thống công nghiệp** có nhiều nút nhấn. |
+| **4. Mạch lọc phần cứng RC (+ Schmitt Trigger)** | Nối tụ `100 nF` song song nút nhấn cùng điện trở kéo (kết hợp tầng Schmitt Trigger nội của GPIO) | Loại bỏ phần lớn xung dội ngay trước khi vào chân MCU, giảm tải CPU | Tăng linh kiện mạch in và diện tích PCB; tốt nhất nên kết hợp cùng lọc phần mềm. |
+
+*Bảng 6.10 – So sánh bốn kỹ thuật chống dội nút nhấn trong hệ thống dùng GPIO và ngắt ngoài EXTI.*
 
 **Ứng dụng tổng hợp (Mô hình 3 trên Kit F4VE):** Kết hợp hai nút gắn sẵn trên board mà không cần dây nối ngoài: **`WK_UP` (`PA0`, Active-High, Rising, `EXTI0`)** tăng bộ đếm và **`K1` (`PE3`, Active-Low, Falling, `EXTI3`)** đặt lại về `0`. Mã nguồn tách lọc dội trong Callback và cập nhật LED (`PA6`/`PA7`) trong `main()`:
 
@@ -584,7 +604,7 @@ void App_EventCounter_Run(void) {
 ---
 
 > **ĐIỀU HƯỚNG GIÁO TRÌNH STM32F407**
-> [← Chương 5: Bộ định thời System Tick Timer (SysTick)](Chuong_05_Bo_Dinh_Thoi_System_Tick_Timer_SysTick.md) | [🏠 Mục lục Giáo trình](../Thuc_Hanh/README.md) | [Chương 7: Bộ định thời Timers (Cơ bản, Đa năng, Bộ đếm Counter) →](Chuong_07_Bo_Dinh_Thoi_Timers_Co_Ban_Va_Da_Nang.md)
+> [← Chương 5: Bộ định thời System Tick Timer (SysTick)](Chuong_05_Bo_Dinh_Thoi_System_Tick_Timer_SysTick.md) | [🏠 Mục lục Giáo trình](README.md) | [Chương 7: Bộ định thời Timers (Cơ bản, Đa năng, Bộ đếm Counter) →](Chuong_07_Bo_Dinh_Thoi_Timers_Co_Ban_Va_Da_Nang.md)
 
 ---
 

@@ -1,5 +1,5 @@
 > **HỆ THỐNG THỰC HÀNH TẠI LỚP STM32F407**
-> [📋 Danh mục thực hành tại lớp](README.md) | [📖 Lý thuyết Chương 11](../Ly_Thuyet/Chuong_11_Bo_Chuyen_Doi_Tuong_Tu_So_ADC_Va_DAC.md) | [🧪 Thí nghiệm Lab 11A](Lab_11A_Chuyen_Doi_ADC_Da_Kenh_Dung_DMA_Va_Phat_Song_DAC.md)
+> [📋 Danh mục thực hành tại lớp](README.md) | [📖 Lý thuyết Chương 11](../Ly_Thuyet/Chuong_10_Bo_Chuyen_Doi_Tuong_Tu_So_ADC_Va_DAC.md) | [🧪 Thí nghiệm Lab 11A](Lab_11A_Chuyen_Doi_ADC_Da_Kenh_Dung_DMA_Va_Phat_Song_DAC.md)
 
 ---
 
@@ -1077,7 +1077,7 @@ Bài 11A: phần CMSIS tính riêng, chương trình chạy đúng và không d�
 ---
 
 > **HỆ THỐNG THỰC HÀNH TẠI LỚP STM32F407**
-> [📋 Danh mục thực hành tại lớp](README.md) | [📖 Lý thuyết Chương 11](../Ly_Thuyet/Chuong_11_Bo_Chuyen_Doi_Tuong_Tu_So_ADC_Va_DAC.md) | [🧪 Thí nghiệm Lab 11A](Lab_11A_Chuyen_Doi_ADC_Da_Kenh_Dung_DMA_Va_Phat_Song_DAC.md)
+> [📋 Danh mục thực hành tại lớp](README.md) | [📖 Lý thuyết Chương 11](../Ly_Thuyet/Chuong_10_Bo_Chuyen_Doi_Tuong_Tu_So_ADC_Va_DAC.md) | [🧪 Thí nghiệm Lab 11A](Lab_11A_Chuyen_Doi_ADC_Da_Kenh_Dung_DMA_Va_Phat_Song_DAC.md)
 
 ---
 

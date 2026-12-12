@@ -1,9 +1,10 @@
 > **HỆ THỐNG PHỤ LỤC GIÁO TRÌNH STM32F407**
-> [← Phụ lục B: Ngân hàng Đáp án & Giải bài tập](Phu_Luc_B_Ngan_Hang_Dap_An_Va_Huong_Dan_Giai_Bai_Tap.md) | [🏠 Mục lục Giáo trình](../Thuc_Hanh/README.md) | [Chương 00: Lời nói đầu →](00_Phan_Mo_Dau.md)
+> [← Phụ lục B: Ngân hàng Đáp án & Giải bài tập](Phu_Luc_B_Ngan_Hang_Dap_An_Va_Huong_Dan_Giai_Bai_Tap.md) | [🏠 Mục lục Giáo trình](README.md) | [Chương 00: Lời nói đầu →](00_Phan_Mo_Dau.md)
 
 ---
 
 # Phụ lục C: Sổ tay Tra cứu Lỗi, Chẩn đoán và Gỡ rối Phần cứng STM32F407
+
 
 > [!NOTE]
 > **Tóm tắt nội dung Phụ lục C:**
@@ -114,4 +115,4 @@ Khi một hệ thống nhúng STM32F407 không hoạt động như mong muốn, 
 ---
 
 > **HỆ THỐNG PHỤ LỤC GIÁO TRÌNH STM32F407**
-> [← Phụ lục B: Ngân hàng Đáp án & Giải bài tập](Phu_Luc_B_Ngan_Hang_Dap_An_Va_Huong_Dan_Giai_Bai_Tap.md) | [🏠 Mục lục Giáo trình](../Thuc_Hanh/README.md) | [Chương 00: Lời nói đầu →](00_Phan_Mo_Dau.md)
+> [← Phụ lục B: Ngân hàng Đáp án & Giải bài tập](Phu_Luc_B_Ngan_Hang_Dap_An_Va_Huong_Dan_Giai_Bai_Tap.md) | [🏠 Mục lục Giáo trình](README.md) | [Chương 00: Lời nói đầu →](00_Phan_Mo_Dau.md)

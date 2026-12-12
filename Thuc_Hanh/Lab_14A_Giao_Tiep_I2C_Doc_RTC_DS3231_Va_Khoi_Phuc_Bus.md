@@ -1,5 +1,5 @@
 > **HỆ THỐNG BÀI THỰC HÀNH STM32F407**
-> [📖 Lý thuyết Chương 14](../Ly_Thuyet/Chuong_14_Giao_Tiep_I2C.md) | [← Lab 13A (Flash Lưu trữ)](Lab_13A_Luu_Tru_Cau_Hinh_Thiet_Bi_Vao_Flash_Noi_Vi_STM32F4.md) | [Bài tiếp: Lab 15A (SPI Flash & LED) →](Lab_15A_Giao_Tiep_SPI_Doc_Flash_W25Qxx_Va_Quet_LED_MAX7219.md)
+> [📖 Lý thuyết Chương 14](../Ly_Thuyet/Chuong_13_Giao_Tiep_I2C.md) | [← Lab 13A (Flash Lưu trữ)](Lab_13A_Luu_Tru_Cau_Hinh_Thiet_Bi_Vao_Flash_Noi_Vi_STM32F4.md) | [Bài tiếp: Lab 15A (SPI Flash & LED) →](Lab_15A_Giao_Tiep_SPI_Doc_Flash_W25Qxx_Va_Quet_LED_MAX7219.md)
 
 ---
 
@@ -485,4 +485,4 @@ HAL_StatusTypeDef DS3231_GetDateTime_HAL(RTC_DateTime_t *dt) {
 ---
 
 > **HỆ THỐNG BÀI THỰC HÀNH STM32F407**
-> [📖 Lý thuyết Chương 14](../Ly_Thuyet/Chuong_14_Giao_Tiep_I2C.md) | [← Lab 13A (Flash Lưu trữ)](Lab_13A_Luu_Tru_Cau_Hinh_Thiet_Bi_Vao_Flash_Noi_Vi_STM32F4.md) | [Bài tiếp: Lab 15A (SPI Flash & LED) →](Lab_15A_Giao_Tiep_SPI_Doc_Flash_W25Qxx_Va_Quet_LED_MAX7219.md)
+> [📖 Lý thuyết Chương 14](../Ly_Thuyet/Chuong_13_Giao_Tiep_I2C.md) | [← Lab 13A (Flash Lưu trữ)](Lab_13A_Luu_Tru_Cau_Hinh_Thiet_Bi_Vao_Flash_Noi_Vi_STM32F4.md) | [Bài tiếp: Lab 15A (SPI Flash & LED) →](Lab_15A_Giao_Tiep_SPI_Doc_Flash_W25Qxx_Va_Quet_LED_MAX7219.md)

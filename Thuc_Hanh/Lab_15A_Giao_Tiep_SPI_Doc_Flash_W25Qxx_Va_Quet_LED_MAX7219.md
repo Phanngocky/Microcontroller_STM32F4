@@ -1,5 +1,5 @@
 > **HỆ THỐNG BÀI THỰC HÀNH STM32F407**
-> [📖 Lý thuyết Chương 15](../Ly_Thuyet/Chuong_15_Giao_Tiep_SPI.md) | [← Lab 14A (I2C & RTC)](Lab_14A_Giao_Tiep_I2C_Doc_RTC_DS3231_Va_Khoi_Phuc_Bus.md) | [Bài tiếp: Lab 16A (1-Wire & DS18B20) →](Lab_16A_Giao_Tiep_1_Wire_Doc_Cam_Bien_Nhiet_Do_DS18B20.md)
+> [📖 Lý thuyết Chương 15](../Ly_Thuyet/Chuong_14_Giao_Tiep_SPI.md) | [← Lab 14A (I2C & RTC)](Lab_14A_Giao_Tiep_I2C_Doc_RTC_DS3231_Va_Khoi_Phuc_Bus.md) | [Bài tiếp: Lab 16A (1-Wire & DS18B20) →](Lab_16A_Giao_Tiep_1_Wire_Doc_Cam_Bien_Nhiet_Do_DS18B20.md)
 
 ---
 
@@ -473,4 +473,4 @@ void Lab15A_Demonstration_HAL(void) {
 ---
 
 > **HỆ THỐNG BÀI THỰC HÀNH STM32F407**
-> [📖 Lý thuyết Chương 15](../Ly_Thuyet/Chuong_15_Giao_Tiep_SPI.md) | [← Lab 14A (I2C & RTC)](Lab_14A_Giao_Tiep_I2C_Doc_RTC_DS3231_Va_Khoi_Phuc_Bus.md) | [Bài tiếp: Lab 16A (1-Wire & DS18B20) →](Lab_16A_Giao_Tiep_1_Wire_Doc_Cam_Bien_Nhiet_Do_DS18B20.md)
+> [📖 Lý thuyết Chương 15](../Ly_Thuyet/Chuong_14_Giao_Tiep_SPI.md) | [← Lab 14A (I2C & RTC)](Lab_14A_Giao_Tiep_I2C_Doc_RTC_DS3231_Va_Khoi_Phuc_Bus.md) | [Bài tiếp: Lab 16A (1-Wire & DS18B20) →](Lab_16A_Giao_Tiep_1_Wire_Doc_Cam_Bien_Nhiet_Do_DS18B20.md)

@@ -1,18 +1,19 @@
 > **HỆ THỐNG PHỤ LỤC GIÁO TRÌNH STM32F407**
-> [← Chương 16: Giao tiếp 1-Wire](Chuong_16_Giao_Tiep_1_Wire.md) | [🏠 Mục lục Giáo trình](../Thuc_Hanh/README.md) | [Phụ lục C: Sổ tay Gỡ rối Phần cứng →](Phu_Luc_C_So_Tay_Tra_Cuu_Loi_Va_Go_Roi_Phan_Cung_STM32F4.md)
+> [← Chương 15: Giao tiếp 1-Wire](Chuong_15_Giao_Tiep_1_Wire.md) | [🏠 Mục lục Giáo trình](README.md) | [Phụ lục C: Sổ tay Gỡ rối Phần cứng →](Phu_Luc_C_So_Tay_Tra_Cuu_Loi_Va_Go_Roi_Phan_Cung_STM32F4.md)
 
 ---
 
 # Phụ lục B: Ngân hàng Đáp án và Hướng dẫn Giải Bài tập Giáo trình STM32F407
 
+
 > [!NOTE]
 > **Tóm tắt nội dung Phụ lục B:**
-> Tài liệu cung cấp đáp án chi tiết, phương pháp giải toán định lượng, phân tích mã nguồn và gợi ý kỹ thuật cho toàn bộ hệ thống câu hỏi lý thuyết, bài tập tính toán và bài tập lập trình từ **Chương 01 đến Chương 16** của Giáo trình STM32F407:
+> Tài liệu cung cấp đáp án chi tiết, phương pháp giải toán định lượng, phân tích mã nguồn và gợi ý kỹ thuật cho toàn bộ hệ thống câu hỏi lý thuyết, bài tập tính toán và bài tập lập trình từ **Chương 01 đến Chương 15** và **Phụ lục D (DMA)** của Giáo trình STM32F407:
 > - **Phần B.1 - B.3: Nền tảng kiến trúc, Clock Tree và Ngôn ngữ C Bare-metal:** Giải thích cơ chế Bus Matrix, giải bài toán chia tần số PLL 168 MHz, phân tích con trỏ thanh ghi bitmask và cấu trúc CMSIS.
 > - **Phần B.4 - B.6: GPIO, SysTick và Quản lý ngắt NVIC/EXTI:** Tính toán điện trở kéo, phân tích Non-blocking Soft Timer, phân bổ nhóm ưu tiên ngắt `NVIC_PriorityGroup_4` và chống dội phím.
 > - **Phần B.7 - B.9: Timers, PWM và Khối Input Capture/Output Compare:** Công thức tính `PSC`/`ARR` cho tần số và độ phân giải PWM, đo chu kỳ/độ rộng xung siêu âm HC-SR04, tính vận tốc động cơ qua Encoder Mode.
-> - **Phần B.10 - B.13: DMA, ADC/DAC, UART/USART và Flash nội vi:** Lập trình chuyển dữ liệu tự động, tính thời gian chuyển đổi ADC đa kênh DMA, thiết kế Ring Buffer ngắt UART, và thuật toán mô phỏng EEPROM trên Sector 7.
-> - **Phần B.14 - B.16: Các giao thức nối tiếp công nghiệp (I2C, SPI, 1-Wire):** Tính toán giá trị thanh ghi `CCR`/`TRISE` I2C, giải phóng bus 9-clock, tốc độ xung nhịp SPI2 trên APB1, giải mã RTC DS3231, Flash W25Qxx, và thuật toán tính CRC8 Dallas đọc cảm biến DS18B20.
+> - **Phần B.10 - B.12: ADC/DAC (tích hợp DMA), UART/USART (tích hợp DMA + IDLE) và Flash nội vi:** Tính thời gian chuyển đổi ADC đa kênh DMA, thiết kế Ring Buffer ngắt UART, và thuật toán mô phỏng EEPROM trên Sector 7.
+> - **Phần B.13 - B.15 & B.D: Các giao thức nối tiếp công nghiệp (I2C, SPI, 1-Wire) và Tham chiếu DMA:** Tính toán giá trị thanh ghi `CCR`/`TRISE` I2C, giải phóng bus 9-clock, tốc độ xung nhịp SPI2 trên APB1, cảm biến DS18B20 và chuyển khối nhớ DMA.
 
 ---
 
@@ -143,17 +144,9 @@ $$D = \frac{v \times \Delta t}{2} = \frac{0.034 \times 1160}{2} = \frac{39.44}{2
 
 ---
 
-## B.10 Đáp án Chương 10: Bộ Điều khiển DMA
+## B.10 Đáp án Chương 10: Bộ Chuyển đổi ADC và DAC
 
-### B.10.1 So sánh thời gian chuyển khối nhớ $1024\text{ bytes}$
-- Sử dụng hàm `memcpy()` của CPU (Bare-metal không tối ưu): Mất khoảng 4 chu kỳ máy trên mỗi 4-byte word $\rightarrow \approx 1024$ chu kỳ máy ($\approx 6.09\ \mu\text{s}$ tại $168\text{ MHz}$). Trong thời gian này, lõi CPU bị khóa 100% không thể thực thi việc khác.
-- Sử dụng DMA2 Stream 0 (Burst 4-beat, Memory-to-Memory, Word 32-bit): DMA thực thi qua AHB Bus Matrix độc lập, CPU hoàn toàn rảnh rỗi ($0\%$ phụ tải) để xử lý các phép toán giải thuật hoặc ngắt ngoại vi khác.
-
----
-
-## B.11 Đáp án Chương 11: Bộ Chuyển đổi ADC và DAC
-
-### B.11.1 Tính toán điện áp tương tự và nhiệt độ cảm biến nội
+### B.10.1 Tính toán điện áp tương tự và nhiệt độ cảm biến nội
 1. **Giá trị ADC 12-bit đọc về:** $\text{ADC-RAW} = 2480$, điện áp tham chiếu $V_{\text{REF+}} = 3.3\text{V}$.
 $$V_{\text{IN}} = \frac{\text{ADC-RAW} \times V_{\text{REF+}}}{4095} = \frac{2480 \times 3.3}{4095} \approx 1.9985\text{ V}$$
 2. **Cảm biến nhiệt độ nội STM32F407 (RM0090 Section 13.10):**
@@ -163,9 +156,9 @@ $$T(^\circ\text{C}) = \frac{V_{\text{SENSE}} - V_{25}}{\text{Avg-Slope}} + 25 = 
 
 ---
 
-## B.12 Đáp án Chương 12: Truyền thông Nối tiếp UART/USART
+## B.11 Đáp án Chương 11: Truyền thông Nối tiếp UART/USART
 
-### B.12.1 Tính toán thanh ghi `USART_BRR` cho Baudrate 115200 bps
+### B.11.1 Tính toán thanh ghi `USART_BRR` cho Baudrate 115200 bps
 Ngoại vi USART1 nối trên bus APB2 có tần số $f_{\text{PCLK2}} = 84\text{ MHz}$. Chế độ lấy mẫu `OVER8 = 0` (lấy mẫu 16 lần):
 $$\text{USARTDIV} = \frac{f_{\text{PCLK2}}}{16 \times \text{Baudrate}} = \frac{84000000}{16 \times 115200} = \frac{84000000}{1843200} \approx 45.5729$$
 - Phần nguyên (Mantissa): $\text{DIV-Mantissa} = 45 = 0\text{x2D}$.
@@ -179,19 +172,19 @@ $$\text{Error} = \frac{115226.07 - 115200}{115200} \times 100\% = +0.0226\% \qua
 
 ---
 
-## B.13 Đáp án Chương 13: Đọc Ghi Bộ nhớ Flash Nội vi
+## B.12 Đáp án Chương 12: Đọc Ghi Bộ nhớ Flash Nội vi
 
-### B.13.1 Tại sao phải chọn Sector 7 trên STM32F407VET6 để mô phỏng EEPROM?
+### B.12.1 Tại sao phải chọn Sector 7 trên STM32F407VET6 để mô phỏng EEPROM?
 - STM32F407VET6 có dung lượng Flash 512 Kbytes phân bổ từ Sector 0 đến Sector 7.
 - Sector 0 ($16\text{ KB}$, `0x08000000`) chứa Vector Table và Reset Handler.
-- Các Sector 1 đến Sector 4 chứa toàn bộ mã máy của chương trình ứng dụng.
-- Sector 7 có dung lượng $128\text{ KB}$ nằm ở cuối cùng (`0x08060000` đến `0x0807FFFF`), hoàn toàn cách ly với không gian thực thi của code, đảm bảo quá trình xóa Sector không bao giờ làm hỏng mã nguồn đang chạy (tránh lỗi sập hệ thống HardFault).
+- Các Sector 1 đến Sector 6 chứa mã máy của chương trình ứng dụng (giới hạn `FLASH LENGTH = 384K` trong Linker Script).
+- Sector 7 có dung lượng $128\text{ KB}$ nằm ở cuối cùng (`0x08060000` đến `0x0807FFFF`), cách ly với vùng thực thi mã lệnh, bảo đảm quá trình xóa Sector không ghi đè chương trình đang chạy (kèm kiểm tra `Magic/CRC` tránh dữ liệu hỏng khi mất nguồn).
 
 ---
 
-## B.14 Đáp án Chương 14: Giao tiếp I2C
+## B.13 Đáp án Chương 13: Giao tiếp I2C
 
-### B.14.1 Tính toán thanh ghi `CCR` và `TRISE` (APB1 = 42 MHz)
+### B.13.1 Tính toán thanh ghi `CCR` và `TRISE` (APB1 = 42 MHz)
 - Chế độ Standard Mode $100\text{ kHz}$:
 $$\text{CCR} = \frac{5\ \mu\text{s}}{\frac{1}{42\text{ MHz}}} = 210, \quad \text{TRISE} = (1000\text{ ns} \times 42\text{ MHz}) + 1 = 43$$
 - Chế độ Fast Mode $400\text{ kHz}$ với $\text{DUTY} = 0$ ($T_{\text{low}} / T_{\text{high}} = 2$):
@@ -202,9 +195,9 @@ $$\text{TRISE} = (300\text{ ns} \times 42\text{ MHz}) + 1 = 12.6 + 1 = 13$$
 
 ---
 
-## B.15 Đáp án Chương 15: Giao tiếp SPI
+## B.14 Đáp án Chương 14: Giao tiếp SPI
 
-### B.15.1 Tính toán tốc độ truyền ngoại vi SPI2 (APB1 = 42 MHz)
+### B.14.1 Tính toán tốc độ truyền ngoại vi SPI2 (APB1 = 42 MHz)
 Cấu hình trường `BR[2:0] = 010b` (Bộ chia Prescaler $/8$):
 $$f_{\text{SCK}} = \frac{f_{\text{PCLK1}}}{8} = \frac{42\text{ MHz}}{8} = 5.25\text{ MHz}$$
 Thời gian lý thuyết để truyền một khối dữ liệu $1024\text{ bytes}$ ($8192\text{ bits}$):
@@ -212,9 +205,9 @@ $$t_{\text{transfer}} = \frac{8192\text{ bits}}{5.25 \times 10^6\text{ bits/s}} 
 
 ---
 
-## B.16 Đáp án Chương 16: Giao tiếp 1-Wire và Cảm biến DS18B20
+## B.15 Đáp án Chương 15: Giao tiếp 1-Wire và Cảm biến DS18B20
 
-### B.16.1 Chuyển đổi mã thô bù hai sang nhiệt độ thực tế
+### B.15.1 Chuyển đổi mã thô bù hai sang nhiệt độ thực tế
 - Trường hợp A: `raw = 0x0191` (nhị phân `0000 0001 1001 0001b` - số dương):
 $$T = \frac{0\text{x0191}}{16} = \frac{401}{16} = +25.0625^\circ\text{C}$$
 - Trường hợp B: `raw = 0x0550` (nhị phân `0000 0101 0101 0000b` - số dương):
@@ -228,5 +221,13 @@ $$T = -\frac{880}{16} = -55.0^\circ\text{C} \quad (\text{Giới hạn dưới c�
 
 ---
 
+## B.D Đáp án Phụ lục D: Tham chiếu Bộ Điều khiển DMA
+
+### B.D.1 So sánh thời gian chuyển khối nhớ $1024\text{ bytes}$
+- Sử dụng hàm `memcpy()` của CPU (Bare-metal không tối ưu): Mất khoảng 4 chu kỳ máy trên mỗi 4-byte word $\rightarrow \approx 1024$ chu kỳ máy ($\approx 6.09\ \mu\text{s}$ tại $168\text{ MHz}$). Trong thời gian này, lõi CPU bị khóa 100% không thể thực thi việc khác.
+- Sử dụng DMA2 Stream 0 (Burst 4-beat, Memory-to-Memory, Word 32-bit): DMA thực thi qua AHB Bus Matrix độc lập, giúp CPU rảnh rỗi để xử lý các phép toán giải thuật hoặc ngắt ngoại vi khác.
+
+---
+
 > **HỆ THỐNG PHỤ LỤC GIÁO TRÌNH STM32F407**
-> [← Chương 16: Giao tiếp 1-Wire](Chuong_16_Giao_Tiep_1_Wire.md) | [🏠 Mục lục Giáo trình](../Thuc_Hanh/README.md) | [Phụ lục C: Sổ tay Gỡ rối Phần cứng →](Phu_Luc_C_So_Tay_Tra_Cuu_Loi_Va_Go_Roi_Phan_Cung_STM32F4.md)
+> [← Chương 15: Giao tiếp 1-Wire](Chuong_15_Giao_Tiep_1_Wire.md) | [🏠 Mục lục Giáo trình](README.md) | [Phụ lục C: Sổ tay Gỡ rối Phần cứng →](Phu_Luc_C_So_Tay_Tra_Cuu_Loi_Va_Go_Roi_Phan_Cung_STM32F4.md)

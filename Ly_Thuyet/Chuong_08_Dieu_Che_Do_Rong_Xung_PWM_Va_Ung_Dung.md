@@ -1,7 +1,8 @@
 > **ĐIỀU HƯỚNG GIÁO TRÌNH STM32F407**
-> [← Chương 7: Bộ định thời Timers (Cơ bản, Đa năng, Bộ đếm Counter)](Chuong_07_Bo_Dinh_Thoi_Timers_Co_Ban_Va_Da_Nang.md) | [🏠 Mục lục Giáo trình](../Thuc_Hanh/README.md) | [Chương 9: Khối Input Capture và Output Compare →](Chuong_09_Khoi_Input_Capture_Va_Output_Compare.md)
+> [← Chương 7: Bộ định thời Timers (Cơ bản, Đa năng, Bộ đếm Counter)](Chuong_07_Bo_Dinh_Thoi_Timers_Co_Ban_Va_Da_Nang.md) | [🏠 Mục lục Giáo trình](README.md) | [Chương 9: Khối Input Capture và Output Compare →](Chuong_09_Khoi_Input_Capture_Va_Output_Compare.md)
 
 # Chương 8: Điều chế độ rộng xung (PWM) và Ứng dụng
+
 
 > [!NOTE]
 > **Tóm tắt nội dung chương:**
@@ -1180,4 +1181,4 @@ while (1) {
 ---
 
 > **ĐIỀU HƯỚNG GIÁO TRÌNH STM32F407**
-> [← Chương 7: Bộ định thời Timers (Cơ bản, Đa năng, Bộ đếm Counter)](Chuong_07_Bo_Dinh_Thoi_Timers_Co_Ban_Va_Da_Nang.md) | [🏠 Mục lục Giáo trình](../Thuc_Hanh/README.md) | [Chương 9: Khối Input Capture và Output Compare →](Chuong_09_Khoi_Input_Capture_Va_Output_Compare.md)
+> [← Chương 7: Bộ định thời Timers (Cơ bản, Đa năng, Bộ đếm Counter)](Chuong_07_Bo_Dinh_Thoi_Timers_Co_Ban_Va_Da_Nang.md) | [🏠 Mục lục Giáo trình](README.md) | [Chương 9: Khối Input Capture và Output Compare →](Chuong_09_Khoi_Input_Capture_Va_Output_Compare.md)

@@ -1,9 +1,10 @@
 > **ĐIỀU HƯỚNG GIÁO TRÌNH STM32F407**
-> [← Chương 11: Bộ chuyển đổi tương tự - số (ADC) và DAC](Chuong_11_Bo_Chuyen_Doi_Tuong_Tu_So_ADC_Va_DAC.md) | [🏠 Mục lục Giáo trình](../Thuc_Hanh/README.md) | [Chương 13: Đọc Ghi bộ nhớ FLASH nội vi STM32F4 →](Chuong_13_Doc_Ghi_Bo_Nho_FLASH_Noi_Vi_STM32F4.md)
+> [← Chương 10: Bộ chuyển đổi tương tự - số (ADC) và DAC](Chuong_10_Bo_Chuyen_Doi_Tuong_Tu_So_ADC_Va_DAC.md) | [🏠 Mục lục Giáo trình](README.md) | [Chương 12: Đọc Ghi bộ nhớ FLASH nội vi STM32F4 →](Chuong_12_Doc_Ghi_Bo_Nho_FLASH_Noi_Vi_STM32F4.md)
 
 ---
 
-# Chương 12: Truyền thông nối tiếp UART và USART
+# Chương 11: Truyền thông nối tiếp UART và USART
+
 
 > [!NOTE]
 > **Tóm tắt nội dung chương:**
@@ -29,16 +30,13 @@
 > 7. Nhận biết và phòng tránh các lỗi thường gặp: `ORE` khóa nhận, thiếu `volatile`, nhầm cờ `TXE` và `TC` trong RS-485, sai `HSE_VALUE`.
 > 8. Viết hàng đợi vòng (Ring Buffer) và nhận gói tin độ dài thay đổi bằng ngắt IDLE Line kết hợp DMA.
 
-> [!NOTE] **Kiến thức cần có**
-> - Cấu trúc Bus Matrix, APB1 Prescaler (/4 → 42 MHz) và APB2 Prescaler (/2 → 84 MHz) từ nguồn HSE 8 MHz (Chương 02).
-> - Cấu hình chân GPIO ở chế độ Alternate Function (AF7) (Chương 04).
-> - Kiến trúc ngắt NVIC và độ ưu tiên ngắt ngoại vi (Chương 06).
-> - Thao tác con trỏ, ép kiểu và cấu trúc dữ liệu `struct` trong C (Chương 03).
-> - Khái niệm DMA ở chế độ Circular, dùng cho mục 12.6.2 và 12.9.3 (Chương 10).
+> [!NOTE] **Kiến thức cần có và lộ trình tiếp cận 6 bước (tích hợp DMA)**
+> - **Kiến thức nền tảng:** Cấu trúc Bus Matrix, `APB1 (/4 → 42 MHz)` và `APB2 (/2 → 84 MHz)` từ `HSE 8 MHz` (Chương 02); con trỏ và `struct` trong C (Chương 03); chân GPIO chế độ Alternate Function `AF7` (Chương 04); kiến trúc ngắt NVIC (Chương 06).
+> - **Trình tự học ngoại vi tích hợp DMA:** Kiến thức DMA được lồng ghép trực tiếp vào đúng nhu cầu của UART theo 6 bước: *(1) Nguyên lý khung truyền & Baudrate → (2) Thanh ghi & cờ trạng thái → (3) Truyền nhận Polling → (4) Ngắt kết hợp Ring Buffer → (5) Tích hợp DMA (`Memory-to-Peripheral` / `Peripheral-to-Memory`) kết hợp ngắt `IDLE` → (6) So sánh ưu, nhược điểm ba phương pháp (Mục 11.8.2.10)*. Tài liệu tra cứu chuyên sâu về bộ điều khiển DMA nằm tại [Phụ lục D: Tham chiếu kiến trúc DMA](Phu_Luc_D_Tham_Chieu_Kien_Truc_Bo_Dieu_Khien_DMA_STM32F4.md).
 
 ---
 
-## 12.1 Tổng quan về Truyền thông Nối tiếp và Giao thức UART/USART
+## 11.1 Tổng quan về Truyền thông Nối tiếp và Giao thức UART/USART
 
 Vi điều khiển trao đổi dữ liệu nhị phân với máy tính, cảm biến hoặc vi điều khiển khác theo hai phương thức vật lý cốt lõi:
 
@@ -64,7 +62,7 @@ Vi điều khiển trao đổi dữ liệu nhị phân với máy tính, cảm b
                    (Truyền tuần tự từng bit một)                   1 chu kỳ thấp hơn song song.
 ```
 
-### 12.1.1 Phân biệt Truyền thông Đồng bộ (Synchronous) và Bất đồng bộ (Asynchronous)
+### 11.1.1 Phân biệt Truyền thông Đồng bộ (Synchronous) và Bất đồng bộ (Asynchronous)
 
 | Tiêu chí kỹ thuật | Truyền thông Đồng bộ (Synchronous) | Truyền thông Bất đồng bộ (Asynchronous) |
 |:---|:---|:---|
@@ -74,7 +72,7 @@ Vi điều khiển trao đổi dữ liệu nhị phân với máy tính, cảm b
 | **Hiệu suất truyền tải** | Cao (không tốn bit mồi Start, Stop). | Thấp hơn do mỗi byte có thêm ít nhất 2 bit phụ (Start, Stop). |
 | **Giao thức tiêu biểu** | SPI, I2C, USART Đồng bộ, I2S. | **UART**, RS-232, RS-485. |
 
-### 12.1.2 Phân biệt giữa UART và USART trên STM32F4
+### 11.1.2 Phân biệt giữa UART và USART trên STM32F4
 
 - **UART (Universal Asynchronous Receiver-Transmitter):** Khối phần cứng chỉ hỗ trợ truyền bất đồng bộ, dùng 2 chân: `TX` (phát) và `RX` (nhận).
 - **USART (Universal Synchronous/Asynchronous Receiver-Transmitter):** Khối mở rộng của UART. Ngoài chế độ bất đồng bộ giống UART, USART còn hỗ trợ:
@@ -87,9 +85,9 @@ Trên vi điều khiển **STM32F407VET6**, nhà sản xuất STMicroelectronics
 
 <div align="center">
 
-![Hình 12.1: Sơ đồ khối kiến trúc phần cứng bộ ngoại vi USART (Trích từ RM0090 Figure 296)](assets/ch12/fig_296_usart_block_diagram.png)
+![Hình 11.1: Sơ đồ khối kiến trúc phần cứng bộ ngoại vi USART (Trích từ RM0090 Figure 296)](assets/ch12/fig_296_usart_block_diagram.png)
 
-*Hình 12.1 – Sơ đồ khối kiến trúc phần cứng bộ ngoại vi USART [RM0090, Figure 296].*
+*Hình 11.1 – Sơ đồ khối kiến trúc phần cứng bộ ngoại vi USART [RM0090, Figure 296].*
 
 </div>
 
@@ -124,11 +122,11 @@ Theo tài liệu STMicroelectronics RM0090 (Chương 30 - Universal Synchronous 
    - Hỗ trợ các chân tín hiệu chuẩn nRTS và nCTS nhằm tự động điều tiết tốc độ truyền giữa hai thiết bị mà không làm tràn bộ đệm.
    - Cung cấp các đường tín hiệu yêu cầu DMA cho cả kênh truyền (`DMAT`) và kênh nhận (`DMAR`), giúp truyền nhận các khối dữ liệu lớn bằng phần cứng mà CPU không phải xử lý từng byte.
 
-### 12.1.3 Chân USART, UART trên STM32F407 và trên kit F4VE
+### 11.1.3 Chân USART, UART trên STM32F407 và trên kit F4VE
 
-Bảng 12.1 tra cứu chân TX, RX của các bộ USART/UART và tình trạng chân thực tế trên kit STM32F407VET6 (F4VE Black Board):
+Bảng 11.1 tra cứu chân TX, RX của các bộ USART/UART và tình trạng chân thực tế trên kit STM32F407VET6 (F4VE Black Board):
 
-Bảng 12.1 – Chân TX, RX của các bộ USART, UART và tình trạng chân trên kit F4VE
+Bảng 11.1 – Chân TX, RX của các bộ USART, UART và tình trạng chân trên kit F4VE
 
 | Bộ ngoại vi | Bus | Chân TX / RX (mã AF) | Tình trạng chân trên kit F4VE |
 |:---|:---:|:---|:---|
@@ -150,7 +148,7 @@ Cổng Serial J6 của kit F4VE gồm 4 chân: `VCC` (nối rail +5V của kit),
 
 ---
 
-## 12.2 Cấu trúc Khung truyền Dữ liệu Tiêu chuẩn (Data Frame)
+## 11.2 Cấu trúc Khung truyền Dữ liệu Tiêu chuẩn (Data Frame)
 
 Ở chế độ bất đồng bộ (UART) không có dây clock chung, nên dữ liệu được đóng gói thành từng khung truyền (Frame) theo quy tắc cố định, chuẩn NRZ (Non-Return-to-Zero):
 
@@ -167,7 +165,7 @@ Cổng Serial J6 của kit F4VE gồm 4 chân: `VCC` (nối rail +5V của kit),
                (1 bit)                                                    (1 bit)
 ```
 
-### 12.2.1 Các thành phần của một khung truyền UART
+### 11.2.1 Các thành phần của một khung truyền UART
 
 1. **Trạng thái đường truyền tĩnh (Idle Line):** Khi không có dữ liệu truyền, đường dây luôn được giữ ổn định ở mức logic **Cao (HIGH / 3.3V)**.
 2. **Bit bắt đầu (Start Bit):** Luôn luôn là **1 bit mức Thấp (LOW / 0V)**. Sự chuyển đổi điện áp từ High xuống Low đánh dấu thời điểm bắt đầu một khung truyền mới, kích hoạt bộ định thời bên trong máy nhận để chuẩn bị lấy mẫu.
@@ -181,17 +179,17 @@ Cổng Serial J6 của kit F4VE gồm 4 chân: `VCC` (nối rail +5V của kit),
 
 <div align="center">
 
-![Hình 12.2: Định dạng cấu trúc từ dữ liệu 8-bit và 9-bit của USART (Trích từ RM0090 Figure 297)](assets/ch12/fig_297_word_length.png)
+![Hình 11.2: Định dạng cấu trúc từ dữ liệu 8-bit và 9-bit của USART (Trích từ RM0090 Figure 297)](assets/ch12/fig_297_word_length.png)
 
-*Hình 12.2 – Định dạng cấu trúc từ dữ liệu 8-bit và 9-bit của USART [RM0090, Figure 297].*
+*Hình 11.2 – Định dạng cấu trúc từ dữ liệu 8-bit và 9-bit của USART [RM0090, Figure 297].*
 
 </div>
 
 <div align="center">
 
-![Hình 12.3: Cấu hình các dạng Stop Bit 0.5, 1, 1.5 và 2 bit trên đường truyền (Trích từ RM0090 Figure 298)](assets/ch12/fig_298_stop_bits.png)
+![Hình 11.3: Cấu hình các dạng Stop Bit 0.5, 1, 1.5 và 2 bit trên đường truyền (Trích từ RM0090 Figure 298)](assets/ch12/fig_298_stop_bits.png)
 
-*Hình 12.3 – Cấu hình các dạng Stop Bit 0.5, 1, 1.5 và 2 bit trên đường truyền [RM0090, Figure 298].*
+*Hình 11.3 – Cấu hình các dạng Stop Bit 0.5, 1, 1.5 và 2 bit trên đường truyền [RM0090, Figure 298].*
 
 </div>
 
@@ -200,9 +198,9 @@ Cổng Serial J6 của kit F4VE gồm 4 chân: `VCC` (nối rail +5V của kit),
 
 ---
 
-## 12.3 Cơ sở toán học tính toán Tốc độ truyền (Baudrate) và Thanh ghi USART_BRR
+## 11.3 Cơ sở toán học tính toán Tốc độ truyền (Baudrate) và Thanh ghi USART_BRR
 
-### 12.3.1 Khái niệm Tốc độ Baud (Baudrate)
+### 11.3.1 Khái niệm Tốc độ Baud (Baudrate)
 
 Tốc độ Baud (**Baudrate**) là số lượng bit tín hiệu được truyền đi trên đường dây trong khoảng thời gian 1 giây, tính bằng đơn vị **bps (Bits Per Second)**.
 - Các mức Baudrate tiêu chuẩn: 9600, 19200, 38400, 57600, 115200, 921600, 2000000 bps.
@@ -214,7 +212,7 @@ $$T_{\text{bit}} = \frac{1}{\text{Baudrate}}$$
 
 $$T_{\text{bit}} = \frac{1}{115200} \approx 8{,}68\ \mu\text{s}$$
 
-### 12.3.2 Cơ chế lấy mẫu dư (Oversampling) và Công thức Baudrate chuẩn RM0090
+### 11.3.2 Cơ chế lấy mẫu dư (Oversampling) và Công thức Baudrate chuẩn RM0090
 
 Để nhận biết chính xác trạng thái bit trong môi trường nhiễu mà không có dây clock, máy nhận UART lấy mẫu nhiều lần trên mỗi khoảng thời gian bit $T_{\text{bit}}$. STM32F4 hỗ trợ 2 chế độ lấy mẫu qua bit `OVER8` trong thanh ghi `USART_CR1`:
 - **`OVER8 = 0` (mặc định, Oversampling by 16):** Lấy mẫu 16 lần trên mỗi bit. Máy nhận lấy giá trị tại các mẫu thứ 8, 9, 10 và chọn mức theo đa số (2 trong 3 mẫu giống nhau). Chống nhiễu tốt hơn `OVER8 = 1`.
@@ -252,7 +250,7 @@ Trong đó:
  └───────────────────────────────────────────────┴───────────────────────────────┘
 ```
 
-### 12.3.3 Ví dụ tính toán thiết lập thanh ghi USART_BRR ở tầng Bare-Metal
+### 11.3.3 Ví dụ tính toán thiết lập thanh ghi USART_BRR ở tầng Bare-Metal
 
 **Bài toán:** Cần cấu hình `USART1` (nằm trên bus APB2 có $PCLK2 = 84\text{ MHz}$) hoạt động ở tốc độ chuẩn **115200 bps**, chế độ lấy mẫu mặc định $\text{OVER8} = 0$.
 
@@ -351,7 +349,7 @@ $$\text{Error} = \frac{923\,076{,}92 - 921\,600}{921\,600} \times 100\% \approx 
 
 #### Bảng giá trị BRR và sai số tốc độ truyền (OVER8 = 0)
 
-Bảng 12.2 – Giá trị USART_BRR và sai số tốc độ truyền trên bus APB1 (42 MHz) và APB2 (84 MHz)
+Bảng 11.2 – Giá trị USART_BRR và sai số tốc độ truyền trên bus APB1 (42 MHz) và APB2 (84 MHz)
 
 | Baudrate (bps) | Mantissa / Fraction (APB1) | BRR (APB1) | Sai số (APB1) | Mantissa / Fraction (APB2) | BRR (APB2) | Sai số (APB2) |
 |:---:|:---:|:---:|:---:|:---:|:---:|:---:|
@@ -362,7 +360,7 @@ Bảng 12.2 – Giá trị USART_BRR và sai số tốc độ truyền trên bus
 | **230400** | 11 / 6 | `0x00B6` | +0,16% | 22 / 13 | `0x016D` | -0,11% |
 | **921600** | 2 / 14 | `0x002E` | -0,93% | 5 / 11 | `0x005B` | +0,16% |
 
-### 12.3.4 Đánh giá sai số tốc độ Baud và Giới hạn an toàn trong truyền thông
+### 11.3.4 Đánh giá sai số tốc độ Baud và Giới hạn an toàn trong truyền thông
 
 Trong giao tiếp UART bất đồng bộ, bên truyền và bên nhận hoạt động dựa trên hai nguồn tạo dao động xung nhịp độc lập (ví dụ thạch anh của STM32 và thạch anh của mạch nạp USB-UART trên máy tính). Do không có đường dây clock dùng chung để đồng bộ từng bit, sự sai lệch tốc độ truyền giữa hai đầu thiết bị sẽ tích lũy dần theo từng khoảng thời gian bit từ Start bit cho đến Stop bit.
 
@@ -381,11 +379,11 @@ $$\varepsilon = \frac{\text{Baud}_{\text{RX}} - \text{Baud}_{\text{TX}}}{\text{B
 
 > [!NOTE] **Cơ chế vật lý dẫn đến ngưỡng an toàn 3%:**
 > Trong khung truyền chuẩn 8N1 (1 Start + 8 Data + 1 Stop = 10 bit), máy nhận chỉ tái đồng bộ thời điểm tại cạnh xuống của Start bit. Mạch phần cứng tự canh nhịp để lấy mẫu tại tâm của từng bit (thời điểm $0{,}5 \times T_{\text{bit}}$, $1{,}5 \times T_{\text{bit}}$, ..., cho đến bit thứ 10 là Stop bit tại $9{,}5 \times T_{\text{bit}}$).
-> Đến bit thứ 10, độ lệch thời gian tích lũy giữa hai bên đạt cực đại: $\Delta t \approx 9{,}5 \times |\varepsilon| \times T_{\text{bit}}$. Để điểm lấy mẫu vẫn rơi trúng vùng ổn định của bit mà không chạm vào vùng chuyển mức ở biên, điều kiện lý thuyết bắt buộc là $\Delta t < 0{,}5 \times T_{\text{bit}} \implies |\varepsilon| < 5{,}26\%$. Tính thêm ảnh hưởng của điện dung ký sinh đường dây (slew rate) và rung pha (jitter) của thạch anh, tiêu chuẩn thiết kế nhúng công nghiệp luôn khống chế sai số baud tổng hợp **dưới 3%**, và lý tưởng nhất là **dưới 1%** (như các kết quả ở Bảng 12.2 trên STM32F4 chỉ có sai số từ 0,00% đến 0,16%).
+> Đến bit thứ 10, độ lệch thời gian tích lũy giữa hai bên đạt cực đại: $\Delta t \approx 9{,}5 \times |\varepsilon| \times T_{\text{bit}}$. Để điểm lấy mẫu vẫn rơi trúng vùng ổn định của bit mà không chạm vào vùng chuyển mức ở biên, điều kiện lý thuyết bắt buộc là $\Delta t < 0{,}5 \times T_{\text{bit}} \implies |\varepsilon| < 5{,}26\%$. Tính thêm ảnh hưởng của điện dung ký sinh đường dây (slew rate) và rung pha (jitter) của thạch anh, tiêu chuẩn thiết kế nhúng công nghiệp luôn khống chế sai số baud tổng hợp **dưới 3%**, và lý tưởng nhất là **dưới 1%** (như các kết quả ở Bảng 11.2 trên STM32F4 chỉ có sai số từ 0,00% đến 0,16%).
 
 ---
 
-## 12.4 Kiến trúc Mạch truyền nhận và Hệ thống Cờ trạng thái
+## 11.4 Kiến trúc Mạch truyền nhận và Hệ thống Cờ trạng thái
 
 Khối phần cứng UART bên trong chip STM32 được thiết kế theo cấu trúc đệm kép (**Double-Buffered Architecture**) cho cả hai chiều phát và nhận:
 
@@ -413,13 +411,13 @@ Khối phần cứng UART bên trong chip STM32 được thiết kế theo cấu
  └────────────────────────────────────────────────────────────────────────┘
 ```
 
-### 12.4.1 Cấu tạo thanh ghi dữ liệu kép USART_DR
+### 11.4.1 Cấu tạo thanh ghi dữ liệu kép `USART_DR`
 
-Mặc dù trong tài liệu lập trình chỉ xuất hiện duy nhất một thanh ghi tên là `USART_DR` (Data Register), về mặt vật lý silicon bên trong chip, nó bao gồm hai thanh ghi vật lý tách biệt:
-- **Thanh ghi đệm phát (Transmit Data Register - TDR):** Khi CPU thực hiện lệnh Ghi (`USARTx->DR = data`), dữ liệu được nạp vào TDR.
-- **Thanh ghi đệm nhận (Receive Data Register - RDR):** Khi CPU thực hiện lệnh Đọc (`data = USARTx->DR`), phần cứng sẽ bốc dữ liệu từ RDR ra.
+Trên bản đồ bộ nhớ của STM32F407 [RM0090 Rev 21, Mục 30.6.2], ngoại vi USART chỉ có **duy nhất một địa chỉ thanh ghi vật lý** là `USART_DR` (độ lệch `+0x04` so với địa chỉ cơ sở ngoại vi — không có hai địa chỉ riêng `TDR` và `RDR` như một số dòng STM32 đời mới hơn). Tuy nhiên, bên trong phần cứng mạch số, địa chỉ `USART_DR` được đấu nối tới hai bộ đệm nội bộ tách biệt tùy theo chiều truy cập bus:
+- **Bộ đệm phát nội (Transmit Data Register – TDR):** Khi CPU thực hiện lệnh **Ghi** (`USARTx->DR = data`), dữ liệu đi vào bộ đệm phát `TDR`.
+- **Bộ đệm nhận nội (Receive Data Register – RDR):** Khi CPU thực hiện lệnh **Đọc** (`data = USARTx->DR`), phần cứng trả về dữ liệu nằm trong bộ đệm nhận `RDR`.
 
-### 12.4.2 Bốn cờ trạng thái chính trong USART_SR
+### 11.4.2 Bốn cờ trạng thái chính trong USART_SR
 
 | Cờ trạng thái | Tên đầy đủ chuẩn RM0090 | Điều kiện phần cứng bật lên 1 | Cách xóa cờ về 0 |
 |:---:|:---|:---|:---|
@@ -430,13 +428,13 @@ Mặc dù trong tài liệu lập trình chỉ xuất hiện duy nhất một th
 
 <div align="center">
 
-![Hình 12.4: Giản đồ thời gian cờ TXE và TC trong quá trình phát khung truyền (Trích từ RM0090 Figure 299)](assets/ch12/fig_299_txe_tc_behavior.png)
+![Hình 11.4: Giản đồ thời gian cờ TXE và TC trong quá trình phát khung truyền (Trích từ RM0090 Figure 299)](assets/ch12/fig_299_txe_tc_behavior.png)
 
-*Hình 12.4 – Giản đồ thời gian cờ TXE và TC trong quá trình phát khung truyền [RM0090, Figure 299].*
+*Hình 11.4 – Giản đồ thời gian cờ TXE và TC trong quá trình phát khung truyền [RM0090, Figure 299].*
 
 </div>
 
-### 12.4.3 Bốn cờ báo lỗi phần cứng đường truyền (Hardware Error Flags)
+### 11.4.3 Bốn cờ báo lỗi phần cứng đường truyền (Hardware Error Flags)
 
 1. **`ORE` (Overrun Error - Tràn bộ đệm):** Xảy ra khi một byte mới nhận xong nhưng cờ `RXNE` cũ vẫn bằng 1 (CPU chưa đọc byte trước). Byte mới không được chép vào RDR và bị mất; dữ liệu cũ trong RDR giữ nguyên.
 2. **`FE` (Framing Error - Lỗi khung truyền):** Xảy ra khi máy nhận không tìm thấy mức High của Stop bit tại thời điểm dự kiến (thường do lệch Baudrate hoặc xung nhiễu nặng).
@@ -448,7 +446,7 @@ Mặc dù trong tài liệu lập trình chỉ xuất hiện duy nhất một th
 
 ---
 
-## 12.5 Kỹ thuật Chuyển hướng (Retarget) hàm `printf()` qua UART ở tầng Bare-Metal
+## 11.5 Kỹ thuật Chuyển hướng (Retarget) hàm `printf()` qua UART ở tầng Bare-Metal
 
 Trong quá trình phát triển ứng dụng nhúng, việc xuất thông tin biến, chuỗi log hay thông báo lỗi lên màn hình máy tính thông qua cáp nạp hoặc mạch USB-to-UART (CH340, CP2102) là công cụ gỡ lỗi (Debugging) quan trọng nhất.
 
@@ -459,7 +457,7 @@ Thay vì phải triển khai các hàm in chuỗi thủ công, ta có thể chuy
 > - **Cổng USART2 (Header ngoài):** `TX = PA2`, `RX = PA3`, chân tự do trên kit. Chỉ dùng khi cần một cổng UART thứ hai; các ví dụ trong chương này đều dùng USART1.
 > - Cấu hình truyền thông chuẩn trong các bài học: Tốc độ Baud 115200 bps, định dạng khung truyền **8N1** (8 data bits, No parity, 1 stop bit).
 
-### 12.5.1 Nguyên lý hoạt động của printf() và cơ chế Retarget trong ngôn ngữ C
+### 11.5.1 Nguyên lý hoạt động của printf() và cơ chế Retarget trong ngôn ngữ C
 
 Hàm `printf()` trong thư viện chuẩn `<stdio.h>` không làm việc trực tiếp với phần cứng. Khi được gọi, `printf()` phân tích chuỗi định dạng (format string), chuyển đổi các giá trị số nguyên, số thực thành chuỗi ký tự mã ASCII, rồi lần lượt đẩy từng ký tự ra luồng xuất chuẩn (Standard Output - `stdout`).
 
@@ -484,7 +482,7 @@ Mặc định, các hàm này là hàm rỗng (stub/weak). Cơ chế chuyển h�
  └─────────────────┘       └─────────────────┘       └─────────────────┘
 ```
 
-### 12.5.2 Triển khai Retarget printf ở tầng thanh ghi Bare-Metal CMSIS
+### 11.5.2 Triển khai Retarget printf ở tầng thanh ghi Bare-Metal CMSIS
 
 Ở tầng thanh ghi trực tiếp, hàm `__io_putchar()` hoặc `fputc()` chỉ cần thực hiện 2 thao tác phần cứng cơ bản: chờ cờ `TXE = 1` trong thanh ghi `USART1->SR`, sau đó nạp byte dữ liệu vào thanh ghi `USART1->DR`:
 
@@ -520,7 +518,7 @@ uint32_t freq = SystemCoreClock / 1000000U;
 printf("Booting STM32F407... SYSCLK = %lu MHz\r\n", freq);
 ```
 
-### 12.5.3 Ba lưu ý quan trọng khi sử dụng printf trong hệ thống nhúng
+### 11.5.3 Ba lưu ý quan trọng khi sử dụng printf trong hệ thống nhúng
 
 > [!IMPORTANT] **Ba lưu ý quan trọng khi sử dụng printf:**
 > 1. Với trình biên dịch GCC (STM32CubeIDE), `printf` không in được số thực (`%f`) nếu chưa bật tùy chọn *"Use float with printf from newlib-nano"* (thêm cờ liên kết `-u _printf_float` trong Project Properties → C/C++ Build → Settings → Tool Settings).
@@ -528,13 +526,13 @@ printf("Booting STM32F407... SYSCLK = %lu MHz\r\n", freq);
 > 3. **Tuyệt đối không gọi `printf()` trong trình phục vụ ngắt (ISR)** vì hàm này chờ cờ TXE (blocking) và chiếm dụng thời gian CPU rất lâu, làm tắc nghẽn toàn bộ hệ thống ngắt.
 
 > [!NOTE] **Lộ trình Retarget printf hoàn chỉnh với Thư viện STM32Cube HAL:**
-> Toàn bộ **Lộ trình 6 bước nhận thức tăng tiến** (từ viết hàm truyền 1 ký tự `UART_SendChar`, truyền chuỗi `UART_SendString`, cấu hình CubeMX, quản lý handle `huart1`, đến tích hợp `fputc` và `printf` trên Keil C và STM32CubeIDE) được trình bày chi tiết tại mục **12.8.4** (ngay sau mục 12.8.3 Cấu trúc Handle và cấu hình).
+> Toàn bộ **Lộ trình 6 bước nhận thức tăng tiến** (từ viết hàm truyền 1 ký tự `UART_SendChar`, truyền chuỗi `UART_SendString`, cấu hình CubeMX, quản lý handle `huart1`, đến tích hợp `fputc` và `printf` trên Keil C và STM32CubeIDE) được trình bày chi tiết tại mục **12.8.4** (ngay sau mục 11.8.3 Cấu trúc Handle và cấu hình).
 
 ---
 
-## 12.6 Các giải pháp Thu thập dữ liệu UART nâng cao
+## 11.6 Các giải pháp Thu thập dữ liệu UART nâng cao
 
-### 12.6.1 Kỹ thuật Nhận ngắt kết hợp Hàng đợi vòng Ring Buffer (Circular Queue)
+### 11.6.1 Kỹ thuật Nhận ngắt kết hợp Hàng đợi vòng Ring Buffer (Circular Queue)
 
 Nếu vi điều khiển chỉ sử dụng hàm nhận ngắt đơn giản `HAL_UART_Receive_IT()`, khi máy tính hoặc mô-đun ngoài gửi về một chuỗi văn bản dài liên tục ở tốc độ cao (ví dụ: chuỗi tọa độ NMEA từ module GPS), CPU sẽ liên tục bị ngắt quãng. Nếu CPU bận thực thi tác vụ nặng trong hàm `main()`, các ký tự đến sau gây lỗi tràn bộ đệm `ORE` và dữ liệu bị mất.
 
@@ -563,25 +561,32 @@ Nếu vi điều khiển chỉ sử dụng hàm nhận ngắt đơn giản `HAL_
 - **Chương trình chính (`main()`):** Khi rảnh tay, chương trình chính kiểm tra điều kiện `head != tail`. Nếu đúng, nó sẽ rút dữ liệu tại vị trí `tail` ra để xử lý và cập nhật `tail = (tail + 1) % RING_BUFFER_SIZE`.
 - Hai con trỏ `head` và `tail` đuổi nhau trên vòng tròn bộ đệm, giải phóng hoàn toàn sự phụ thuộc thời gian giữa bên nhận và CPU.
 
-### 12.6.2 Nhận gói tin độ dài thay đổi bằng ngắt IDLE Line kết hợp DMA
+### 11.6.2 Tích hợp DMA và ngắt IDLE Line để nhận luồng dữ liệu độ dài thay đổi
 
-Đây là phương pháp nhận dữ liệu UART thông dụng và tối ưu nhất cho các gói tin có độ dài không biết trước:
+Khi tốc độ truyền cao hoặc khối lượng dữ liệu lớn, việc sinh ngắt `RXNE`/`TXE` cho từng byte vẫn tiêu tốn đáng kể chu kỳ CPU. **DMA** (*Direct Memory Access*) giải quyết bài toán này bằng cách để phần cứng tự vận chuyển dữ liệu giữa thanh ghi `USART1->DR` và bộ nhớ `SRAM` (`Peripheral-to-Memory` cho chiều nhận, `Memory-to-Peripheral` cho chiều phát) mà không cần CPU chép từng byte:
 
-1. **Vấn đề thực tế:** Khi giao tiếp với các module như SIM 4G, ESP32 hay máy tính, các gói tin truyền về thường có độ dài bất kỳ, không cố định trước (lúc 10 byte, lúc 50 byte). Nếu dùng DMA thông thường, DMA chỉ kích hoạt ngắt khi gom đủ số byte đăng ký từ trước.
-2. **Giải pháp phần cứng:** 
-   - Sử dụng kênh DMA để tự động hứng từng byte từ chân RX cất thẳng vào mảng RAM mà không tiêu tốn chu kỳ CPU nào.
-   - Bật cờ ngắt `IDLEIE` (Idle Line Interrupt Enable) của bộ USART.
-   - Khi bên gửi phát xong gói tin và ngừng truyền, đường dây RX giữ mức High trong 1 khung truyền. Phần cứng USART lập tức đặt cờ `IDLE = 1` và tạo ngắt CPU.
-   - CPU nhảy vào ngắt IDLE, đọc số byte mà DMA đã gom được:
+- **Ánh xạ phần cứng DMA cho `USART1` trên STM32F407 [RM0090 Rev 21, Table 43]:**
+  - Chiều nhận **`USART1_RX`:** **`DMA2 Stream 2` (hoặc `Stream 5`), `Channel 4`** — kích thước dữ liệu `Byte`, địa chỉ ngoại vi cố định (`PeriphInc = DISABLE`), địa chỉ RAM tự tăng (`MemInc = ENABLE`), chế độ vòng tròn (**Circular Mode**).
+  - Chiều phát **`USART1_TX`:** **`DMA2 Stream 7`, `Channel 4`** — chế độ thường (**Normal Mode**), truyền xong phát ngắt `TC` để gọi `HAL_UART_TxCpltCallback()`.
+  - **Lưu ý bộ nhớ:** Không khai báo mảng đệm DMA trên `CCM RAM` (DMA không truy cập được vùng `0x1000 0000`) và không dùng biến cục bộ trên Stack cho truyền nhận không chặn. *(Xem thêm kiến trúc DMA1/DMA2, FIFO và chế độ M2M tại [Phụ lục D](Phu_Luc_D_Tham_Chieu_Kien_Truc_Bo_Dieu_Khien_DMA_STM32F4.md).)*
 
-$$\text{Received Bytes} = \text{Buffer Size} - \text{NDTR}$$
+Để xử lý các gói tin có độ dài thay đổi không biết trước (như bản tin GPS NMEA, tập lệnh AT của module WiFi/4G):
 
-     *(Trong đó `Buffer Size` là kích thước mảng cấp phát ban đầu, `NDTR` là giá trị đếm lùi còn lại trong thanh ghi `DMA_Streamx->NDTR`).*
-   - Xử lý gói tin vừa nhận ngay sau ngắt IDLE mà không làm mất byte nào.
+1. **Vấn đề thực tế:** Nếu chỉ dùng DMA thuần túy, DMA chỉ tạo ngắt khi nhận đủ nửa (`HT`) hoặc toàn bộ (`TC`) kích thước mảng khai báo trước.
+2. **Giải pháp kết hợp DMA Circular + ngắt `IDLE`:**
+   - Kích hoạt kênh DMA nhận (`USART1_RX`) chạy liên tục ở chế độ Circular để hứng byte từ `USART1->DR` vào `dma_rx_buf[]`.
+   - Bật cờ ngắt `IDLEIE` (*Idle Line Interrupt Enable*) của bộ USART.
+   - Khi đường dây RX im lặng đủ thời gian 1 khung truyền sau khi nhận dữ liệu, phần cứng đặt cờ `IDLE = 1` và tạo ngắt CPU.
+   - Trong ISR, CPU xóa cờ `IDLE` (đọc `SR` rồi đọc `DR`) và tính vị trí ghi hiện tại của DMA dựa vào bộ đếm lùi `NDTR`:
+
+$$\text{Current Pos} = \text{Buffer Size} - \text{NDTR}$$
+
+     *(Trong đó `Buffer Size` là kích thước mảng DMA, `NDTR` là số byte còn lại trong thanh ghi `DMA_Streamx->NDTR`.)*
+   - Đẩy các byte mới nhận từ `dma_rx_buf` sang hàng đợi vòng `uart_rx_ring` (mã nguồn hoàn chỉnh và lưu ý giới hạn kỹ thuật xem Mục 11.9.3).
 
 ---
 
-## 12.7 Hệ thống thanh ghi điều khiển USART theo RM0090
+## 11.7 Hệ thống thanh ghi điều khiển USART theo RM0090
 
 ```text
                   BẢN ĐỒ THANH GHI NGOẠI VI USART (RM0090)
@@ -600,17 +605,17 @@ $$\text{Received Bytes} = \text{Buffer Size} - \text{NDTR}$$
 
 <div align="center">
 
-![Hình 12.5: Sơ đồ ánh xạ các sự kiện ngắt USART tới vector ngắt NVIC (Trích từ RM0090 Figure 320)](assets/ch12/fig_320_interrupt_mapping.png)
+![Hình 11.5: Sơ đồ ánh xạ các sự kiện ngắt USART tới vector ngắt NVIC (Trích từ RM0090 Figure 320)](assets/ch12/fig_320_interrupt_mapping.png)
 
-*Hình 12.5 – Sơ đồ ánh xạ các sự kiện ngắt USART tới vector ngắt NVIC [RM0090, Figure 320].*
+*Hình 11.5 – Sơ đồ ánh xạ các sự kiện ngắt USART tới vector ngắt NVIC [RM0090, Figure 320].*
 
 </div>
 
 ---
 
-## 12.8 Lập trình bằng thanh ghi (CMSIS) và bằng HAL
+## 11.8 Lập trình bằng thanh ghi (CMSIS) và bằng HAL
 
-### 12.8.1 Khởi tạo và Truyền nhận ký tự bằng Bare-Metal CMSIS
+### 11.8.1 Khởi tạo và Truyền nhận ký tự bằng Bare-Metal CMSIS
 
 Cấu hình `USART1` (PA9: TX, PA10: RX, cổng Serial J6 của kit F4VE) chạy ở tốc độ **115200 bps**, khung truyền 8N1, xung bus APB2 = 84 MHz:
 
@@ -681,9 +686,9 @@ char USART1_ReceiveChar(void) {
 
 > [!NOTE]
 > - Trước khi tắt UART hoặc đưa vi điều khiển vào chế độ ngủ tiết kiệm điện, cần chờ cờ `TC` (`while (!(USART1->SR & USART_SR_TC));`) để byte cuối cùng được phát xong hoàn toàn ra ngoài chân chip.
-> - Hàm `USART1_ReceiveChar()` trên chưa xử lý cờ lỗi `ORE`. Mục 12.9.2 trình bày cách xử lý triệt để cờ `ORE` trong ngắt.
+> - Hàm `USART1_ReceiveChar()` trên chưa xử lý cờ lỗi `ORE`. Mục 11.9.2 trình bày cách xử lý triệt để cờ `ORE` trong ngắt.
 
-### 12.8.2 Triển khai UART bằng Thư viện STM32Cube HAL
+### 11.8.2 Triển khai UART bằng Thư viện STM32Cube HAL
 
 Mục này đi từ đơn giản đến phức tạp. Người học bắt đầu bằng việc truyền một ký tự, sau đó truyền và nhận chuỗi, rồi chuyển từ Polling sang ngắt (Interrupt) và DMA. Mỗi nội dung kế thừa và phát triển từ kiến thức của nội dung trước.
 
@@ -698,7 +703,7 @@ Mục này đi từ đơn giản đến phức tạp. Người học bắt đầ
                    8. Xử lý lỗi phần cứng (ORE, FE, NE, PE)
                                   │
                                   ▼
- DMA               9. Truyền & nhận bằng DMA (nối sang mục 12.9.3)
+ DMA               9. Truyền & nhận bằng DMA (nối sang mục 11.9.3)
 ```
 
 #### Chuẩn bị chung
@@ -782,7 +787,7 @@ void USART1_IRQHandler(void) {
 | `HAL_BUSY` | UART đang bận một phiên truyền hoặc nhận khác. |
 | `HAL_TIMEOUT` | Hết thời gian chờ (chỉ có ở hàm chế độ Polling). |
 
-#### 12.8.2.1 Hàm truyền dữ liệu chế độ Polling HAL_UART_Transmit (Truyền 1 ký tự)
+#### 11.8.2.1 Hàm truyền dữ liệu chế độ Polling HAL_UART_Transmit (Truyền 1 ký tự)
 
 ```c
 HAL_StatusTypeDef HAL_UART_Transmit(UART_HandleTypeDef *huart, const uint8_t *pData, uint16_t Size, uint32_t Timeout);
@@ -832,7 +837,7 @@ while (!(__HAL_UART_GET_FLAG(huart, UART_FLAG_TXE))) {
 }
 huart->Instance->DR = (*pData & (uint8_t)0xFF); // Nạp byte dữ liệu vào thanh ghi USART_DR
 ```
-Cơ chế này hoàn toàn tương đương với việc chờ `!(USART1->SR & USART_SR_TXE)` rồi nạp `USART1->DR = ch` ở tầng Bare-metal CMSIS (mục 12.8.1), nhưng được HAL bổ sung cơ chế kiểm soát Timeout bằng hàm `HAL_GetTick()` để loại trừ triệt để nguy cơ treo CPU nếu phần cứng bị kẹt hoặc mất xung clock ngoại vi.
+Cơ chế này hoàn toàn tương đương với việc chờ `!(USART1->SR & USART_SR_TXE)` rồi nạp `USART1->DR = ch` ở tầng Bare-metal CMSIS (mục 11.8.1), nhưng được HAL bổ sung cơ chế kiểm soát Timeout bằng hàm `HAL_GetTick()` để loại trừ triệt để nguy cơ treo CPU nếu phần cứng bị kẹt hoặc mất xung clock ngoại vi.
 
 **Quy tắc tính toán và chọn tham số Timeout:**
 Ở tốc độ truyền `115200 bps` theo khung chuẩn 8N1 (1 start bit + 8 data bits + 1 stop bit = 10 bit/khung), thời gian vật lý để phát xong 1 byte là:
@@ -841,9 +846,9 @@ $$T_{\text{byte}} = \frac{10\text{ bit}}{115200\text{ bps}} \approx 86{,}8\text{
 - Khi truyền **khối nhiều byte** (ví dụ gói tin $N = 1000$ byte mất thời gian truyền vật lý $T_{\text{truyền}} \approx 87\text{ ms}$), giá trị `Timeout` bắt buộc phải đặt lớn hơn thời gian truyền vật lý thực tế (khuyến nghị tối thiểu gấp đôi, tức $\ge 200\text{ ms}$) để tránh hiện tượng hàm ngắt giữa chừng và trả về lỗi `HAL_TIMEOUT`.
 
 **Kết quả quan sát:**
-Mở PuTTY hoặc Tera Term trên máy tính và nhấn nút Reset trên kit F4VE. Ký tự `'A'` xuất hiện chính xác trên màn hình Serial Terminal. Đây chính là nền tảng để xây dựng hàm `UART_SendChar()` trong lộ trình Retarget `printf` ở mục 12.8.4.
+Mở PuTTY hoặc Tera Term trên máy tính và nhấn nút Reset trên kit F4VE. Ký tự `'A'` xuất hiện chính xác trên màn hình Serial Terminal. Đây chính là nền tảng để xây dựng hàm `UART_SendChar()` trong lộ trình Retarget `printf` ở mục 11.8.4.
 
-#### 12.8.2.2 Truyền chuỗi ký tự và dữ liệu số định dạng qua Polling
+#### 11.8.2.2 Truyền chuỗi ký tự và dữ liệu số định dạng qua Polling
 
 Hàm `HAL_UART_Transmit()` được thiết kế để truyền một khối dữ liệu có kích thước `Size` xác định. Để truyền một chuỗi ký tự chuẩn C kết thúc bằng mã rỗng `'\0'`, chuỗi cần được đóng gói qua hàm tiện ích `UART_SendString()`.
 
@@ -857,7 +862,7 @@ void UART_SendString(const char *str);
 **Ví dụ thực tế 12.2: Truyền chuỗi ký tự và xuất dữ liệu số định dạng:**
 
 Có hai cách tiếp cận:
-- *Cách 1:* Dùng vòng lặp gọi hàm truyền từng ký tự (được đóng gói thành hàm `UART_SendChar()` ở mục 12.8.4, Bước 2).
+- *Cách 1:* Dùng vòng lặp gọi hàm truyền từng ký tự (được đóng gói thành hàm `UART_SendChar()` ở mục 11.8.4, Bước 2).
 - *Cách 2 (Khuyên dùng):* Gọi `HAL_UART_Transmit()` một lần duy nhất cho toàn bộ chuỗi:
 
 ```c
@@ -878,7 +883,7 @@ UART_SendString(msg);
 
 **Bản chất Bare-metal và Tối ưu hóa:**
 - So với việc dùng vòng lặp gọi hàm truyền từng ký tự (`UART_SendChar()`), việc truyền trọn vẹn cả chuỗi qua `HAL_UART_Transmit()` với `Size = strlen(str)` giúp giảm đáng kể chi phí lệnh (overhead). Thư viện HAL chỉ cần thực hiện khóa tài nguyên (`__HAL_LOCK`), kiểm tra trạng thái ngoại vi một lần duy nhất ở đầu hàm, sau đó liên tục lặp kiểm tra cờ `TXE` và nạp vào thanh ghi `USART_DR` cho đến byte cuối cùng.
-- Khi xuất dữ liệu số kèm văn bản, hàm chuẩn `snprintf()` chuyển đổi giá trị số nguyên thành chuỗi ký tự mã ASCII trong bộ đệm `msg`. Nên ưu tiên dùng số nguyên (ví dụ đơn vị mV thay vì Volt) vì trình biên dịch GCC trên STM32CubeIDE mặc định ngắt hỗ trợ in số thực `%f` để tiết kiệm bộ nhớ Flash (chi tiết xem tại mục 12.8.4).
+- Khi xuất dữ liệu số kèm văn bản, hàm chuẩn `snprintf()` chuyển đổi giá trị số nguyên thành chuỗi ký tự mã ASCII trong bộ đệm `msg`. Nên ưu tiên dùng số nguyên (ví dụ đơn vị mV thay vì Volt) vì trình biên dịch GCC trên STM32CubeIDE mặc định ngắt hỗ trợ in số thực `%f` để tiết kiệm bộ nhớ Flash (chi tiết xem tại mục 11.8.4).
 
 **Kết quả quan sát:**
 Trên Serial Terminal máy tính xuất hiện hai dòng thông tin rõ ràng:
@@ -887,7 +892,7 @@ Hello STM32!
 ADC = 2048
 ```
 
-#### 12.8.2.3 Hàm nhận dữ liệu chế độ Polling HAL_UART_Receive (Nhận 1 ký tự)
+#### 11.8.2.3 Hàm nhận dữ liệu chế độ Polling HAL_UART_Receive (Nhận 1 ký tự)
 
 ```c
 HAL_StatusTypeDef HAL_UART_Receive(UART_HandleTypeDef *huart, uint8_t *pData, uint16_t Size, uint32_t Timeout);
@@ -949,15 +954,15 @@ while (!(__HAL_UART_GET_FLAG(huart, UART_FLAG_RXNE))) {
 }
 *pData = (uint8_t)(huart->Instance->DR & (uint8_t)0x00FF); // Đọc byte và tự động xóa cờ RXNE
 ```
-Cơ chế này hoàn toàn tương đương với việc chờ `!(USART1->SR & USART_SR_RXNE)` rồi đọc `c = USART1->DR` ở tầng Bare-metal CMSIS (mục 12.8.1). Thao tác đọc thanh ghi `DR` sẽ tự động xóa cờ `RXNE` về 0 ở tầng phần cứng.
+Cơ chế này hoàn toàn tương đương với việc chờ `!(USART1->SR & USART_SR_RXNE)` rồi đọc `c = USART1->DR` ở tầng Bare-metal CMSIS (mục 11.8.1). Thao tác đọc thanh ghi `DR` sẽ tự động xóa cờ `RXNE` về 0 ở tầng phần cứng.
 
 **Kết quả quan sát:**
 Mở PuTTY hoặc Tera Term, gõ phím `'1'`, LED D1 trên kit sáng lên và ký tự `'1'` xuất hiện trên màn hình; gõ phím `'0'`, LED D1 tắt đi.
 
 > [!WARNING] **Hạn chế nghiêm trọng của Polling khi nhận dữ liệu:**
-> CPU chỉ đọc được dữ liệu khi đang trực tiếp thi hành bên trong hàm `HAL_UART_Receive()`. Nếu chương trình chính bận thực thi tác vụ khác (ví dụ gọi `HAL_Delay()`), byte tiếp theo gửi đến trong khi byte cũ chưa được đọc khỏi `USART_DR` sẽ làm tràn bộ đệm phần cứng, gây lỗi `ORE` (Overrun Error) và làm mất dữ liệu. Để khắc phục triệt để, hệ thống bắt buộc phải dùng phương thức ngắt (mục 12.8.2.6).
+> CPU chỉ đọc được dữ liệu khi đang trực tiếp thi hành bên trong hàm `HAL_UART_Receive()`. Nếu chương trình chính bận thực thi tác vụ khác (ví dụ gọi `HAL_Delay()`), byte tiếp theo gửi đến trong khi byte cũ chưa được đọc khỏi `USART_DR` sẽ làm tràn bộ đệm phần cứng, gây lỗi `ORE` (Overrun Error) và làm mất dữ liệu. Để khắc phục triệt để, hệ thống bắt buộc phải dùng phương thức ngắt (mục 11.8.2.6).
 
-#### 12.8.2.4 Thu nhận chuỗi ký tự qua Polling với ký tự kết thúc dòng
+#### 11.8.2.4 Thu nhận chuỗi ký tự qua Polling với ký tự kết thúc dòng
 
 Hàm `HAL_UART_Receive(&huart1, buf, N, timeout)` mặc định chỉ thoát khi đã thu đủ đúng `N` byte dữ liệu. Phương thức này chỉ áp dụng được khi đã biết chính xác độ dài khung truyền cố định. Đối với các lệnh điều khiển nhập từ bàn phím máy tính có độ dài thay đổi bất kỳ, chương trình phải đọc từng ký tự cho đến khi bắt gặp ký tự kết thúc dòng (`\r` hoặc `\n`).
 
@@ -1020,7 +1025,7 @@ Ban vua nhap: HELLO
 
 **Đánh giá hạn chế:** Trong suốt thời gian hàm `UART_ReceiveLine()` chờ người dùng nhập lệnh (tối đa lên đến 10 giây), CPU bị khóa cứng bên trong vòng lặp thăm dò (Blocking) và hoàn toàn tê liệt đối với các tác vụ điều khiển khác. Đây là lý do cốt lõi đòi hỏi phải chuyển sang cơ chế truyền nhận bằng ngắt (**Interrupt**).
 
-#### 12.8.2.5 Hàm truyền dữ liệu chế độ Ngắt HAL_UART_Transmit_IT
+#### 11.8.2.5 Hàm truyền dữ liệu chế độ Ngắt HAL_UART_Transmit_IT
 
 ```c
 HAL_StatusTypeDef HAL_UART_Transmit_IT(UART_HandleTypeDef *huart, const uint8_t *pData, uint16_t Size);
@@ -1091,7 +1096,7 @@ Trên màn hình Serial Terminal xuất hiện lần lượt hai dòng `Line 1` 
 > 2. **Bộ đệm dữ liệu bị giải phóng (Stack Corruption):** Con trỏ `pData` truyền vào hàm `_IT` phải duy trì vùng nhớ hợp lệ trong suốt quá trình truyền ngầm. Tuyệt đối không truyền mảng biến cục bộ tự động trên Stack của hàm; bắt buộc dùng biến toàn cục, biến `static` hoặc chuỗi hằng số trong Flash.
 > 3. **Xung đột tài nguyên giữa `printf()` và ngắt:** Khi UART đang bận phát dữ liệu bằng ngắt, nếu gọi hàm `printf()` (bên dưới dùng Polling chặn), hàm sẽ nhận mã lỗi `HAL_BUSY` làm mất ký tự log.
 
-#### 12.8.2.6 Hàm nhận dữ liệu chế độ Ngắt HAL_UART_Receive_IT và Callback
+#### 11.8.2.6 Hàm nhận dữ liệu chế độ Ngắt HAL_UART_Receive_IT và Callback
 
 ```c
 HAL_StatusTypeDef HAL_UART_Receive_IT(UART_HandleTypeDef *huart, uint8_t *pData, uint16_t Size);
@@ -1189,15 +1194,15 @@ if (line_ready) {
 Mỗi khi người dùng gõ lệnh và nhấn Enter trên terminal, vi điều khiển phản hồi ngay lập tức dòng chữ vừa nhập mà hàm `main()` không cần phải dừng lại chờ đợi.
 
 > [!WARNING] **Điểm yếu của cơ chế cờ đơn giản:**
-> Khi cờ `line_ready` đang bằng 1 (chờ `main()` xử lý), các byte dữ liệu mới truyền đến sẽ bị bỏ qua. Nếu máy tính gửi dồn dập nhiều dòng lệnh liên tiếp, dữ liệu sẽ bị mất. Giải pháp hoàn hảo là kết hợp ngắt nhận với Hàng đợi vòng **Ring Buffer** (mục 12.8.2.7).
+> Khi cờ `line_ready` đang bằng 1 (chờ `main()` xử lý), các byte dữ liệu mới truyền đến sẽ bị bỏ qua. Nếu máy tính gửi dồn dập nhiều dòng lệnh liên tiếp, dữ liệu sẽ bị mất. Giải pháp hoàn hảo là kết hợp ngắt nhận với Hàng đợi vòng **Ring Buffer** (mục 11.8.2.7).
 
-#### 12.8.2.7 Thu nhận dữ liệu ngắt kết hợp Hàng đợi vòng Ring Buffer
+#### 11.8.2.7 Thu nhận dữ liệu ngắt kết hợp Hàng đợi vòng Ring Buffer
 
 **Yêu cầu:** Giải quyết triệt để vấn đề mất dữ liệu khi máy tính gửi dữ liệu liên tục ở tốc độ cao bằng cách tách rời hoàn toàn quá trình thu nhận dữ liệu (tầng ngắt - Producer) và quá trình phân tích xử lý dữ liệu (tầng ứng dụng - Consumer).
 
 **Ví dụ thực tế 12.7: Tích hợp ngắt nhận UART với Hàng đợi vòng Ring Buffer:**
 
-Sử dụng cấu trúc `RingBuffer_t` cùng hai hàm `RingBuffer_Put()` và `RingBuffer_Get()` đã được xây dựng ở mục 12.9.2:
+Sử dụng cấu trúc `RingBuffer_t` cùng hai hàm `RingBuffer_Put()` và `RingBuffer_Get()` đã được xây dựng ở mục 11.9.2:
 
 ```c
 RingBuffer_t uart_rx_ring;          // Bộ đệm vòng toàn cục (mặc định head = tail = 0)
@@ -1223,7 +1228,7 @@ int main(void) {
     while (1) {
         uint8_t b;
         while (RingBuffer_Get(&uart_rx_ring, &b)) {
-            CLI_Receive_Handler(b);                 // Đưa từng byte vào máy phân tích lệnh CLI (mục 12.9.1)
+            CLI_Receive_Handler(b);                 // Đưa từng byte vào máy phân tích lệnh CLI (mục 11.9.1)
         }
         /* Thực hiện các tác vụ nền khác mà không sợ mất dữ liệu UART */
     }
@@ -1235,12 +1240,12 @@ int main(void) {
 - Vòng lặp `main()` rút dữ liệu ra tại vị trí con trỏ `tail` bất kỳ khi nào rảnh tay. Cho dù `main()` có bận xử lý tác vụ nặng mất vài chục mili-giây, luồng ngắt vẫn liên tục cất dữ liệu an toàn vào Ring Buffer mà không làm rơi rụng bất kỳ byte nào.
 
 > [!NOTE] **Phân biệt lập trình ngắt cấp HAL và cấp Bare-metal:**
-> Trong ví dụ ở mục 12.9.2, ngắt được viết trực tiếp trong hàm `USART1_IRQHandler()` bằng thanh ghi (`USART_SR` và `USART_DR`). Khi đã sử dụng thư viện HAL, hàm `USART1_IRQHandler()` trong tệp `stm32f4xx_it.c` bắt buộc phải gọi `HAL_UART_IRQHandler(&huart1)`. Hàm này sẽ tự động đọc cờ, kiểm tra lỗi và gọi callback `HAL_UART_RxCpltCallback()`. Hai phương pháp này không được viết chồng lấn trong cùng một dự án.
+> Trong ví dụ ở mục 11.9.2, ngắt được viết trực tiếp trong hàm `USART1_IRQHandler()` bằng thanh ghi (`USART_SR` và `USART_DR`). Khi đã sử dụng thư viện HAL, hàm `USART1_IRQHandler()` trong tệp `stm32f4xx_it.c` bắt buộc phải gọi `HAL_UART_IRQHandler(&huart1)`. Hàm này sẽ tự động đọc cờ, kiểm tra lỗi và gọi callback `HAL_UART_RxCpltCallback()`. Hai phương pháp này không được viết chồng lấn trong cùng một dự án.
 
 **Kết quả quan sát:**
 Người dùng có thể dán (Paste) một đoạn văn bản dài hàng trăm ký tự từ máy tính vào phần mềm terminal, hệ thống vẫn thu nhận và xử lý đầy đủ 100% không sót một ký tự nào.
 
-#### 12.8.2.8 Xử lý lỗi phần cứng và Tự động phục hồi bằng HAL_UART_ErrorCallback
+#### 11.8.2.8 Xử lý lỗi phần cứng và Tự động phục hồi bằng HAL_UART_ErrorCallback
 
 Trong quá trình truyền thông thực tế, đường truyền có thể gặp xung nhiễu điện từ, sai lệch tốc độ Baud hoặc CPU bị trễ dẫn đến các lỗi phần cứng. Khi phát hiện các lỗi `PE` (Parity Error), `NE` (Noise Error), `FE` (Framing Error) hoặc `ORE` (Overrun Error), thư viện HAL sẽ chốt mã lỗi vào biến `huart->ErrorCode` và tự động kích hoạt callback `HAL_UART_ErrorCallback()`.
 
@@ -1295,7 +1300,7 @@ void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart) {
 **Kết quả quan sát:**
 Khi hệ thống gặp tải nặng dẫn đến tràn bộ đệm `ORE`, hàm callback tự động can thiệp, mở khóa và tiếp tục nhận dữ liệu bình thường mà vi điều khiển không bị treo cứng, biến đếm `uart_err_count` giúp kỹ sư định lượng độ ổn định của hệ thống.
 
-#### 12.8.2.9 Truyền và nhận dữ liệu hiệu năng cao bằng DMA
+#### 11.8.2.9 Truyền và nhận dữ liệu hiệu năng cao bằng DMA
 
 **Bộ điều khiển DMA (Direct Memory Access)** cho phép truyền dữ liệu trực tiếp giữa bộ nhớ RAM và thanh ghi `USART_DR` của ngoại vi mà hoàn toàn không tiêu tốn chu kỳ xử lý của CPU. CPU chỉ cần kích hoạt lệnh truyền/nhận một lần duy nhất, toàn bộ quá trình dịch chuyển dữ liệu diễn ra hoàn toàn tự động ở tầng phần cứng.
 
@@ -1338,20 +1343,20 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart) {
 ```
 
 **C. Nhận gói tin có độ dài thay đổi tự động (DMA Circular + ngắt IDLE Line):**
-Trong thực tế, các gói tin truyền thông (như bản tin GPS NMEA, tập lệnh AT của module WiFi/4G) thường có độ dài thay đổi không cố định. Để thu nhận tối ưu, ta cấu hình kênh DMA ở chế độ **Circular** và kích hoạt ngắt **IDLE Line** của bộ USART1 (chi tiết nguyên lý phần cứng ở mục 12.6.2 và mã nguồn hoàn chỉnh ở mục 12.9.3).
+Trong thực tế, các gói tin truyền thông (như bản tin GPS NMEA, tập lệnh AT của module WiFi/4G) thường có độ dài thay đổi không cố định. Để thu nhận tối ưu, ta cấu hình kênh DMA ở chế độ **Circular** và kích hoạt ngắt **IDLE Line** của bộ USART1 (chi tiết nguyên lý phần cứng ở mục 11.6.2 và mã nguồn hoàn chỉnh ở mục 11.9.3).
 
-> [!NOTE] **Hàm mở rộng `HAL_UARTEx_ReceiveToIdle_DMA()`:**
-> Trong các phiên bản thư viện STM32Cube HAL F4 mới, STMicroelectronics cung cấp thêm hàm API tiện ích `HAL_UARTEx_ReceiveToIdle_DMA()`. Hàm này tích hợp sẵn việc kích hoạt nhận DMA và tự động bắt sự kiện rỗi đường truyền IDLE, sau đó gọi callback `HAL_UARTEx_RxEventCallback(huart, Size)` trả về chính xác số byte đã nhận được. Giáo trình trình bày chi tiết phương pháp IDLE + DMA ở mục 12.9.3 theo cách tiếp cận nền tảng để tương thích với tất cả các phiên bản thư viện HAL.
+> [!NOTE] **Hàm mở rộng `HAL_UARTEx_ReceiveToIdle_DMA()` (STM32CubeF4 HAL v1.27+ / v1.28):**
+> Từ các gói thư viện **STM32CubeF4 HAL v1.27 trở lên (bao gồm v1.28)**, STMicroelectronics bổ sung hàm API tiện ích `HAL_UARTEx_ReceiveToIdle_DMA()`. Hàm này tích hợp sẵn việc kích hoạt nhận DMA và bắt sự kiện rỗi đường truyền IDLE (cũng như `HT`/`TC`), sau đó gọi callback `HAL_UARTEx_RxEventCallback(huart, Size)`. Nếu dùng phiên bản HAL cũ hơn, hàm này không tồn tại; giáo trình trình bày phương pháp IDLE + DMA ở Mục 11.9.3 theo cách tiếp cận nền tảng để tương thích với mọi phiên bản HAL và giúp người học hiểu rõ cơ chế thanh ghi bên dưới.
 
 **Kết quả quan sát:**
 DMA truyền nhận trực tiếp ở tốc độ cực đại (có thể lên tới 10.5 Mbps trên USART1) mà mức tải CPU xấp xỉ 0%. Vi điều khiển có thể dành toàn bộ tài nguyên cho các thuật toán điều khiển động cơ hoặc xử lý tín hiệu phức tạp.
 
-#### 12.8.2.10 Tổng hợp so sánh ba chế độ lập trình UART trên STM32 HAL
+#### 11.8.2.10 Tổng hợp so sánh ba chế độ lập trình UART trên STM32 HAL
 
 | Tiêu chí so sánh | Chế độ Polling (Thăm dò) | Chế độ Ngắt (Interrupt) | Chế độ DMA (Truy cập bộ nhớ trực tiếp) |
 |:---|:---|:---|:---|
 | **Trạng thái CPU** | Bị khóa cứng (Blocking) chờ từng byte | Rảnh, chỉ bị gián đoạn ngắt cho từng byte | Rảnh hoàn toàn, chỉ ngắt 1 lần khi xong cả khối |
-| **Rủi ro mất dữ liệu** | Rất cao nếu hàm `main()` bận tác vụ khác | Thấp (cần dùng Ring Buffer nếu tải hệ thống nặng) | Gần như bằng 0% (phần cứng tự ghi vào RAM) |
+| **Rủi ro mất dữ liệu** | Rất cao nếu hàm `main()` bận tác vụ khác | Thấp khi dùng Ring Buffer đủ lớn (có theo dõi `overflow_count`) | Rất thấp (phần cứng tự ghi vào RAM; vẫn cần đọc kịp tránh tràn vòng đệm) |
 | **Độ phức tạp lập trình** | Đơn giản nhất, dễ tiếp cận | Trung bình (cần quản lý cờ `volatile`, callback) | Nâng cao (cần cấu hình kênh DMA, stream, buffer) |
 | **Hàm API tương ứng** | `HAL_UART_Transmit`<br>`HAL_UART_Receive` | `HAL_UART_Transmit_IT`<br>`HAL_UART_Receive_IT` | `HAL_UART_Transmit_DMA`<br>`HAL_UART_Receive_DMA` |
 | **Phạm vi ứng dụng tối ưu** | In log gỡ lỗi đơn giản, thử nghiệm ban đầu | Nhận lệnh điều khiển ngắt quãng, tốc độ trung bình | Luồng dữ liệu cảm biến liên tục, tốc độ cao, gói tin lớn |\n\n### 12.8.3 Cấu trúc Handle và cấu hình (UART_HandleTypeDef, UART_InitTypeDef)
@@ -1391,7 +1396,7 @@ typedef struct {
 } UART_InitTypeDef;
 ```
 
-### 12.8.4 Lộ trình xây dựng từ truyền ký tự đến Retarget printf với HAL và Keil C (STM32F407VET6, USART1)
+### 11.8.4 Lộ trình xây dựng từ truyền ký tự đến Retarget printf với HAL và Keil C (STM32F407VET6, USART1)
 
 Để hiểu rõ bản chất sư phạm của quá trình chuyển hướng dữ liệu từ thư viện chuẩn C sang phần cứng vi điều khiển, người học tiếp cận theo lộ trình nhận thức tăng tiến qua 6 bước thực hành chi tiết dưới đây:
 
@@ -1621,11 +1626,11 @@ int fputc(int ch, FILE *f) {
 > 2. Cuối mỗi chuỗi in bắt buộc nên có `\r\n`. Nếu không có ký tự xuống dòng, dữ liệu có thể nằm trong bộ đệm dòng của thư viện C runtime và chưa được xả ra ngoài chân TX.
 > 3. **Tuyệt đối không gọi `printf()` trong trình phục vụ ngắt (ISR)** vì hàm này chờ cờ TXE (blocking) và chiếm dụng thời gian CPU rất lâu, làm tắc nghẽn toàn bộ hệ thống ngắt.
 
-### 12.8.5 Bảng tra cứu tổng hợp các hàm HAL UART thông dụng (Master API Table)
+### 11.8.5 Bảng tra cứu tổng hợp các hàm HAL UART thông dụng (Master API Table)
 
-Bảng 12.3 liệt kê 19 hàm API cốt lõi của thư viện STM32Cube HAL cho truyền nhận UART/USART ở cả ba chế độ: Polling (thăm dò), Interrupt (ngắt) và DMA:
+Bảng 11.3 liệt kê 19 hàm API cốt lõi của thư viện STM32Cube HAL cho truyền nhận UART/USART ở cả ba chế độ: Polling (thăm dò), Interrupt (ngắt) và DMA:
 
-Bảng 12.3: Bảng tra cứu các hàm API HAL UART trên STM32F4
+Bảng 11.3: Bảng tra cứu các hàm API HAL UART trên STM32F4
 
 | Hàm API HAL | Việc làm / Chức năng | Tham số chính | Kiểu trả về | Tương đương Bare-metal | Lưu ý / Lỗi thường gặp |
 |:---|:---|:---|:---:|:---|:---|
@@ -1649,11 +1654,11 @@ Bảng 12.3: Bảng tra cứu các hàm API HAL UART trên STM32F4
 | `HAL_UART_GetState()` | Truy vấn máy trạng thái hiện thời của bộ điều khiển UART | `huart` | `HAL_UART_StateTypeDef` | Đọc các biến gState và RxState | Dùng để kiểm tra UART có sẵn sàng (READY) hay đang bận (BUSY_TX, BUSY_RX). |
 | `HAL_UART_GetError()` | Đọc mã lỗi phần cứng phát sinh trong quá trình truyền nhận | `huart` | `uint32_t` | Trả về biến `huart->ErrorCode` | Trả về các bitmask: `HAL_UART_ERROR_NONE`, `_PE`, `_NE`, `_FE`, `_ORE`, `_DMA`. |
 
-### 12.8.6 Hệ thống Macro thông dụng thao tác UART
+### 11.8.6 Hệ thống Macro thông dụng thao tác UART
 
-Bảng 12.4 liệt kê các macro thao tác trực tiếp lên thanh ghi UART, không tốn chi phí gọi hàm của HAL:
+Bảng 11.4 liệt kê các macro thao tác trực tiếp lên thanh ghi UART, không tốn chi phí gọi hàm của HAL:
 
-Bảng 12.4: Các macro thông dụng thao tác UART trên STM32F4
+Bảng 11.4: Các macro thông dụng thao tác UART trên STM32F4
 
 | Nhóm chức năng | Tên Macro | Cú pháp sử dụng | Tác động thanh ghi | Mục đích & Trường hợp áp dụng |
 |:---|:---|:---|:---|:---|
@@ -1667,20 +1672,20 @@ Bảng 12.4: Các macro thông dụng thao tác UART trên STM32F4
 | | Xóa cờ trạng thái | `__HAL_UART_CLEAR_FLAG(__HANDLE__, __FLAG__)` | Ghi logic 0 hoặc đọc chuỗi thanh ghi SR-DR | Xóa cờ `UART_FLAG_TC`, `UART_FLAG_RXNE` sau khi xử lý. |
 | | Xóa cờ lỗi Parity | `__HAL_UART_CLEAR_PEFLAG(__HANDLE__)` | Đọc SR rồi đọc DR | Trình tự bắt buộc theo Reference Manual để giải phóng cờ lỗi Parity. |
 | | Xóa cờ Overrun Error | `__HAL_UART_CLEAR_OREFLAG(__HANDLE__)` | Đọc SR rồi đọc DR | Xóa cờ lỗi tràn bộ đệm ORE để mở khóa mạch nhận phần cứng. |
-| | Xóa cờ IDLE | `__HAL_UART_CLEAR_IDLEFLAG(__HANDLE__)` | Đọc SR rồi đọc DR | Xóa cờ IDLE sau khi xử lý gói tin (mục 12.9.3). |
+| | Xóa cờ IDLE | `__HAL_UART_CLEAR_IDLEFLAG(__HANDLE__)` | Đọc SR rồi đọc DR | Xóa cờ IDLE sau khi xử lý gói tin (mục 11.9.3). |
 | **Quản lý Ngắt Ngoại vi** | Kích hoạt nguồn ngắt | `__HAL_UART_ENABLE_IT(__HANDLE__, __INTERRUPT__)` | Đặt bit tương ứng trong CR1/CR2/CR3 | Bật các ngắt: `UART_IT_TXE`, `UART_IT_TC`, `UART_IT_RXNE`, `UART_IT_IDLE`, `UART_IT_ERR`. |
 | | Vô hiệu hóa nguồn ngắt | `__HAL_UART_DISABLE_IT(__HANDLE__, __INTERRUPT__)` | Xóa bit tương ứng trong CR1/CR2/CR3 | Tắt ngắt để tránh CPU bị ngắt liên tục khi hàng đợi rỗng. |
 | | Kiểm tra cờ ngắt kích hoạt | `__HAL_UART_GET_IT_SOURCE(__HANDLE__, __IT__)` | Đọc bit cho phép ngắt trong thanh ghi điều khiển | Xác định xem nguồn ngắt cụ thể có đang được phần mềm kích hoạt hay không. |
 
-### 12.8.7 Các lỗi thường gặp khi lập trình UART với HAL
+### 11.8.7 Các lỗi thường gặp khi lập trình UART với HAL
 
-Các lỗi hay gặp được tóm tắt chi tiết ở mục 12.11.2. Bảng gỡ rối đầy đủ nằm ở Phụ lục C (mục C.12).
+Các lỗi hay gặp được tóm tắt chi tiết ở mục 11.11.2. Bảng gỡ rối đầy đủ nằm ở Phụ lục C (mục C.7).
 
 ---
 
-## 12.9 Các bài ứng dụng
+## 11.9 Các bài ứng dụng
 
-### 12.9.1 Ứng dụng 1: Xây dựng giao diện dòng lệnh điều khiển thiết bị (CLI Command Shell)
+### 11.9.1 Ứng dụng 1: Xây dựng giao diện dòng lệnh điều khiển thiết bị (CLI Command Shell)
 
 Ứng dụng nhận lệnh từ máy tính để điều khiển bật/tắt LED D1 (PA6) và LED D3 (PA7) trên kit F4VE. Cả hai LED đều sáng khi chân ở mức thấp (**Active-Low**):
 
@@ -1727,120 +1732,150 @@ void CLI_Receive_Handler(uint8_t byte) {
 ```
 
 > [!TIP]
-> Gọi `CLI_Receive_Handler()` trong vòng lặp chính khi lấy byte từ Ring Buffer (mục 12.8.2.7 và mục 12.9.2). Có thể thử trước bằng cách nhận cả dòng lệnh theo mục 12.8.2.6 (Mô hình B). Gõ lệnh dạng `D1 ON` rồi nhấn Enter trên PuTTY/Tera Term (cấu hình gửi kèm ký tự `\r`).
+> Gọi `CLI_Receive_Handler()` trong vòng lặp chính khi lấy byte từ Ring Buffer (mục 11.8.2.7 và mục 11.9.2). Có thể thử trước bằng cách nhận cả dòng lệnh theo mục 11.8.2.6 (Mô hình B). Gõ lệnh dạng `D1 ON` rồi nhấn Enter trên PuTTY/Tera Term (cấu hình gửi kèm ký tự `\r`).
 
-### 12.9.2 Ứng dụng 2: Nhận chuỗi không mất mẫu bằng bộ đệm vòng Ring Buffer
+### 11.9.2 Ứng dụng 2: Nhận chuỗi bằng bộ đệm vòng Ring Buffer *(Kiến thức trọng tâm)*
 
 > [!NOTE]
-> Ví dụ dưới đây viết ngắt bằng thanh ghi. Phiên bản dùng HAL (callback `HAL_UART_RxCpltCallback()`) nằm ở mục 12.8.2.7. Hai cách không dùng chung trong một chương trình.
+> Ví dụ dưới đây viết ngắt bằng thanh ghi CMSIS-Device. Phiên bản dùng HAL (callback `HAL_UART_RxCpltCallback()`) nằm ở mục 11.8.2.7. Hai cách không dùng chung trong một chương trình.
+
+Ở tốc độ **`115200 bps`** (khung `8N1 = 10 bit/byte`), tốc độ byte cực đại đạt `11 520 byte/giây` (trung bình `~86,8 µs/byte`). Với kích thước `RING_BUFFER_SIZE = 128` (chứa tối đa `127 byte` hữu ích do chừa 1 ô phân biệt đầy/rỗng), hàng đợi chỉ tích trữ được khoảng **`11,0 ms`** dữ liệu đến liên tục. Vì vậy, Ring Buffer giúp hấp thụ các đợt dữ liệu ngắn khi `main()` tạm bận và **giảm rủi ro mất mẫu**, nhưng **không đảm bảo "không bao giờ mất dữ liệu"** nếu vòng lặp chính đọc chậm hơn tốc độ truyền. Hàm `RingBuffer_Put()` cần trả về trạng thái và tăng bộ đếm tràn `overflow_count` để phát hiện lỗi khi gỡ lỗi trên Debugger:
 
 ```c
-#define RING_BUFFER_SIZE 128
+#define RING_BUFFER_SIZE 128U
 
 typedef struct {
-    uint8_t buffer[RING_BUFFER_SIZE];
+    uint8_t  buffer[RING_BUFFER_SIZE];
     volatile uint16_t head;
     volatile uint16_t tail;
+    volatile uint32_t overflow_count;   /* Đếm số byte bị mất do đầy Ring Buffer */
+    volatile uint32_t ore_count;        /* Đếm số lần tràn phần cứng USART_SR_ORE */
 } RingBuffer_t;
 
-RingBuffer_t uart_rx_ring = {{0}, 0, 0};
+RingBuffer_t uart_rx_ring = {{0}, 0U, 0U, 0U, 0U};
 
-void RingBuffer_Put(RingBuffer_t *rb, uint8_t byte) {
-    uint16_t next_head = (rb->head + 1) % RING_BUFFER_SIZE;
-    if (next_head != rb->tail) { // Kiểm tra nếu buffer chưa đầy
-        rb->buffer[rb->head] = byte;
-        rb->head = next_head;
+/* Trả về 1 nếu ghi thành công, trả về 0 và tăng overflow_count nếu bộ đệm đã đầy */
+int RingBuffer_Put(RingBuffer_t *rb, uint8_t byte) {
+    uint16_t next_head = (uint16_t)((rb->head + 1U) % RING_BUFFER_SIZE);
+    if (next_head == rb->tail) {
+        rb->overflow_count++;           /* Ghi nhận tràn đệm thay vì bỏ qua âm thầm */
+        return 0;
     }
-}
-
-int RingBuffer_Get(RingBuffer_t *rb, uint8_t *byte) {
-    if (rb->head == rb->tail) return 0; // Buffer rỗng
-    *byte = rb->buffer[rb->tail];
-    rb->tail = (rb->tail + 1) % RING_BUFFER_SIZE;
+    rb->buffer[rb->head] = byte;
+    rb->head = next_head;
     return 1;
 }
 
-/* Trong ngắt USART1_IRQHandler (lập trình bằng thanh ghi) */
+int RingBuffer_Get(RingBuffer_t *rb, uint8_t *byte) {
+    if (rb->head == rb->tail) {
+        return 0;                       /* Bộ đệm rỗng */
+    }
+    *byte = rb->buffer[rb->tail];
+    rb->tail = (uint16_t)((rb->tail + 1U) % RING_BUFFER_SIZE);
+    return 1;
+}
+
+/* Trong ngắt USART1_IRQHandler (lập trình thanh ghi CMSIS-Device) */
 void USART1_IRQHandler(void) {
     uint32_t sr = USART1->SR;
 
-    // 1. Kiểm tra và xử lý lỗi tràn bộ đệm ORE (đọc SR rồi đọc DR để xóa cờ ORE)
-    if (sr & USART_SR_ORE) {
-        (void)USART1->DR;
-    }
-
-    // 2. Nhận byte dữ liệu mới cất vào Ring Buffer
-    if (sr & USART_SR_RXNE) {
-        uint8_t data = (uint8_t)USART1->DR; // Đọc DR tự động xóa cờ RXNE
-        RingBuffer_Put(&uart_rx_ring, data);
+    /* Khi ORE = 1, byte hợp lệ trước đó vẫn nằm trong RDR (RXNE = 1).
+     * Bắt buộc chỉ đọc USART1->DR MỘT LẦN duy nhất: vừa lấy được byte hợp lệ trong RDR,
+     * vừa thực hiện đủ chuỗi "đọc SR rồi đọc DR" để xóa cờ ORE/FE/NF/PE.
+     */
+    if ((sr & (USART_SR_RXNE | USART_SR_ORE)) != 0U) {
+        uint8_t data = (uint8_t)USART1->DR;
+        if ((sr & USART_SR_ORE) != 0U) {
+            uart_rx_ring.ore_count++;   /* Ghi nhận đã xảy ra mất byte mới trên đường truyền */
+        }
+        if ((sr & USART_SR_RXNE) != 0U) {
+            (void)RingBuffer_Put(&uart_rx_ring, data);
+        }
     }
 }
 
-/* Trong vòng lặp chính while(1) của hàm main(): */
+/* Trong vòng lặp chính while (1) của hàm main(): */
 // uint8_t b;
 // while (RingBuffer_Get(&uart_rx_ring, &b)) {
 //     CLI_Receive_Handler(b);
 // }
 ```
 
-### 12.9.3 Ứng dụng 3: Nhận gói tin độ dài thay đổi bằng IDLE Line + DMA
+> [!WARNING] **Tránh lỗi xóa oan dữ liệu khi xử lý `ORE` trước `RXNE`:**
+> Không viết tách hai lệnh đọc `USART1->DR` liên tiếp (`if (sr & ORE) (void)USART1->DR;` rồi mới `if (sr & RXNE) data = USART1->DR;`). Khi tràn `ORE` xảy ra, byte hợp lệ cũ vẫn đang chờ trong `RDR` (`RXNE = 1`); lệnh đọc bỏ đầu tiên sẽ làm mất luôn byte hợp lệ đó và xóa mất cờ `RXNE`, khiến lần đọc thứ hai lấy dữ liệu sai.
 
-Cấu hình DMA nhận ở chế độ **Circular** (trong `HAL_UART_MspInit()`): `USART1` nhận bằng DMA2 Stream 2, Channel 4 (hoặc Stream 5, Channel 4), hướng Peripheral-to-Memory, kích thước dữ liệu Byte, tự tăng địa chỉ bộ nhớ Memory Increment. DMA luôn chạy ngầm liên tục, không bao giờ dừng giữa các gói tin nên đảm bảo **không bao giờ bị mất byte**:
+### 11.9.3 Ứng dụng 3: Nhận luồng dữ liệu độ dài thay đổi bằng IDLE Line + DMA Circular *(Mở rộng)*
+
+Cấu hình DMA nhận ở chế độ **Circular** (trong `HAL_UART_MspInit()`): `USART1` nhận bằng DMA2 Stream 2, Channel 4 (hoặc Stream 5, Channel 4), hướng Peripheral-to-Memory, kích thước dữ liệu Byte, tự tăng địa chỉ bộ nhớ Memory Increment. DMA ghi liên tục vào `dma_rx_buf` mà không cần dừng/khởi động lại sau mỗi sự kiện. Để tránh lỗi ghi đè cờ đơn khi các ngắt `HT`, `TC` và `IDLE` xảy ra sát nhau trước khi `main()` kịp xử lý, ta đẩy trực tiếp từng đoạn byte mới từ `dma_rx_buf` sang hàng đợi vòng `uart_rx_ring` (đã có `overflow_count`):
 
 ```c
-#define DMA_RX_BUFFER_SIZE 256
+#define DMA_RX_BUFFER_SIZE 256U
 
-uint8_t dma_rx_buf[DMA_RX_BUFFER_SIZE];
-uint16_t old_pos = 0;                        // Vị trí đã xử lý đến
-volatile uint16_t last_packet_len = 0;       // Độ dài gói tin vừa nhận
-volatile uint8_t packet_ready = 0;
+uint8_t  dma_rx_buf[DMA_RX_BUFFER_SIZE];
+static uint16_t old_pos = 0U;          /* Vị trí đã chép đến trong bộ đệm vòng DMA */
+volatile uint8_t uart_idle_event = 0U; /* Cờ báo hiệu phát hiện khoảng nghỉ IDLE */
 
 void UART_DMA_Idle_Init(void) {
-    // 1. Kích hoạt DMA nhận chạy liên tục ở chế độ Circular
+    /* 1. Kích hoạt DMA nhận chạy liên tục ở chế độ Circular */
     HAL_UART_Receive_DMA(&huart1, dma_rx_buf, DMA_RX_BUFFER_SIZE);
 
-    // 2. Bật ngắt IDLE Line trên USART1
+    /* 2. Xóa cờ cũ và bật ngắt IDLE Line trên USART1 */
     __HAL_UART_CLEAR_IDLEFLAG(&huart1);
     __HAL_UART_ENABLE_IT(&huart1, UART_IT_IDLE);
 }
 
-/* Tính số byte mới kể từ lần xử lý trước (xử lý cả trường hợp vòng qua cuối bộ đệm) */
+/* Đẩy đoạn byte mới từ dma_rx_buf vào uart_rx_ring (xử lý cả trường hợp vòng qua cuối bộ đệm) */
+static void UART_PushChunk(const uint8_t *src, uint16_t len) {
+    for (uint16_t i = 0U; i < len; i++) {
+        (void)RingBuffer_Put(&uart_rx_ring, src[i]);
+    }
+}
+
 static void UART_Process_NewData(void) {
-    uint16_t pos = DMA_RX_BUFFER_SIZE - __HAL_DMA_GET_COUNTER(huart1.hdmarx);
+    uint16_t pos = (uint16_t)(DMA_RX_BUFFER_SIZE - __HAL_DMA_GET_COUNTER(huart1.hdmarx));
     if (pos != old_pos) {
         if (pos > old_pos) {
-            last_packet_len = pos - old_pos;                                // Dữ liệu nằm liên tục
+            UART_PushChunk(&dma_rx_buf[old_pos], (uint16_t)(pos - old_pos));
         } else {
-            last_packet_len = (DMA_RX_BUFFER_SIZE - old_pos) + pos;        // Dữ liệu vòng qua cuối buffer
+            /* Dữ liệu vòng qua cuối bộ đệm: chép 2 đoạn nối tiếp nhau */
+            UART_PushChunk(&dma_rx_buf[old_pos], (uint16_t)(DMA_RX_BUFFER_SIZE - old_pos));
+            if (pos > 0U) {
+                UART_PushChunk(&dma_rx_buf[0], pos);
+            }
         }
         old_pos = pos;
-        packet_ready = 1; // Bật cờ cho vòng lặp chính xử lý (tuyệt đối không gọi printf trong ISR)
     }
 }
 
 /* Trong stm32f4xx_it.c */
 void USART1_IRQHandler(void) {
     if (__HAL_UART_GET_FLAG(&huart1, UART_FLAG_IDLE)) {
-        __HAL_UART_CLEAR_IDLEFLAG(&huart1); // Xóa cờ IDLE
+        __HAL_UART_CLEAR_IDLEFLAG(&huart1); /* Đọc SR rồi DR để xóa cờ IDLE */
         UART_Process_NewData();
+        uart_idle_event = 1U;               /* Báo cho vòng lặp chính biết vừa có khoảng nghỉ bus */
     }
     HAL_UART_IRQHandler(&huart1);
 }
 
-/* Khi gói tin dài hơn nửa hoặc cả bộ đệm mà chưa có IDLE, xử lý bằng hai Callback DMA */
+/* Khi luồng dữ liệu dài hơn nửa hoặc cả bộ đệm DMA mà chưa có IDLE */
 void HAL_UART_RxHalfCpltCallback(UART_HandleTypeDef *huart) {
-    UART_Process_NewData();
+    if (huart->Instance == USART1) {
+        UART_Process_NewData();
+    }
 }
 
 void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart) {
-    UART_Process_NewData();
+    if (huart->Instance == USART1) {
+        UART_Process_NewData();
+    }
 }
 ```
 
-> [!NOTE] **Ưu điểm vượt trội so với cách dừng DMA:**
-> Cách dừng DMA bằng `HAL_UART_DMAStop()` rồi khởi động lại sau mỗi gói tin sẽ làm mất các byte đến trong khoảng thời gian dừng. Cách dùng **DMA Circular** kết hợp biến lưu vị trí `old_pos` ở trên chạy hoàn toàn trơn tru, không dừng DMA và không bao giờ mất dữ liệu.
+> [!IMPORTANT] **Hai giới hạn kỹ thuật cần hiểu đúng về IDLE Line + DMA Circular:**
+> 1. **IDLE không phải ranh giới gói tin tuyệt đối:** Ngắt `IDLE` chỉ báo rằng đường dây RX im lặng đủ thời gian 1 khung truyền (`~87 µs` ở `115200 bps`). Nếu bên phát tạm ngập ngừng giữa chừng một gói tin, `IDLE` sẽ nổ sớm làm tách gói; ngược lại nếu hai gói tin gửi sát nhau không có khoảng nghỉ, cả hai sẽ nhập chung. Vì vậy giao thức ứng dụng thực tế vẫn cần ký tự kết thúc (`\r\n`) hoặc cấu trúc `Header + Length + CRC` để phân tách bản tin trong `main()`.
+> 2. **Vẫn có thể mất dữ liệu nếu tràn bộ đệm:** Dù DMA không bị dừng giữa các gói (giảm mạnh rủi ro mất byte so với `HAL_UART_DMAStop()`), nếu `main()` tiêu thụ chậm hơn tốc độ truyền kéo dài thì `uart_rx_ring` vẫn đầy (phản ánh qua `uart_rx_ring.overflow_count`) hoặc DMA quay vòng ghi đè vùng chưa kịp chép. Cần kích thước bộ đệm đủ lớn và theo dõi `overflow_count` khi kiểm thử tải nặng.
 
-### 12.9.4 Ứng dụng 4: Mạng RS-485 Half-Duplex (nâng cao, cần module MAX485)
+### 11.9.4 Ứng dụng 4: Mạng RS-485 Half-Duplex *(Mở rộng, cần module MAX485)*
 
 Mạng RS-485 truyền tín hiệu vi sai hai dây (A và B) ở chế độ bán song công (Half-Duplex), dùng IC chuyển đổi MAX485 với chân điều khiển chiều `DE/RE`. Trên kit F4VE, nối chân `DE/RE` vào **PC0** (chân tự do, không nối thiết bị nào trên kit).
 
@@ -1852,37 +1887,43 @@ Mạng RS-485 truyền tín hiệu vi sai hai dây (A và B) ở chế độ bá
 #define RS485_DIR_PORT  GPIOC
 
 void RS485_SetMode_TX(void) {
-    HAL_GPIO_WritePin(RS485_DIR_PORT, RS485_DIR_PIN, GPIO_PIN_SET); // Chế độ Phát
+    HAL_GPIO_WritePin(RS485_DIR_PORT, RS485_DIR_PIN, GPIO_PIN_SET);   /* Chế độ Phát */
 }
 
 void RS485_SetMode_RX(void) {
-    // Chờ byte cuối cùng phát xong hoàn toàn (cờ TC = 1) rồi mới hạ chân chiều
+    /* Bảo đảm bit cuối cùng (Stop bit) đã ra khỏi thanh ghi dịch (TC = 1) rồi mới hạ DE/RE */
     uint32_t t0 = HAL_GetTick();
     while (!__HAL_UART_GET_FLAG(&huart1, UART_FLAG_TC)) {
-        if (HAL_GetTick() - t0 > 10) break; // Giới hạn thời gian chờ 10 ms
+        if ((HAL_GetTick() - t0) > 10U) {
+            break;                                                     /* Giới hạn thời gian chờ 10 ms */
+        }
     }
-    HAL_GPIO_WritePin(RS485_DIR_PORT, RS485_DIR_PIN, GPIO_PIN_RESET); // Chế độ Nhận
+    HAL_GPIO_WritePin(RS485_DIR_PORT, RS485_DIR_PIN, GPIO_PIN_RESET); /* Chế độ Nhận */
 }
 
-void RS485_SendMessage(uint8_t *data, uint16_t len) {
+HAL_StatusTypeDef RS485_SendMessage(uint8_t *data, uint16_t len) {
     RS485_SetMode_TX();
-    HAL_UART_Transmit(&huart1, data, len, 100);
-    RS485_SetMode_RX(); // Quay về chế độ lắng nghe
+    /* HAL_UART_Transmit() là hàm chặn (blocking), đã chờ cờ TC = 1 trước khi trả về HAL_OK.
+     * Nếu chuyển sang chế độ không chặn (HAL_UART_Transmit_IT / _DMA), phải hạ DE/RE
+     * bên trong hàm callback HAL_UART_TxCpltCallback() (được gọi khi cờ TC bật). */
+    HAL_StatusTypeDef st = HAL_UART_Transmit(&huart1, data, len, 100U);
+    RS485_SetMode_RX();
+    return st;
 }
 ```
 
 ---
 
-## 12.10 Bài thực hành
+## 11.10 Bài thực hành
 
 > [!NOTE]
 > Xem **[Lab 12A: UART truyền nhận dữ liệu và Ring Buffer](../Thuc_Hanh/Lab_12A_Giao_Tiep_UART_Truyen_Nhan_Du_Lieu_Va_Ring_Buffer.md)** để thực hành bài loopback tự kiểm tra, kết nối mạch USB-TTL với kit, truyền dữ liệu lên máy tính và điều khiển LED bằng lệnh.
 
 ---
 
-## 12.11 Tổng kết và lỗi thường gặp
+## 11.11 Tổng kết và lỗi thường gặp
 
-### 12.11.1 Tóm tắt chương
+### 11.11.1 Tóm tắt chương
 
 - **Khung truyền 8N1:** 10 bit mỗi byte ($1\text{ Start} + 8\text{ Data} + 0\text{ Parity} + 1\text{ Stop} = 10\text{ bit}$). Thời gian một bit $T_{\text{bit}} = 1 / \text{Baudrate}$. Khi bật Parity với 8 bit dữ liệu bắt buộc phải chọn `M = 1` (9-bit).
 - **Tốc độ Baudrate:**
@@ -1892,15 +1933,15 @@ $$\text{Baudrate} = \frac{F_{\text{CK}}}{8 \times (2 - \text{OVER8}) \times \tex
   Thanh ghi `USART_BRR = (Mantissa << 4) | Fraction`. Bộ USART1, USART6 dùng bus APB2 (84 MHz); bộ USART2 đến UART5 dùng bus APB1 (42 MHz).
 - **Cờ trạng thái then chốt:** `TXE` (đệm phát rỗng, sẵn sàng nhận byte tiếp), `TC` (phát xong toàn bộ khung ra chân TX), `RXNE` (có dữ liệu mới trong RDR), `IDLE` (đường dây rỗi sau khi nhận). Trong mạng RS-485 phải chờ cờ `TC` trước khi hạ chân DE/RE về mức nhận.
 - **Cờ lỗi phần cứng:** `ORE`, `FE`, `NF`, `PE` được xóa bằng cách đọc `USART_SR` rồi đọc `USART_DR`. Khi bị lỗi `ORE`, byte mới đến bị mất hoàn toàn và mạch nhận bị khóa cứng.
-- **Ba giải pháp nhận dữ liệu:** Polling (đơn giản, khóa cứng CPU), ngắt kết hợp Ring Buffer (không mất dữ liệu khi CPU bận), và IDLE kết hợp DMA Circular (thu nhận gói tin độ dài thay đổi tự động, không tiêu hao CPU).
+- **Ba giải pháp nhận dữ liệu:** Polling (đơn giản, khóa CPU), ngắt kết hợp Ring Buffer có đếm tràn `overflow_count` (hấp thụ đợt dữ liệu ngắn khi CPU bận), và IDLE kết hợp DMA Circular đẩy sang hàng đợi vòng (giảm tải CPU rõ rệt khi nhận luồng dữ liệu độ dài thay đổi).
 - **Lập trình HAL:** `HAL_UART_Receive_IT()` chỉ nhận một lần duy nhất, bắt buộc phải gọi lại ở cuối hàm callback `HAL_UART_RxCpltCallback()`. Bộ đệm dùng cho hàm IT và DMA phải tồn tại liên tục (biến toàn cục hoặc static).
 - **Kit F4VE:** Cổng Serial J6 (`TX = PA9`, `RX = PA10`). Khi nối USB-TTL chỉ nối 3 dây: TX, RX, GND; **tuyệt đối không nối VCC 5V**. Khi chưa có mạch USB-TTL, nối tắt PA9 với PA10 để thực hiện loopback tự kiểm tra.
 
-### 12.11.2 Lỗi thường gặp
+### 11.11.2 Lỗi thường gặp
 
-Bảng 12.5 chẩn đoán 10 lỗi thường gặp nhất trong quá trình lập trình và kết nối phần cứng UART trên STM32F4:
+Bảng 11.5 chẩn đoán 10 lỗi thường gặp nhất trong quá trình lập trình và kết nối phần cứng UART trên STM32F4:
 
-Bảng 12.5 – Bảng chẩn đoán lỗi thường gặp khi làm việc với UART/USART
+Bảng 11.5 – Bảng chẩn đoán lỗi thường gặp khi làm việc với UART/USART
 
 | Hiện tượng lỗi | Nguyên nhân gốc rễ | Biện pháp khắc phục chuẩn kỹ thuật |
 |:---|:---|:---|
@@ -1912,16 +1953,16 @@ Bảng 12.5 – Bảng chẩn đoán lỗi thường gặp khi làm việc với
 | **Hệ thống bị treo cứng khi gọi `HAL_UART_Transmit()` bên trong ngắt ISR** | Hàm blocking chờ cờ và dùng `HAL_GetTick()`, nhưng ngắt SysTick không chạy được do có cùng hoặc thấp hơn độ ưu tiên ngắt. | **Tuyệt đối không gọi hàm blocking trong ISR**; chỉ đặt cờ báo hiệu rồi xử lý việc gửi dữ liệu trong vòng lặp chính. |
 | **Mạng RS-485 bị mất từ 1 đến 2 byte cuối cùng của bản tin** | Hạ chân điều khiển chiều `DE/RE` khi mới thấy cờ `TXE = 1`, lúc này byte cuối vẫn đang nằm trong thanh ghi dịch phát. | Phải chờ cờ **`TC = 1` (Transmission Complete)** bật lên rồi mới được hạ chân `DE/RE` về mức nhận. |
 | **Vòng lặp `while(!flag)` kiểm tra cờ nhận trong ngắt không bao giờ thoát** | Biến cờ `flag` chia sẻ giữa ISR và hàm `main()` không được khai báo từ khóa `volatile`. | Khai báo biến cờ với từ khóa: `volatile uint8_t flag = 0;` để trình biên dịch không tối ưu hóa vào thanh ghi CPU. |
-| **Không nhận được gói tin có độ dài thay đổi không biết trước** | Hàm `HAL_UART_Receive_IT()` bắt buộc phải biết trước chính xác tham số `Size` mới tạo ngắt. | Chuyển sang sử dụng giải pháp kết hợp **ngắt đường rỗi IDLE Line + DMA Circular** (mục 12.9.3). |
-| **Kit bị nóng bất thường hoặc máy tính ngắt kết nối USB** | Nối cả chân VCC 5V của mạch USB-TTL vào chân 5V trên cổng J6 của kit F4VE. | **Rút ngay dây VCC**: Chỉ nối 3 dây TX, RX, GND giữa kit và module USB-TTL (mục 12.1.3). |
+| **Không nhận được gói tin có độ dài thay đổi không biết trước** | Hàm `HAL_UART_Receive_IT()` bắt buộc phải biết trước chính xác tham số `Size` mới tạo ngắt. | Chuyển sang sử dụng giải pháp kết hợp **ngắt đường rỗi IDLE Line + DMA Circular** (mục 11.9.3). |
+| **Kit bị nóng bất thường hoặc máy tính ngắt kết nối USB** | Nối cả chân VCC 5V của mạch USB-TTL vào chân 5V trên cổng J6 của kit F4VE. | **Rút ngay dây VCC**: Chỉ nối 3 dây TX, RX, GND giữa kit và module USB-TTL (mục 11.1.3). |
 
-*Bảng gỡ rối đầy đủ nằm ở Phụ lục C (mục C.12).*
+*Bảng gỡ rối đầy đủ nằm ở Phụ lục C (mục C.7).*
 
 ---
 
-## 12.12 Câu hỏi ôn tập và bài tập
+## 11.12 Câu hỏi ôn tập và bài tập
 
-*Đáp án và gợi ý nằm ở Phụ lục B (mục B.12).*
+*Đáp án và gợi ý nằm ở Phụ lục B (mục B.11).*
 
 ### A. Câu hỏi trắc nghiệm
 
@@ -2016,15 +2057,15 @@ Bảng 12.5 – Bảng chẩn đoán lỗi thường gặp khi làm việc với
 ### D. Bài tập lập trình
 
 - **Bài L1 (Kiểm tra Loopback phần cứng):** Nối chân PA9 (TX) với PA10 (RX) trên kit F4VE. Viết chương trình phát chuỗi `"HELLO\r\n"` bằng `HAL_UART_Transmit()` và nhận lại chuỗi bằng ngắt `HAL_UART_Receive_IT()`. So sánh chuỗi nhận được với chuỗi phát, nếu khớp 100% thì bật LED D1 (PA6, Active-Low) để báo thành công.
-- **Bài L2 (Giao diện dòng lệnh CLI mở rộng):** Mở rộng chương trình CLI ở mục 12.9.1 kết nối với máy tính qua cổng Serial J6: hỗ trợ các lệnh `D1 ON`, `D1 OFF`, `D3 ON`, `D3 OFF`, `STATUS`. Bổ sung thêm lệnh `BTN` trả về trạng thái logic hiện tại của ba nút nhấn trên kit: WK_UP (PA0), K0 (PE4), K1 (PE3).
+- **Bài L2 (Giao diện dòng lệnh CLI mở rộng):** Mở rộng chương trình CLI ở mục 11.9.1 kết nối với máy tính qua cổng Serial J6: hỗ trợ các lệnh `D1 ON`, `D1 OFF`, `D3 ON`, `D3 OFF`, `STATUS`. Bổ sung thêm lệnh `BTN` trả về trạng thái logic hiện tại của ba nút nhấn trên kit: WK_UP (PA0), K0 (PE4), K1 (PE3).
 - **Bài L3 (Nút nhấn phát dữ liệu qua UART):** Cấu hình các nút nhấn trên kit F4VE: mỗi lần nhấn nút K1 (PE3) gửi chuỗi `"K1\r\n"`, nhấn K0 (PE4) gửi `"K0\r\n"`, nhấn WK_UP (PA0) gửi `"WK\r\n"` lên máy tính. Sử dụng giải pháp Ring Buffer ở phía nhận (loopback) và điều khiển bật LED D3 (PA7) khi nhận được đúng chuỗi `"K1"`. Chú ý giải thuật chống dội phím (debounce) phần mềm cho các nút nhấn.
-- **Bài L4 (Thu nhận gói tin biến đổi độ dài với IDLE + DMA):** Kết nối loopback PA9 nối PA10. Mỗi lần nhấn nút K1 gửi một gói tin có độ dài thay đổi lần lượt là 3 byte, 10 byte, 40 byte. Triển khai phương pháp DMA Circular kết hợp ngắt IDLE Line (mục 12.9.3) để đo chính xác độ dài từng gói tin nhận được và in ra màn hình máy tính để đối chiếu.
-- **Bài L5 (Nhận chuỗi bằng ngắt, truyền bằng ngắt):** Theo mục 12.8.2.5 và mục 12.8.2.6 (Mô hình B), nhận một dòng lệnh kết thúc bằng `'\r'` bằng `HAL_UART_Receive_IT()`, sau đó gửi lại dòng đó kèm tiền tố `"Echo: "` bằng `HAL_UART_Transmit_IT()`. Dùng biến `tx_done` để không gửi chồng. Trong lúc chờ, nháy LED D3 (PA7) bằng `HAL_GetTick()` để chứng tỏ CPU không bị chặn.
-- **Bài L6 (Gây lỗi ORE và phục hồi):** Theo mục 12.8.2.8, cho `main()` bận 2 giây bằng `HAL_Delay(2000)` trong khi gõ nhanh nhiều ký tự từ máy tính. Đếm số lần cờ `ORE` bật. Sau đó chuyển sang nhận bằng ngắt có `HAL_UART_ErrorCallback()` và so sánh số byte mất.
+- **Bài L4 (Thu nhận gói tin biến đổi độ dài với IDLE + DMA):** Kết nối loopback PA9 nối PA10. Mỗi lần nhấn nút K1 gửi một gói tin có độ dài thay đổi lần lượt là 3 byte, 10 byte, 40 byte. Triển khai phương pháp DMA Circular kết hợp ngắt IDLE Line (mục 11.9.3) để đo chính xác độ dài từng gói tin nhận được và in ra màn hình máy tính để đối chiếu.
+- **Bài L5 (Nhận chuỗi bằng ngắt, truyền bằng ngắt):** Theo mục 11.8.2.5 và mục 11.8.2.6 (Mô hình B), nhận một dòng lệnh kết thúc bằng `'\r'` bằng `HAL_UART_Receive_IT()`, sau đó gửi lại dòng đó kèm tiền tố `"Echo: "` bằng `HAL_UART_Transmit_IT()`. Dùng biến `tx_done` để không gửi chồng. Trong lúc chờ, nháy LED D3 (PA7) bằng `HAL_GetTick()` để chứng tỏ CPU không bị chặn.
+- **Bài L6 (Gây lỗi ORE và phục hồi):** Theo mục 11.8.2.8, cho `main()` bận 2 giây bằng `HAL_Delay(2000)` trong khi gõ nhanh nhiều ký tự từ máy tính. Đếm số lần cờ `ORE` bật. Sau đó chuyển sang nhận bằng ngắt có `HAL_UART_ErrorCallback()` và so sánh số byte mất.
 
 ---
 
-## 12.13 Tài liệu tham khảo
+## 11.13 Tài liệu tham khảo
 
 1. **STMicroelectronics, RM0090 Reference Manual:** Chương *Universal synchronous asynchronous receiver transmitter (USART)*: Sơ đồ khối, định dạng khung truyền, lấy mẫu dư, hệ thống thanh ghi `USART_SR`, `USART_DR`, `USART_BRR`, `USART_CR1`, `USART_CR2`, `USART_CR3`.
 2. **STMicroelectronics, Datasheet STM32F407xx (DocID022152):** Bảng *Alternate function mapping*: Mã AF7 (USART1 đến USART3), AF8 (UART4, UART5, USART6). Mục *USART interface characteristics*: Tần số truyền tối đa và đặc tính điện động.
@@ -2040,8 +2081,8 @@ Bảng 12.5 – Bảng chẩn đoán lỗi thường gặp khi làm việc với
 ---
 
 > **ĐIỀU HƯỚNG GIÁO TRÌNH STM32F407**
-> [← Chương 11: Bộ chuyển đổi tương tự - số (ADC) và DAC](Chuong_11_Bo_Chuyen_Doi_Tuong_Tu_So_ADC_Va_DAC.md) | [🏠 Mục lục Giáo trình](../Thuc_Hanh/README.md) | [Chương 13: Đọc Ghi bộ nhớ FLASH nội vi STM32F4 →](Chuong_13_Doc_Ghi_Bo_Nho_FLASH_Noi_Vi_STM32F4.md)
+> [← Chương 10: Bộ chuyển đổi tương tự - số (ADC) và DAC](Chuong_10_Bo_Chuyen_Doi_Tuong_Tu_So_ADC_Va_DAC.md) | [🏠 Mục lục Giáo trình](README.md) | [Chương 12: Đọc Ghi bộ nhớ FLASH nội vi STM32F4 →](Chuong_12_Doc_Ghi_Bo_Nho_FLASH_Noi_Vi_STM32F4.md)
 
 ---
 
-**Thẻ liên kết chủ đề**: #stm32f4 #arm_cortex_m4 #giao_trinh #chuong_12 #uart #usart #baudrate #printf_retarget #ring_buffer #dma_idle #rs485
+**Thẻ liên kết chủ đề**: #stm32f4 #arm_cortex_m4 #giao_trinh #chuong_11 #uart #usart #baudrate #printf_retarget #ring_buffer #dma_idle #rs485

@@ -1,5 +1,5 @@
 > **HỆ THỐNG BÀI THỰC HÀNH STM32F407**
-> [📖 Lý thuyết Chương 11](../Ly_Thuyet/Chuong_11_Bo_Chuyen_Doi_Tuong_Tu_So_ADC_Va_DAC.md) | [← Lab 10A (DMA chép bộ nhớ & Timer DMA)](Lab_10A_DMA_Chep_Bo_Nho_Va_Timer_Kich_Hoat_DMA.md) | [Bài tiếp: Lab 12A (UART & Ring Buffer) →](Lab_12A_Giao_Tiep_UART_Truyen_Nhan_Du_Lieu_Va_Ring_Buffer.md)
+> [📖 Lý thuyết Chương 11](../Ly_Thuyet/Chuong_10_Bo_Chuyen_Doi_Tuong_Tu_So_ADC_Va_DAC.md) | [← Lab 10A (DMA chép bộ nhớ & Timer DMA)](Lab_10A_DMA_Chep_Bo_Nho_Va_Timer_Kich_Hoat_DMA.md) | [Bài tiếp: Lab 12A (UART & Ring Buffer) →](Lab_12A_Giao_Tiep_UART_Truyen_Nhan_Du_Lieu_Va_Ring_Buffer.md)
 
 ---
 
@@ -560,7 +560,7 @@ int main(void) {
 ---
 
 > **HỆ THỐNG BÀI THỰC HÀNH STM32F407**
-> [📖 Lý thuyết Chương 11](../Ly_Thuyet/Chuong_11_Bo_Chuyen_Doi_Tuong_Tu_So_ADC_Va_DAC.md) | [← Lab 10A (DMA chép bộ nhớ & Timer DMA)](Lab_10A_DMA_Chep_Bo_Nho_Va_Timer_Kich_Hoat_DMA.md) | [Bài tiếp: Lab 12A (UART & Ring Buffer) →](Lab_12A_Giao_Tiep_UART_Truyen_Nhan_Du_Lieu_Va_Ring_Buffer.md)
+> [📖 Lý thuyết Chương 11](../Ly_Thuyet/Chuong_10_Bo_Chuyen_Doi_Tuong_Tu_So_ADC_Va_DAC.md) | [← Lab 10A (DMA chép bộ nhớ & Timer DMA)](Lab_10A_DMA_Chep_Bo_Nho_Va_Timer_Kich_Hoat_DMA.md) | [Bài tiếp: Lab 12A (UART & Ring Buffer) →](Lab_12A_Giao_Tiep_UART_Truyen_Nhan_Du_Lieu_Va_Ring_Buffer.md)
 
 ---
 

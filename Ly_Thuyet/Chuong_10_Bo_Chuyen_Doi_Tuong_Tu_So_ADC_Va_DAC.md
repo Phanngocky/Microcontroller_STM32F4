@@ -1,9 +1,10 @@
 > **ĐIỀU HƯỚNG GIÁO TRÌNH STM32F407**
-> [← Chương 10: Bộ điều khiển DMA](Chuong_10_Bo_Dieu_Khien_DMA.md) | [🏠 Mục lục Giáo trình](../Thuc_Hanh/README.md) | [Chương 12: Truyền thông nối tiếp UART và USART →](Chuong_12_Truyen_Thong_Noi_Tiep_UART_Va_USART.md)
+> [← Chương 9: Input Capture và Output Compare](Chuong_09_Khoi_Input_Capture_Va_Output_Compare.md) | [🏠 Mục lục Giáo trình](README.md) | [Chương 11: Truyền thông nối tiếp UART và USART →](Chuong_11_Truyen_Thong_Noi_Tiep_UART_Va_USART.md)
 
 ---
 
-# Chương 11: Bộ chuyển đổi tương tự - số (ADC) và DAC
+# Chương 10: Bộ chuyển đổi tương tự - số (ADC) và DAC
+
 
 > [!NOTE]
 > > **Tóm tắt nội dung chương:**
@@ -28,15 +29,13 @@
 > 6. Đọc nhiệt độ trong chip, đo nguồn pin và dùng Analog Watchdog để báo khi điện áp ra khỏi ngưỡng an toàn.
 > 7. Dùng DAC xuất điện áp và phát sóng sin.
 
-> [!NOTE] Kiến thức cần có
-> - Chương 6: Kiến trúc ngắt NVIC; Chương 7: Timer và tín hiệu kích hoạt TRGO.
-> - Chương 4: Cấu hình chân GPIO ở chế độ Analog Mode.
-> - Chương 2: Cây xung nhịp (HSE 8 MHz $\rightarrow$ APB2 84 MHz).
-> - Chương 10: Bộ điều khiển DMA (chế độ Circular, bảng ánh xạ Stream và Channel), dùng cho quét đa kênh liên tục (mục 11.5.4) và phát sóng DAC (mục 11.11.4).
+> [!NOTE] **Kiến thức cần có và lộ trình tiếp cận 6 bước (tích hợp DMA)**
+> - **Kiến thức nền tảng:** Cây xung nhịp `HSE 8 MHz → APB2 84 MHz` (Chương 2); cấu hình chân GPIO ở chế độ Analog (Chương 4); kiến trúc ngắt NVIC (Chương 6); Timer và tín hiệu kích hoạt `TRGO` (Chương 7).
+> - **Trình tự học ngoại vi tích hợp DMA:** Thay vì học DMA tách rời, chương này triển khai ADC/DAC theo 6 bước liên hoàn: *(1) Nguyên lý hoạt động → (2) Thanh ghi & thông số → (3) Thăm dò Polling → (4) Ngắt EOC → (5) Tích hợp DMA khi quét đa kênh liên tục và phát sóng DAC → (6) So sánh ưu, nhược điểm từng phương pháp*. Khi cần tra cứu chuyên sâu về ma trận Stream/Channel, FIFO hay truyền bộ nhớ–bộ nhớ (M2M), xem [Phụ lục D: Tham chiếu kiến trúc DMA](Phu_Luc_D_Tham_Chieu_Kien_Truc_Bo_Dieu_Khien_DMA_STM32F4.md).
 
 ---
 
-## 11.1 Tổng quan về tín hiệu tương tự và tín hiệu số
+## 10.1 Tổng quan về tín hiệu tương tự và tín hiệu số
 
 Trong thế giới vật lý, các đại lượng tự nhiên như nhiệt độ, cường độ ánh sáng, áp suất hay điện áp pin đều biến thiên liên tục theo thời gian (tín hiệu tương tự - Analog). Trong khi đó, bộ vi điều khiển chỉ có thể xử lý các giá trị nhị phân rời rạc (tín hiệu số - Digital). Do đó, hệ thống nhúng cần các ngoại vi cầu nối chuyển đổi: khối ADC chuyển đổi mức điện áp tương tự thành dữ liệu số, và khối DAC thực hiện chuyển đổi ngược lại từ dữ liệu số thành mức điện áp tương tự tương ứng. Chương này trình bày chi tiết nguyên lý, cấu trúc phần cứng và kỹ thuật lập trình cho hai khối ADC và DAC trên vi điều khiển STM32F407.
 
@@ -56,7 +55,7 @@ Trong thế giới vật lý, các đại lượng tự nhiên như nhiệt đ�
 - **Bộ chuyển đổi Tương tự - Số (Analog-to-Digital Converter - ADC):** Cảm nhận điện áp từ thế giới bên ngoài và dịch sang mã số nhị phân để vi điều khiển xử lý.
 - **Bộ chuyển đổi Số - Tương tự (Digital-to-Analog Converter - DAC):** Nhận mã số từ vi điều khiển và tái tạo ngược lại thành mức điện áp tương tự liên tục để điều khiển tải ngoại vi (loa âm thanh, nguồn điện áp lập trình, biến tần).
 
-### 11.1.1 Chu trình 3 bước số hóa tín hiệu của khối ADC
+### 10.1.1 Chu trình 3 bước số hóa tín hiệu của khối ADC
 
 ADC làm việc theo ba bước: lấy mẫu, lượng tử hóa và mã hóa:
 
@@ -74,15 +73,15 @@ ADC làm việc theo ba bước: lấy mẫu, lượng tử hóa và mã hóa:
 2. **Lượng tử hóa (Quantization):** Mức điện áp tĩnh trên tụ được đưa vào mạch so sánh để làm tròn vào bậc thang điện áp rời rạc gần nhất do thang đo của chip quy định.
 3. **Mã hóa (Encoding):** Giá trị bậc thang lượng tử hóa được mạch logic chuyển đổi thành từ mã nhị phân $N$-bit và ghi vào thanh ghi dữ liệu đầu ra.
 
-### 11.1.2 Các thông số đặc trưng của bộ ADC
+### 10.1.2 Các thông số đặc trưng của bộ ADC
 
-#### 11.1.2.1 Độ phân giải (Resolution - $N$ bit)
+#### 10.1.2.1 Độ phân giải (Resolution - $N$ bit)
 Độ phân giải quy định số lượng bậc thang rời rạc mà bộ ADC có thể chia nhỏ trong toàn bộ dải đo từ $V_{\text{REF-}}$ đến $V_{\text{REF+}}$. Số mức lượng tử hóa của bộ ADC $N$-bit:
 
 $$\mathrm{Levels} = 2^N$$
 Khối ADC của STM32F407 hỗ trợ độ phân giải tối đa 12-bit ($2^{12} = 4096$ mức, từ $0$ đến $4095$). Ngoài ra, phần cứng cho phép cấu hình hạ độ phân giải xuống 10-bit ($1024$ mức), 8-bit ($256$ mức) hoặc 6-bit ($64$ mức) để rút ngắn thời gian chuyển đổi khi cần tốc độ cao.
 
-#### 11.1.2.2 Bước nhảy lượng tử nhỏ nhất (1 LSB - Least Significant Bit)
+#### 10.1.2.2 Bước nhảy lượng tử nhỏ nhất (1 LSB - Least Significant Bit)
 Giá trị điện áp nhỏ nhất tạo ra sự thay đổi $1$ đơn vị trong thanh ghi dữ liệu số:
 $$1\text{ LSB} = \frac{V_{\text{REF+}} - V_{\text{REF-}}}{2^N}$$
 Với hệ thống STM32F407 chuẩn có $V_{\text{REF+}} = 3.3\text{ V}$ và $V_{\text{REF-}} = 0\text{ V}$ ở độ phân giải 12-bit:
@@ -90,7 +89,7 @@ $$1\text{ LSB} = \frac{3.3\text{ V}}{4096} \approx 0.00080566\text{ V} \approx 0
 
 > **Ghi chú (Ý nghĩa vật lý):** Cứ mỗi khi điện áp của cảm biến ngoài thay đổi một lượng khoảng $0.806\text{ mV}$, giá trị số trong thanh ghi `ADC_DR` sẽ tăng hoặc giảm đúng $1$ đơn vị.
 
-#### 11.1.2.3 Công thức toán học chuyển đổi hai chiều
+#### 10.1.2.3 Công thức toán học chuyển đổi hai chiều
 
 - **Quy đổi từ điện áp thực tế $V_{\text{IN}}$ sang giá trị số nhị phân $\mathrm{ADC\_RAW}$:**
 
@@ -105,7 +104,7 @@ $$V_{\text{IN}} = \frac{\mathrm{ADC\_RAW}}{4095.0} \times V_{\text{REF+}} = \fra
 
 ---
 
-## 11.2 Cấu tạo của ADC SAR trên STM32F407
+## 10.2 Cấu tạo của ADC SAR trên STM32F407
 
 Trên vi điều khiển STM32F407VET6, nhà sản xuất STMicroelectronics tích hợp tới 3 bộ chuyển đổi ADC độc lập (`ADC1`, `ADC2`, `ADC3`) hoạt động với kiến trúc xấp xỉ liên tiếp (**Successive Approximation Register - SAR ADC**).
 
@@ -150,10 +149,10 @@ Trên vi điều khiển STM32F407VET6, nhà sản xuất STMicroelectronics tí
  └────────────────────────────────────────────────────────────────────────┘
 ```
 
-![Hình 11.1: Sơ đồ khối tổng quát bộ chuyển đổi ADC đơn trên STM32F4 (Trích từ RM0090 Figure 44)](assets/ch11/fig_44_single_adc_block_diagram.png)
+![Hình 10.1: Sơ đồ khối tổng quát bộ chuyển đổi ADC đơn trên STM32F4 (Trích từ RM0090 Figure 44)](assets/ch11/fig_44_single_adc_block_diagram.png)
 
 #### Nguyên lý hoạt động và chức năng các khối bên trong bộ chuyển đổi ADC:
-Dựa trên sơ đồ khối trong RM0090 (Hình 11.1), bộ ADC đơn trên STM32F4 gồm 6 khối chức năng:
+Dựa trên sơ đồ khối trong RM0090 (Hình 10.1), bộ ADC đơn trên STM32F4 gồm 6 khối chức năng:
 1. **Khối chuyển mạch và ghép kênh tương tự (Analog Multiplexer):** Quản lý việc định tuyến 19 kênh tín hiệu tương tự (16 kênh ngoài CH0–CH15 từ chân GPIO và 3 kênh nội vi: Cảm biến nhiệt độ CH16, Điện áp tham chiếu nội $V_{\text{REFINT}}$ CH17, Điện áp pin $V_{\text{BAT}}$ CH18). Mạch công tắc bán dẫn lựa chọn chính xác kênh cần đo kết nối tới khối Sample & Hold theo thứ tự lập trình sẵn.
 2. **Khối lấy mẫu và giữ mẫu (Sample & Hold Unit):** Gồm điện trở dẫn nội $R_{\text{ADC}}$, điện trở nguồn ngoài $R_{\text{AIN}}$ và tụ điện giữ mẫu $C_{\text{ADC}}$ (điện dung khoảng $4\text{ pF}$). Trong giai đoạn lấy mẫu ($T_{\text{sample}}$ từ 3 đến 480 chu kỳ $f_{\text{ADC}}$), công tắc đóng để nạp đầy điện áp vào tụ. Khi chuyển sang giai đoạn chuyển đổi, công tắc ngắt ra để cô lập và giữ điện áp không đổi trên tụ điện.
 3. **Khối lõi xấp xỉ liên tiếp (12-bit SAR Core):** Thành phần trung tâm gồm: một bộ so sánh điện áp tương tự (Analog Comparator), thanh ghi logic xấp xỉ liên tiếp (SAR Logic) và bộ DAC nội suy 12-bit. Quá trình chuyển đổi thực thi theo thuật toán tìm kiếm nhị phân lần lượt 12 bit từ MSB (Bit 11) đến LSB (Bit 0) trong đúng 12 chu kỳ xung nhịp $f_{\text{ADC}}$.
@@ -163,7 +162,7 @@ Dựa trên sơ đồ khối trong RM0090 (Hình 11.1), bộ ADC đơn trên STM
    - *Nhóm Injected:* Tối đa 4 kênh theo cấu hình trong `ADC_JSQR`. Mỗi kênh có thanh ghi dữ liệu riêng (`ADC_JDR1` đến `ADC_JDR4`) và có thể ngắt chuỗi Regular để đo ngay các tín hiệu sự cố.
 6. **Khối giám sát ngưỡng điện áp tương tự (Analog Watchdog - AWD):** Mạch so sánh phần cứng đối chiếu giá trị đo với ngưỡng trên `ADC_HTR` và ngưỡng dưới `ADC_LTR`. Nếu điện áp ra ngoài dải an toàn, phần cứng đặt cờ `AWD` và gửi ngắt tới NVIC.
 
-### 11.2.1 Nguyên lý dò nhị phân của Lõi SAR ADC (Successive Approximation)
+### 10.2.1 Nguyên lý dò nhị phân của Lõi SAR ADC (Successive Approximation)
 
 Lõi SAR ADC hoạt động tương tự như thuật toán Tìm kiếm nhị phân (Binary Search). Trong quá trình chuyển đổi, một bộ DAC nội bộ 12-bit lần lượt thử từng bit từ bit có trọng số lớn nhất (MSB - Bit 11) xuống bit có trọng số nhỏ nhất (LSB - Bit 0):
 
@@ -179,7 +178,7 @@ Lõi SAR ADC hoạt động tương tự như thuật toán Tìm kiếm nhị ph
 - **Ưu điểm của SAR ADC:** Thời gian chuyển đổi cố định và tỷ lệ với số bit: độ phân giải $N$ bit cần đúng $N$ chu kỳ xung nhịp để dò xong kết quả.
 - **Tiêu thụ điện thấp:** Kiến trúc Flash ADC cần $2^N - 1 = 4095$ bộ so sánh chạy song song, còn SAR ADC chỉ cần một bộ so sánh nên tiết kiệm diện tích và dòng tiêu thụ.
 
-### 11.2.2 Mạch ghép kênh (Channel Multiplexer) và Phân bổ kênh
+### 10.2.2 Mạch ghép kênh (Channel Multiplexer) và Phân bổ kênh
 
 STM32F407 hỗ trợ tổng cộng tới 19 kênh đo:
 - **16 kênh ngoài (External Channels CH0 đến CH15):** Định tuyến ra các chân I/O vật lý thuộc các Port A, Port B và Port C được cấu hình ở chế độ `GPIO_MODE_ANALOG`.
@@ -188,9 +187,9 @@ STM32F407 hỗ trợ tổng cộng tới 19 kênh đo:
   - **CH17:** Điện áp tham chiếu nội chuẩn $V_{\text{REFINT}}$ ($1.21\text{ V}$).
   - **CH18:** Đo điện áp nguồn pin nuôi hệ thống $V_{\text{BAT}}$ qua mạch chia đôi ($V_{\text{BAT}}/2$).
 
-### 11.2.3 Chân analog trên kit F4VE
+### 10.2.3 Chân analog trên kit F4VE
 
-Nhiều chân ADC trên kit đã nối thiết bị khác. Bảng 11.1 liệt kê các chân nên dùng và các chân nên tránh.
+Nhiều chân ADC trên kit đã nối thiết bị khác. Bảng 10.1 liệt kê các chân nên dùng và các chân nên tránh.
 
 | Chân MCU | Kênh ADC1 | Kênh ADC2 | Kênh ADC3 | Kết nối trên kit F4VE V2.0 | Khuyến nghị cho bài học |
 |:---|:---|:---|:---|:---|:---|
@@ -211,7 +210,7 @@ Nhiều chân ADC trên kit đã nối thiết bị khác. Bảng 11.1 liệt k�
 | **PC4** | ADC1_IN14 | ADC2_IN14 | Không hỗ trợ | Không nối thiết bị theo sơ đồ kit | Có thể dùng thêm |
 | **PC5** | ADC1_IN15 | ADC2_IN15 | Không hỗ trợ | Chân PEN của cảm ứng TFT | Tránh nếu sử dụng cảm ứng |
 
-*Bảng 11.1 – Ánh xạ kênh ADC1, ADC2, ADC3 sang chân MCU và kết nối phần cứng trên kit F4VE V2.0.*
+*Bảng 10.1 – Ánh xạ kênh ADC1, ADC2, ADC3 sang chân MCU và kết nối phần cứng trên kit F4VE V2.0.*
 
 > [!NOTE]
 > Các chân ADC nội bộ như cảm biến nhiệt độ, điện áp tham chiếu nội và kênh VBAT không được liệt kê trong bảng chân GPIO bên ngoài này.
@@ -226,15 +225,15 @@ Kit F4VE không có biến trở hay cảm biến analog. Có bốn cách tạo 
 | **Cầu phân áp** | Hai điện trở bằng nhau (ví dụ $10\text{ k}\Omega$) nối tiếp giữa 3V3 và GND, lấy điểm giữa nối vào PA1 | Khoảng $1.65\text{ V}$ | Hai điện trở |
 | **Biến trở** | Biến trở $10\text{ k}\Omega$: hai đầu nối 3V3 và GND, chân giữa nối PA1 | Từ $0\text{ V}$ đến $3.3\text{ V}$ | Biến trở (không kèm kit) |
 
-*Bảng 11.1a – Nguồn tín hiệu analog cho bài thực hành ADC.*
+*Bảng 10.1a – Nguồn tín hiệu analog cho bài thực hành ADC.*
 
 > [!WARNING]
 > Chỉ cấp tín hiệu trong dải $0\text{ V}$ đến $3.3\text{ V}$ vào chân ADC. Không nối chân ADC trực tiếp vào $5\text{ V}$.
 
 > [!TIP] **Kiểm tra không cần cảm biến ngoài:**
-> Nối một dây từ PA4 (`DAC_OUT1`) sang PA1 (`ADC1_IN1`). DAC tạo điện áp đã biết, ADC đo lại để so sánh (xem các bài lập trình ở mục 11.14).
+> Nối một dây từ PA4 (`DAC_OUT1`) sang PA1 (`ADC1_IN1`). DAC tạo điện áp đã biết, ADC đo lại để so sánh (xem các bài lập trình ở mục 10.14).
 
-### 11.2.4 Điện áp tham chiếu và nguồn cấp cho khối ADC
+### 10.2.4 Điện áp tham chiếu và nguồn cấp cho khối ADC
 
 Khối ADC cần điện áp tham chiếu để chuyển đổi tín hiệu tương tự (analog) thành mã số nhị phân. Trên vi điều khiển STM32F407VET6 đóng gói LQFP100, chân $V_{\text{REF+}}$ là chân số 21, $V_{\text{SSA}}$ là chân số 20 và $V_{\text{DDA}}$ là chân số 22 của IC.
 
@@ -266,7 +265,7 @@ Do đó, việc thay đổi $V_{\text{REF+}}$ sẽ trực tiếp làm thay đổ
 
 ---
 
-## 11.3 Nhóm kênh Regular và Injected
+## 10.3 Nhóm kênh Regular và Injected
 
 Kiến trúc ADC trên STM32 phân chia các kênh đo thành hai nhóm có cơ chế điều khiển và mức độ ưu tiên khác nhau:
 
@@ -294,7 +293,7 @@ Kiến trúc ADC trên STM32 phân chia các kênh đo thành hai nhóm có cơ 
  └────────────────────────────────────────────────────────────────────────┘
 ```
 
-### 11.3.1 Bảng so sánh chi tiết Regular Group vs Injected Group
+### 10.3.1 Bảng so sánh chi tiết Regular Group vs Injected Group
 
 | Tiêu chí kỹ thuật | Nhóm Regular (Regular Group) | Nhóm Injected (Injected Group) |
 |:---|:---|:---|
@@ -307,9 +306,9 @@ Kiến trúc ADC trên STM32 phân chia các kênh đo thành hai nhóm có cơ 
 
 ---
 
-## 11.4 Thời gian lấy mẫu và thời gian chuyển đổi
+## 10.4 Thời gian lấy mẫu và thời gian chuyển đổi
 
-### 11.4.1 Tần số xung nhịp ADC Clock ($f_{\text{ADC}}$) và Bộ chia Prescaler
+### 10.4.1 Tần số xung nhịp ADC Clock ($f_{\text{ADC}}$) và Bộ chia Prescaler
 
 Khối ADC trên STM32F407 được cấp nguồn xung nhịp từ bus ngoại vi tốc độ cao APB2 ($F_{\text{PCLK2}}$ tối đa $84\text{ MHz}$). Tuy nhiên, mạch analog của lõi SAR ADC bị giới hạn bởi đặc tính vật lý của linh kiện:
 $$0.6\text{ MHz} \le f_{\text{ADC}} \le 30\text{ MHz} \quad (2.4\text{ V} \le V_{\text{DDA}} \le 3.6\text{ V})$$
@@ -327,7 +326,7 @@ $$0.6\text{ MHz} \le f_{\text{ADC}} \le 30\text{ MHz} \quad (2.4\text{ V} \le V_
 | `10` | Chia 6 | $84\text{ MHz} / 6 = 14\text{ MHz}$ | Hợp lệ |
 | `11` | Chia 8 | $84\text{ MHz} / 8 = 10.5\text{ MHz}$ | Hợp lệ (tiêu thụ ít hơn) |
 
-### 11.4.2 Thời gian lấy mẫu ($T_{\text{sample}}$) và Tổng thời gian chuyển đổi ($T_{\text{conv}}$)
+### 10.4.2 Thời gian lấy mẫu ($T_{\text{sample}}$) và Tổng thời gian chuyển đổi ($T_{\text{conv}}$)
 
 Tổng thời gian để bộ ADC hoàn tất việc đo một mẫu tín hiệu ($T_{\text{conv}}$) bao gồm hai giai đoạn:
 $$T_{\text{conv}} = T_{\text{sample}} + T_{\text{SAR}}$$
@@ -355,7 +354,7 @@ $$\mathrm{Sampling\ Rate} = \frac{f_{\text{ADC}}}{15} = \frac{21\text{ MHz}}{15}
 
 ---
 
-## 11.5 Bốn chế độ vận hành chính của khối ADC
+## 10.5 Bốn chế độ vận hành chính của khối ADC
 
 Sự phối hợp giữa bit `CONT` (Continuous) trong `ADC_CR2` và bit `SCAN` (Scan Mode) trong `ADC_CR1` tạo ra 4 chế độ vận hành tiêu chuẩn:
 
@@ -375,31 +374,35 @@ Sự phối hợp giữa bit `CONT` (Continuous) trong `ADC_CR2` và bit `SCAN` 
  └───────────────────┴───────────────────────┴───────────────────────┘
 ```
 
-### 11.5.1 Chế độ 1: Đơn kênh - Đơn lần (Single Channel, Single Conversion)
+### 10.5.1 Chế độ 1: Đơn kênh - Đơn lần (Single Channel, Single Conversion)
 - **Cấu hình:** `CONT = 0`, `SCAN = 0`.
 - **Hành vi:** Sau khi nhận lệnh kích hoạt (Software hoặc Hardware Trigger), ADC thực hiện đo duy nhất 1 kênh đơn, nạp kết quả vào `ADC_DR`, bật cờ `EOC = 1` và tự động dừng lại.
 - **Ứng dụng:** Đo điện áp pin định kỳ, kiểm tra cảm biến không cần tốc độ cao, tiết kiệm tối đa năng lượng.
 
-### 11.5.2 Chế độ 2: Đơn kênh - Liên tục (Single Channel, Continuous Conversion)
+### 10.5.2 Chế độ 2: Đơn kênh - Liên tục (Single Channel, Continuous Conversion)
 - **Cấu hình:** `CONT = 1`, `SCAN = 0`.
 - **Hành vi:** Sau khi kích hoạt lần đầu, ADC đo xong kênh đó, nạp dữ liệu vào `ADC_DR`, bật cờ `EOC = 1`. Ngay lập tức, mạch phần cứng tự động khởi chạy chu kỳ đo tiếp theo của chính kênh đó mà không cần CPU ra lệnh lại.
 - **Ứng dụng:** Giám sát liên tục một núm vặn biến trở, đo điện áp xoay chiều, bám sát tín hiệu thay đổi nhanh.
 
-### 11.5.3 Chế độ 3: Quét đa kênh - Đơn lần (Multichannel Scan, Single Conversion)
+### 10.5.3 Chế độ 3: Quét đa kênh - Đơn lần (Multichannel Scan, Single Conversion)
 - **Cấu hình:** `CONT = 0`, `SCAN = 1`.
 - **Hành vi:** Mạch Multiplexer tự động chuyển mạch tuần tự qua toàn bộ danh sách các kênh khai báo trong `ADC_SQRx` (ví dụ: CH0 $\rightarrow$ CH1 $\rightarrow$ CH2). Khi chuyển đổi xong, cờ báo EOC được kéo lên. *(Lưu ý: STM32F4 không có cờ EOSEQ; cờ báo kết thúc là EOC. Tùy theo cấu hình bit EOCS trong ADC_CR2, cờ EOC sẽ bật lên sau mỗi kênh đơn lẻ hoặc chỉ bật sau khi chuyển đổi xong toàn bộ chuỗi).*
 - **Lưu ý:** Chỉ có một thanh ghi dữ liệu chung `ADC_DR`, nên cần chuyển dữ liệu của từng kênh đi trước khi kênh kế tiếp ghi đè. Hai cách thường dùng: DMA chuyển sang mảng RAM, hoặc ngắt EOC sau mỗi kênh. Nếu dữ liệu chưa được đọc mà ADC đã có kết quả mới, phần cứng đặt cờ `OVR` (Overrun) và dữ liệu cũ bị mất.
 
-### 11.5.4 Chế độ 4: Quét đa kênh liên tục kết hợp DMA
-- **Cấu hình:** `CONT = 1`, `SCAN = 1`, kết hợp `DMA = 1` và `DDS = 1`.
-- **Hành vi:** Vòng lặp quét đa kênh liên tục bằng phần cứng. Cứ mỗi khi một kênh đo xong, DMA tự động chuyển dữ liệu vào mảng RAM theo dạng vòng tròn (Circular Buffer). CPU không phải đọc từng mẫu, chỉ việc truy cập mảng RAM để lấy số liệu mới nhất.
-- **Ứng dụng:** Hệ thống thu thập dữ liệu nhiều cảm biến cùng lúc (nhiệt độ, quang trở, biến trở).
+### 10.5.4 Chế độ 4: Quét đa kênh liên tục kết hợp DMA *(Tích hợp DMA giải quyết bài toán mất mẫu)*
+- **Vì sao cần DMA ở bài toán này:** Khi quét nhiều kênh liên tục ở tốc độ cao, mọi kênh đều ghi chung vào duy nhất một thanh ghi `ADC_DR`. Nếu dùng Polling hoặc ngắt `EOC` từng kênh, CPU phải liên tục dừng công việc để đọc `ADC_DR`; chỉ cần một ngắt khác chen ngang là xảy ra lỗi tràn `OVR` và mất mẫu.
+- **Nguyên lý phần cứng DMA cho ADC1:** **DMA** (*Direct Memory Access*) là bộ điều khiển phần cứng vận chuyển dữ liệu trực tiếp qua AHB Bus Matrix từ thanh ghi ngoại vi (`ADC1->DR`) vào mảng SRAM (`Peripheral-to-Memory`) mà **không cần CPU chép từng mẫu**. Trên STM32F407 [RM0090 Rev 21, Table 43], `ADC1` nối cứng tới **`DMA2 Stream 0` (hoặc `Stream 4`), `Channel 0`**:
+  - Địa chỉ nguồn cố định (`PeriphInc = DISABLE`): luôn đọc tại `&ADC1->DR` (kích thước `Half-Word` 16-bit).
+  - Địa chỉ đích tự tăng (`MemInc = ENABLE`): lần lượt ghi vào `adc_buffer[0]`, `adc_buffer[1]`,... (kích thước `Half-Word` 16-bit).
+  - Chế độ vòng tròn (**Circular Mode**, kết hợp `ADC_CR2.DMA = 1` và `DDS = 1`): sau khi ghi xong phần tử cuối của mảng, DMA tự quay về chỉ số `0` và tiếp tục vòng quét mới liên tục.
+  - **Cảnh báo bộ nhớ CCM RAM:** Trên STM32F407, DMA **không** truy cập được vùng `CCM RAM` (`0x1000 0000`, xem Chương 1); mảng đích `adc_buffer[]` bắt buộc phải đặt trên `SRAM1`/`SRAM2` (`0x2000 0000` trở đi). *(Tra cứu chi tiết kiến trúc DMA1/DMA2, FIFO và chế độ M2M tại [Phụ lục D](Phu_Luc_D_Tham_Chieu_Kien_Truc_Bo_Dieu_Khien_DMA_STM32F4.md).)*
+- **Ứng dụng:** Hệ thống thu thập dữ liệu đồng thời nhiều cảm biến (biến trở, quang trở, cảm biến nhiệt độ, dòng điện) hoặc phát sóng liên tục qua DAC (`Memory-to-Peripheral`, Mục 10.11.4).
 
 ---
 
-## 11.6 Kích hoạt bằng phần cứng và Analog Watchdog
+## 10.6 Kích hoạt bằng phần cứng và Analog Watchdog
 
-### 11.6.1 Kích hoạt đồng bộ bằng Timer (Hardware Timer Trigger TRGO)
+### 10.6.1 Kích hoạt đồng bộ bằng Timer (Hardware Timer Trigger TRGO)
 
 Khi cần lấy mẫu đều (xử lý tín hiệu số, phân tích phổ FFT), việc kích hoạt bằng lệnh phần mềm (`SWSTART`) gây sai số thời điểm lấy mẫu (jitter) do độ trễ ngắt và các tác vụ khác của CPU.
 
@@ -418,7 +421,7 @@ Khi cần lấy mẫu đều (xử lý tín hiệu số, phân tích phổ FFT),
 > [!NOTE]
 > **Lưu ý:** Nguồn kích ngoài của ADC gồm một số sự kiện của TIM1, TIM2, TIM3, TIM4, TIM5, TIM8 và EXTI. TIM6 và TIM7 không kích hoạt được ADC. Hai Timer này chỉ phát TRGO cho DAC (Chương 7).
 
-### 11.6.2 Khối giám sát ngưỡng điện áp Analog Watchdog (AWD)
+### 10.6.2 Khối giám sát ngưỡng điện áp Analog Watchdog (AWD)
 
 Khối Analog Watchdog (AWD) là một bộ so sánh cửa sổ phần cứng độc lập tích hợp sẵn trong ADC. Nó liên tục giám sát giá trị điện áp được chuyển đổi mà không tiêu tốn chu kỳ lệnh CPU:
 
@@ -433,7 +436,7 @@ LTR ──┼──────────────────────�
  0 ┴────────────────────────────────────────► Thời gian
 ```
 
-![Hình 11.2: Vùng bảo vệ và ngưỡng kích hoạt của khối Analog Watchdog (Trích từ RM0090 Figure 46)](assets/ch11/fig_46_analog_watchdog.png)
+![Hình 10.2: Vùng bảo vệ và ngưỡng kích hoạt của khối Analog Watchdog (Trích từ RM0090 Figure 46)](assets/ch11/fig_46_analog_watchdog.png)
 
 - **Thanh ghi ngưỡng:**
   - `ADC_HTR` (High Threshold Register): Quy định ngưỡng điện áp trên ($12$-bit).
@@ -443,13 +446,13 @@ LTR ──┼──────────────────────�
 
 ---
 
-## 11.7 Các kênh đo nội bộ
+## 10.7 Các kênh đo nội bộ
 
 Khối ADC1 của STM32F407 nối với ba nguồn đo nội bộ:
 
-![Hình 11.3: Sơ đồ khối kết nối cảm biến nhiệt độ nội chip và điện áp chuẩn VREFINT (Trích từ RM0090 Figure 63)](assets/ch11/fig_63_temp_sensor_vrefint.png)
+![Hình 10.3: Sơ đồ khối kết nối cảm biến nhiệt độ nội chip và điện áp chuẩn VREFINT (Trích từ RM0090 Figure 63)](assets/ch11/fig_63_temp_sensor_vrefint.png)
 
-### 11.7.1 Cảm biến nhiệt độ nội chip (Internal Temperature Sensor - ADC1_IN16)
+### 10.7.1 Cảm biến nhiệt độ nội chip (Internal Temperature Sensor - ADC1_IN16)
 
 Cảm biến nhiệt độ bán dẫn đo trực tiếp nhiệt độ của đế silicon vi điều khiển.
 - **Kích hoạt:** Đặt bit `TSVREFE = 1` trong thanh ghi chung `ADC_CCR`. Thời gian lấy mẫu phải từ $10\ \mu\text{s}$ trở lên (ví dụ $480$ chu kỳ ở $21\text{ MHz}$ là khoảng $22.9\ \mu\text{s}$).
@@ -465,7 +468,7 @@ Trong đó:
 > [!NOTE]
 > **Độ chính xác:** Cảm biến nhiệt độ nội chip cho biết nhiệt độ của đế silicon, thường cao hơn môi trường vài độ. Sai số tuyệt đối giữa các chip khá lớn, nên phù hợp để theo dõi thay đổi tương đối. Muốn đo nhiệt độ môi trường cần hiệu chỉnh bằng nhiệt kế chuẩn.
 
-### 11.7.2 Điện áp tham chiếu nội $V_{\text{REFINT}}$ (ADC1_IN17)
+### 10.7.2 Điện áp tham chiếu nội $V_{\text{REFINT}}$ (ADC1_IN17)
 
 $V_{\text{REFINT}}$ là điện áp chuẩn bên trong chip, khoảng $1.21\text{ V}$, ổn định hơn nhiều so với nguồn $V_{\text{DD}}$. Có thể dùng $V_{\text{REFINT}}$ làm mốc để tính ngược điện áp nguồn $V_{\text{DDA}}$ khi nguồn sụt áp. Thời gian lấy mẫu cũng phải từ $10\ \mu\text{s}$ trở lên.
 
@@ -473,7 +476,7 @@ $V_{\text{REFINT}}$ là điện áp chuẩn bên trong chip, khoảng $1.21\text
 
 $$V_{\text{DDA}} = 1.21\text{ V} \times \frac{4095}{\mathrm{ADC\_RAW}_{V_{\text{REFINT}}}}$$
 
-### 11.7.3 Kênh đo điện áp pin nuôi $V_{\text{BAT}}$ (ADC1_IN18)
+### 10.7.3 Kênh đo điện áp pin nuôi $V_{\text{BAT}}$ (ADC1_IN18)
 
 Do chân cấp nguồn pin backup $V_{\text{BAT}}$ có thể lên tới $3.6\text{ V}$ trong khi ngõ vào ADC chỉ nhận tối đa $V_{\text{DDA}}$, STM32 tích hợp một cầu phân áp chia đôi ($V_{\text{BAT}}/2$).
 - Kích hoạt bằng bit `VBATE = 1` trong `ADC_CCR`.
@@ -483,7 +486,7 @@ $$V_{\text{BAT}} = 2 \times V_{\text{measure}}$$
 
 ---
 
-## 11.8 DAC 12 bit trên STM32F407
+## 10.8 DAC 12 bit trên STM32F407
 
 Vi điều khiển STM32F407 tích hợp khối Digital-to-Analog Converter (DAC) chất lượng cao với 2 kênh chuyển đổi 12-bit độc lập:
 - **Kênh 1 (`DAC_OUT1`):** Kết nối cố định ra chân **PA4**.
@@ -511,30 +514,30 @@ Vi điều khiển STM32F407 tích hợp khối Digital-to-Analog Converter (DAC
                                                       Chân PA5 (DAC_OUT2)
 ```
 
-![Hình 11.4: Sơ đồ khối phần cứng một kênh chuyển đổi DAC (Trích từ RM0090 Figure 64)](assets/ch11/fig_64_dac_channel_block_diagram.png)
+![Hình 10.4: Sơ đồ khối phần cứng một kênh chuyển đổi DAC (Trích từ RM0090 Figure 64)](assets/ch11/fig_64_dac_channel_block_diagram.png)
 
-![Hình 11.5: Bộ phát sóng tam giác tích hợp trong kênh DAC (Trích từ RM0090 Figure 70)](assets/ch11/fig_70_dac_triangle_wave.png)
+![Hình 10.5: Bộ phát sóng tam giác tích hợp trong kênh DAC (Trích từ RM0090 Figure 70)](assets/ch11/fig_70_dac_triangle_wave.png)
 
 #### Nguyên lý hoạt động và chức năng các khối bên trong kênh chuyển đổi DAC:
-Theo sơ đồ phần cứng trong Reference Manual RM0090 (Hình 11.4 và Hình 11.5), mỗi kênh chuyển đổi DAC tích hợp 5 khối logic chức năng:
+Theo sơ đồ phần cứng trong Reference Manual RM0090 (Hình 10.4 và Hình 10.5), mỗi kênh chuyển đổi DAC tích hợp 5 khối logic chức năng:
 1. **Thanh ghi dữ liệu đầu vào (DAC_DHRx) và thanh ghi Shadow (DAC_DORx):** Thanh ghi `DAC_DHRx` (Data Holding Register) nhận dữ liệu từ CPU hoặc DMA dưới các định dạng 8-bit, 12-bit căn phải hoặc 12-bit căn trái. Dữ liệu từ `DAC_DHRx` chuyển sang `DAC_DORx` (Data Output Register, thanh ghi Shadow, tức thanh ghi đệm bóng giữ giá trị đang xuất ra chân) sau 1 chu kỳ xung nhịp APB1 khi không dùng trigger, hoặc khi có sự kiện kích hoạt phần cứng.
 2. **Khối điều khiển kích hoạt phần cứng (DAC Trigger Selection - TSELx[2:0]):** Cho phép xuất điện áp tương tự đồng bộ theo nhịp phát xung của các Timer (TIM2, TIM4, TIM5, TIM6, TIM7, TIM8 TRGO) hoặc ngắt ngoài EXTI9, giúp xuất dạng sóng tuần hoàn chính xác mà không gây tải CPU.
 3. **Khối mạch tạo sóng giả lập phần cứng (Wave Generation Unit):** Tích hợp sẵn bộ tạo nhiễu ngẫu nhiên giả lập (LFSR Noise generator) và bộ phát sóng tam giác (Triangle Wave generator) vận hành tự động theo chu kỳ trigger mà không cần CPU/DMA can thiệp.
 4. **Lõi chuyển đổi điện trở số - tương tự (12-bit Resistor String DAC Core):** Mạng chuỗi điện trở vi sai nội bộ phân chia điện áp tham chiếu $V_{\text{REF+}}$ thành 4096 mức rời rạc tương ứng với giá trị nhị phân trong thanh ghi `DAC_DORx`.
 5. **Mạch đệm ngõ ra tích hợp (Output Buffer - Op-Amp Voltage Follower):** Mạch khuếch đại thuật toán dùng làm bộ đệm, giảm trở kháng ngõ ra để lái tải trực tiếp. Bật hoặc tắt bằng bit `BOFFx` trong `DAC_CR`.
 
-### 11.8.1 Định dạng thanh ghi nạp dữ liệu DAC
+### 10.8.1 Định dạng thanh ghi nạp dữ liệu DAC
 
 Phần cứng hỗ trợ 3 định dạng căn lề linh hoạt:
 - **12-bit căn phải (`DAC_DHR12Rx`):** Dữ liệu nằm ở bits 11:0 (phổ biến nhất, giá trị $0 - 4095$).
 - **12-bit căn trái (`DAC_DHR12Lx`):** Dữ liệu nằm ở bits 15:4 (thuận tiện khi dữ liệu mẫu âm thanh 16-bit).
 - **8-bit căn phải (`DAC_DHR8Rx`):** Dữ liệu nằm ở bits 7:0 (dải giá trị $0 - 255$).
 
-### 11.8.2 Mạch đệm ngõ ra (Output Buffer - BOFF1/2)
+### 10.8.2 Mạch đệm ngõ ra (Output Buffer - BOFF1/2)
 
 Mỗi kênh DAC có một mạch khuếch đại thuật toán đệm. Khi bật mạch đệm (`BOFFx = 0`), chân DAC lái được tải có trở kháng thấp mà ít sụt áp, không cần Op-Amp ngoài. Đổi lại, khi bật mạch đệm ngõ ra không đạt hẳn $0\text{ V}$ và $V_{\text{DDA}}$ (khoảng từ $0.2\text{ V}$ đến $V_{\text{DDA}} - 0.2\text{ V}$, xem Datasheet). Khi tắt mạch đệm, ngõ ra có thể đạt gần $0\text{ V}$ và $V_{\text{DDA}}$ nhưng trở kháng ngõ ra lớn nên chỉ dùng với tải trở kháng cao (ví dụ đầu đo oscilloscope).
 
-### 11.8.3 Công thức điện áp ngõ ra DAC
+### 10.8.3 Công thức điện áp ngõ ra DAC
 
 $$V_{\text{OUT}} = V_{\text{REF+}} \times \frac{\mathrm{DAC\_DOR}}{4096}$$
 
@@ -544,7 +547,7 @@ $$V_{\text{OUT}} = V_{\text{REF+}} \times \frac{\mathrm{DAC\_DOR}}{4096}$$
 
 ---
 
-## 11.9 Các thanh ghi của ADC và DAC
+## 10.9 Các thanh ghi của ADC và DAC
 
 ```
                    BẢN ĐỒ THANH GHI NGOẠI VI ADC VÀ DAC (RM0090)
@@ -568,11 +571,11 @@ $$V_{\text{OUT}} = V_{\text{REF+}} \times \frac{\mathrm{DAC\_DOR}}{4096}$$
 
 ---
 
-## 11.10 Lập trình bằng thanh ghi và bằng HAL
+## 10.10 Lập trình bằng thanh ghi và bằng HAL
 
 Mục này trình bày cấu hình ADC và DAC bằng thanh ghi CMSIS và bằng thư viện HAL. Các ví dụ dùng PA1, PA2 (ADC) và PA4 (DAC) vì các chân này không nối thiết bị nào trên kit F4VE.
 
-### 11.10.1 Đọc ADC đơn kênh Polling bằng Bare-Metal CMSIS
+### 10.10.1 Đọc ADC đơn kênh Polling bằng Bare-Metal CMSIS
 
 ```c
 #include "stm32f4xx.h"
@@ -625,7 +628,29 @@ uint16_t ADC1_Read_Channel1(void) {
 }
 ```
 
-### 11.10.2 Quét đa kênh ADC Scan Mode kết hợp DMA Circular Buffer bằng Thư viện HAL
+### 10.10.1b Đọc ADC bằng Ngắt EOC (Interrupt) trên HAL
+
+Trước khi dùng DMA, phương pháp **Ngắt (`HAL_ADC_Start_IT`)** giải phóng CPU khỏi vòng lặp chờ Polling cho các ứng dụng lấy mẫu đơn kênh hoặc tốc độ thấp đến trung bình:
+
+```c
+volatile uint16_t g_adc_val   = 0U;
+volatile uint8_t  g_adc_ready = 0U;
+
+/* Bắt đầu 1 chu kỳ chuyển đổi không chặn; bật sẵn ADC_IRQn trong NVIC */
+void ADC_Start_Interrupt_Demo(void) {
+    HAL_ADC_Start_IT(&hadc1);
+}
+
+/* Callback tự động gọi khi cờ EOC bật trong ADC_IRQHandler -> HAL_ADC_IRQHandler */
+void HAL_ADC_ConvCpltCallback(ADC_HandleTypeDef *hadc) {
+    if (hadc->Instance == ADC1) {
+        g_adc_val   = (uint16_t)HAL_ADC_GetValue(hadc);
+        g_adc_ready = 1U;
+    }
+}
+```
+
+### 10.10.2 Quét đa kênh ADC Scan Mode kết hợp DMA Circular Buffer bằng Thư viện HAL
 
 ```c
 #include "stm32f4xx_hal.h"
@@ -721,7 +746,18 @@ int main(void) {
 }
 ```
 
-### 11.10.3 Xuất điện áp tương tự qua DAC và Phát sóng Sin bằng HAL
+#### So sánh ba phương pháp thu thập dữ liệu ADC (Polling – Ngắt – DMA)
+
+| Tiêu chí so sánh | 1. Thăm dò (Polling) | 2. Ngắt (`EOC` Interrupt) | 3. Tích hợp DMA (`Circular`) |
+|:---|:---|:---|:---|
+| **Mức chiếm dụng CPU** | Cao (CPU dừng chờ cờ `EOC` suốt thời gian chuyển đổi) | Trung bình (CPU nhảy vào ISR mỗi khi xong 1 mẫu) | Rất thấp (DMA tự chuyển `ADC_DR → SRAM`, CPU chỉ đọc mảng hoặc xử lý khi đủ nửa/cả khối) |
+| **Quét đa kênh tốc độ cao** | Dễ tràn `OVR` và mất thứ tự kênh | Chịu tải ngắt nặng nếu tần số lấy mẫu lớn (hàng chục–trăm kHz) | **Phù hợp nhất:** giữ đúng thứ tự kênh `Rank 1..N` vào mảng đích |
+| **Độ phức tạp cấu hình** | Đơn giản nhất (không cần NVIC/DMA) | Trung bình (cần bật `ADC_IRQn` và viết Callback) | Cao hơn (cần chọn đúng `DMA2 Stream/Channel`, `Half-Word`, tránh `CCM RAM`) |
+| **Trường hợp nên dùng** | Đọc 1 kênh định kỳ chậm (pin, nhiệt độ môi trường) | Lấy mẫu đơn kênh trung bình, kết hợp Analog Watchdog | Quét đa kênh liên tục, lọc số/FFT, hoặc lấy mẫu tốc độ cao kích bằng Timer `TRGO` |
+
+*Bảng 10.3b – So sánh ưu, nhược điểm của ba phương pháp đọc ADC (Polling, Ngắt và DMA).*
+
+### 10.10.3 Xuất điện áp tương tự qua DAC và Phát sóng Sin bằng HAL
 
 ```c
 #include "stm32f4xx_hal.h"
@@ -774,7 +810,7 @@ void DAC_SetVoltage(float voltage) {
 }
 ```
 
-### 11.10.4 Các cấu trúc dữ liệu cấu hình ADC và DAC trong HAL
+### 10.10.4 Các cấu trúc dữ liệu cấu hình ADC và DAC trong HAL
 
 Thư viện HAL quản lý khối ADC và DAC qua các cấu trúc tham số sau (đã rút gọn một số trường ít dùng):
 
@@ -805,9 +841,9 @@ typedef struct {
    - `DAC_Trigger`: Nguồn kích hoạt chuyển đổi (`DAC_TRIGGER_NONE`, `DAC_TRIGGER_T6_TRGO`...).
    - `DAC_OutputBuffer`: Bật/tắt tầng đệm Op-Amp (`DAC_OUTPUTBUFFER_ENABLE` / `DISABLE`).
 
-### 11.10.5 Bảng tra cứu tổng hợp các hàm HAL cho ADC và DAC
+### 10.10.5 Bảng tra cứu tổng hợp các hàm HAL cho ADC và DAC
 
-Bảng 11.2 hệ thống hóa các hàm API điều khiển ADC và DAC trong HAL:
+Bảng 10.2 hệ thống hóa các hàm API điều khiển ADC và DAC trong HAL:
 
 | Hàm API | Việc làm / Chức năng | Tham số chính | Kiểu trả về | Tương đương Bare-metal | Lưu ý / Lỗi thường gặp |
 |:---|:---|:---|:---:|:---|:---|
@@ -827,11 +863,11 @@ Bảng 11.2 hệ thống hóa các hàm API điều khiển ADC và DAC trong HA
 | `HAL_DAC_SetValue` | Ghi giá trị số (0 đến 4095) vào thanh ghi giữ dữ liệu DAC (DHRx). | `hdac`: Con trỏ handle.<br>`Channel`: Kênh DAC.<br>`Alignment`: `DAC_ALIGN_12B_R`.<br>`Data`: Giá trị số. | `HAL_StatusTypeDef` | Ghi trực tiếp giá trị vào `DAC->DHR12R1` (hoặc `DHR12R2`). | Điện áp xuất ra: $V_ {\text{OUT}} = V_ {\text{REF+}} \times \frac{\text{Data}}{4095}$. |
 | `HAL_DAC_Start_DMA` | Kích hoạt phát sóng DAC liên tục kết hợp DMA và Timer Trigger. | `hdac`: Con trỏ handle.<br>`Channel`: Kênh DAC.<br>`pData`: Mảng mẫu sóng.<br>`Length`: Số mẫu.<br>`Alignment`: Căn lề. | `HAL_StatusTypeDef` | Bật bit `DMAENx` trong `CR`, kích hoạt DMA Stream chế độ Circular. | Phát dạng sóng phức tạp (Sin, Tam giác, Âm thanh) hoàn toàn tự động. |
 
-*Bảng 11.2 – Bảng tra cứu các hàm HAL điều khiển khối ADC và DAC.*
+*Bảng 10.2 – Bảng tra cứu các hàm HAL điều khiển khối ADC và DAC.*
 
-### 11.10.6 Các macro thông dụng cho ADC và DAC
+### 10.10.6 Các macro thông dụng cho ADC và DAC
 
-Bảng 11.3 tổng hợp các macro thường dùng khi lập trình ADC và DAC:
+Bảng 10.3 tổng hợp các macro thường dùng khi lập trình ADC và DAC:
 
 | Tên Macro HAL | Thao tác thanh ghi | Ý nghĩa kỹ thuật | Ví dụ ứng dụng thực tế |
 |:---|:---|:---|:---|
@@ -843,7 +879,7 @@ Bảng 11.3 tổng hợp các macro thường dùng khi lập trình ADC và DAC
 | `__HAL_ADC_CLEAR_FLAG(__HANDLE__, __FLAG__)` | Ghi `ADCx->SR = ~(__FLAG__)` | Xóa cờ trạng thái trong thanh ghi `SR`. | `__HAL_ADC_CLEAR_FLAG(&hadc1, ADC_FLAG_AWD);` |
 | `__HAL_DAC_ENABLE(__HANDLE__, __CHANNEL__)` | Bật bit `ENx` trong `DAC->CR` | Kích hoạt kênh DAC xuất tín hiệu tương tự. | `__HAL_DAC_ENABLE(&hdac, DAC_CHANNEL_1);` |
 
-*Bảng 11.3 – Danh mục các macro thông dụng cho khối ADC và DAC.*
+*Bảng 10.3 – Danh mục các macro thông dụng cho khối ADC và DAC.*
 
 **Macro quy đổi giữa Volt và mã số:**
 ```c
@@ -858,17 +894,17 @@ float v_in = ADC_TO_VOLTAGE(HAL_ADC_GetValue(&hadc1), 3.3f);
 uint32_t dac_code = VOLTAGE_TO_DAC(2.5f, 3.3f); // Nạp 2.5V ra DAC
 ```
 
-### 11.10.7 Các lỗi thường gặp khi lập trình ADC và DAC với HAL
+### 10.10.7 Các lỗi thường gặp khi lập trình ADC và DAC với HAL
 
-Các lỗi hay gặp được tóm tắt ở mục 11.13.2. Bảng gỡ rối đầy đủ nằm ở Phụ lục C (mục C.11).
+Các lỗi hay gặp được tóm tắt ở mục 10.13.2. Bảng gỡ rối đầy đủ nằm ở Phụ lục C (mục C.6).
 
 ---
 
-## 11.11 Các bài ứng dụng
+## 10.11 Các bài ứng dụng
 
-Các bài dưới đây dùng thư viện HAL trên kit F4VE. Chân sử dụng theo Bảng 11.1.
+Các bài dưới đây dùng thư viện HAL trên kit F4VE. Chân sử dụng theo Bảng 10.1.
 
-### 11.11.1 Ứng dụng 1: Giám sát điện áp với Analog Watchdog cảnh báo ngưỡng
+### 10.11.1 Ứng dụng 1: Giám sát điện áp với Analog Watchdog cảnh báo ngưỡng
 
 Cấu hình Analog Watchdog trên kênh 1 (PA1) với cửa sổ an toàn từ $1.0\text{ V}$ đến $2.5\text{ V}$. Khi điện áp ra ngoài cửa sổ, LED D1 (PA6) sáng báo động. PA0 không dùng vì nối nút WK_UP. Kit F4VE không có biến trở, nên nối dây từ PA4 (`DAC_OUT1`) sang PA1 và thay đổi điện áp bằng DAC (bài lập trình L2).
 
@@ -913,7 +949,7 @@ void HAL_ADC_LevelOutOfWindowCallback(ADC_HandleTypeDef *hadc) {
 > - Nối dây từ PA4 sang PA1 và cho DAC xuất các mức điện áp (hoặc dùng biến trở nếu có). Giữ điện áp trong dải $1.0\text{ V}$ đến $2.5\text{ V}$ thì LED D1 (PA6) giữ trạng thái tắt (mức cao).
 > - Khi điện áp vượt $2.5\text{ V}$ hoặc xuống dưới $1.0\text{ V}$, hàm `HAL_ADC_LevelOutOfWindowCallback()` chạy và LED D1 sáng báo động.
 
-### 11.11.2 Ứng dụng 2: Đọc cảm biến nhiệt độ nội chip vi điều khiển
+### 10.11.2 Ứng dụng 2: Đọc cảm biến nhiệt độ nội chip vi điều khiển
 
 Khai thác kênh `ADC_CHANNEL_TEMPSENSOR` (ADC1_IN16) để đo nhiệt độ vận hành của chip STM32F4:
 
@@ -947,13 +983,13 @@ float Read_Internal_Temperature(void) {
 > - Theo dõi biến `temperature_c` trong cửa sổ Live Expressions của STM32CubeIDE.
 > - Ở điều kiện phòng bình thường, giá trị đo khoảng $30^\circ\text{C}$ đến $45^\circ\text{C}$ (nhiệt độ của đế chip khi đang chạy, thường cao hơn môi trường vài độ). Sai số tuyệt đối còn phụ thuộc từng chip.
 
-### 11.11.3 Ứng dụng 3: Đọc cảm biến nhiệt độ công nghiệp LM35
+### 10.11.3 Ứng dụng 3: Đọc cảm biến nhiệt độ công nghiệp LM35
 
 Cảm biến LM35 có đặc tính ngõ ra tuyến tính chuẩn: Điện áp tăng $10\text{ mV}$ trên mỗi $1^\circ\text{C}$ ($10\text{ mV}/^\circ\text{C}$):
 $$V_{\text{out}} = 10\text{ mV} \times T \Longrightarrow T\ (^\circ\text{C}) = \frac{V_{\text{out}}\ (\text{mV})}{10\text{ mV}} = \frac{V_{\text{out}}\ (\text{V}) \times 1000}{10} = V_{\text{out}} \times 100$$
 
 > [!NOTE]
-> **Linh kiện ngoài:** Kit không kèm LM35. Nếu chưa có cảm biến này, dùng cảm biến nhiệt độ nội chip ở mục 11.11.2.
+> **Linh kiện ngoài:** Kit không kèm LM35. Nếu chưa có cảm biến này, dùng cảm biến nhiệt độ nội chip ở mục 10.11.2.
 
 > [!NOTE]
 > **Nối chân trên kit F4VE:** LM35 (loại cấp nguồn từ 4 V) cấp bằng chân 5V của kit, chân GND nối chung, chân ngõ ra nối PC0 (ADC1_IN10). Ở $25^\circ\text{C}$ ngõ ra khoảng $0.25\text{ V}$ nên an toàn cho ADC $3.3\text{ V}$. Chân 5V của kit nối trực tiếp với 5 V của cổng USB và không có mạch bảo vệ.
@@ -986,7 +1022,7 @@ float LM35_Read_Temperature(void) {
 > - Ở nhiệt độ phòng $25^\circ\text{C}$, điện áp ngõ ra của cảm biến khoảng $250\text{ mV}$, giá trị biến `temp_c` đọc được hiển thị xấp xỉ $25.0^\circ\text{C}$.
 > - Áp nhẹ ngón tay vào thân cảm biến, nhiệt độ tăng dần lên khoảng $30^\circ\text{C} - 35^\circ\text{C}$ tương ứng với sự gia tăng điện áp ngõ vào.
 
-### 11.11.4 Ứng dụng 4: Phát sóng hình Sin $1\text{ kHz}$ qua DAC và DMA
+### 10.11.4 Ứng dụng 4: Phát sóng hình Sin $1\text{ kHz}$ qua DAC và DMA
 
 Tạo bảng tra (Look-up Table) gồm 32 điểm cho một chu kỳ sóng sin từ $0\text{ V}$ đến $3.3\text{ V}$. Timer TIM2 phát xung TRGO tần số $f_{\text{TRGO}} = 1\text{ kHz} \times 32 = 32\text{ kHz}$ để kích hoạt DAC mỗi lần xuất một mẫu, DMA chạy ở chế độ Circular tự nạp mẫu kế tiếp. Xuất trên PA4 (`DAC_OUT1`). Tắt mạch đệm ngõ ra (`DAC_OUTPUTBUFFER_DISABLE`) để biên độ gần $0\text{ V}$ đến $3.3\text{ V}$ (khi bật mạch đệm biên độ bị cắt ở hai đầu).
 
@@ -1002,7 +1038,7 @@ const uint16_t Sine12bit[SINE_SAMPLES] = {
 };
 
 TIM_HandleTypeDef htim2;
-extern DAC_HandleTypeDef hdac; // Khai báo ở mục 11.10.3
+extern DAC_HandleTypeDef hdac; // Khai báo ở mục 10.10.3
 
 void SineWave_Generator_Start(void) {
     /* 1. TIM2: PSC = 0, ARR = 2624 (32 kHz), TRGO = Update Event */
@@ -1039,16 +1075,16 @@ void SineWave_Generator_Start(void) {
 
 ---
 
-## 11.12 Bài thực hành
+## 10.12 Bài thực hành
 
 > [!NOTE]
 > Xem [Lab 11A: Chuyển đổi ADC đa kênh dùng DMA và phát sóng DAC](../Thuc_Hanh/Lab_11A_Chuyen_Doi_ADC_Da_Kenh_Dung_DMA_Va_Phat_Song_DAC.md) để thực hành đọc tín hiệu analog (PA1, PA2) bằng DMA và phát sóng sin qua DAC (PA4).
 
 ---
 
-## 11.13 Tổng kết và lỗi thường gặp
+## 10.13 Tổng kết và lỗi thường gặp
 
-### 11.13.1 Tóm tắt chương
+### 10.13.1 Tóm tắt chương
 
 - **Nguyên lý đo:** ADC biến điện áp thành số qua ba bước (lấy mẫu, lượng tử hóa, mã hóa). $V = \text{ADC} \times V_{\text{REF+}} / 4095$.
 - **Xung nhịp ADC:** Với $PCLK2 = 84\text{ MHz}$, chọn $\text{ADCPRE} = /4$ cho $f_{\text{ADC}} = 21\text{ MHz}$ (tối đa cho phép). $T_{\text{conv}} = (T_{\text{sample}} + 12) / f_{\text{ADC}}$.
@@ -1058,7 +1094,7 @@ void SineWave_Generator_Start(void) {
 - **DAC:** Xuất điện áp trên PA4, PA5. Mạch đệm giúp lái tải nhưng làm ngõ ra không chạm hẳn $0\text{ V}$ và $V_{\text{DDA}}$.
 - **Chân trên kit F4VE:** Dùng PA1, PA2, PA3, PC0 đến PC4 cho ADC, PA4, PA5 cho DAC; tránh PA0 (WK_UP), PA6, PA7 (LED), PB0, PB1, PC5.
 
-### 11.13.2 Lỗi thường gặp
+### 10.13.2 Lỗi thường gặp
 
 | Hiện tượng | Nguyên nhân | Cách khắc phục |
 |:---|:---|:---|
@@ -1072,9 +1108,9 @@ void SineWave_Generator_Start(void) {
 | **Nhiệt độ nội chip hoặc $V_ {\text{REFINT}}$ đọc ra 0** | Chưa bật `TSVREFE`, hoặc lấy mẫu quá ngắn. | Dùng `ADC_CHANNEL_TEMPSENSOR` (HAL tự bật) và `SamplingTime = 480` chu kỳ. |
 | **Điện áp DAC sụt khi nối tải; hoặc sóng bị cắt ở hai đầu** | Chưa bật mạch đệm khi lái tải; hoặc bật mạch đệm khi cần biên độ sát $0\text{ V}$ và $3.3\text{ V}$. | Bật mạch đệm khi lái tải, tắt khi chỉ đo bằng oscilloscope. |
 
-> *Bảng gỡ rối đầy đủ nằm ở Phụ lục C (mục C.11).*
+> *Bảng gỡ rối đầy đủ nằm ở Phụ lục C (mục C.6).*
 
-### 11.13.3 Lưu ý khi thiết kế mạch cho tín hiệu analog
+### 10.13.3 Lưu ý khi thiết kế mạch cho tín hiệu analog
 
 1. **Tách đất:** Tách mặt đất tương tự (AGND) và mặt đất số (DGND), nối với nhau tại một điểm (hoặc qua hạt Ferrite Bead).
 2. **Lọc nguồn $V_{\text{DDA}}$, $V_{\text{REF+}}$:** Dùng hạt Ferrite Bead, tụ gốm $100\text{ nF}$ song song tụ $10\ \mu\text{F}$ đặt sát chân chip.
@@ -1082,9 +1118,9 @@ void SineWave_Generator_Start(void) {
 
 ---
 
-## 11.14 Câu hỏi ôn tập và bài tập
+## 10.14 Câu hỏi ôn tập và bài tập
 
-> *Đáp án và gợi ý nằm ở Phụ lục B (mục B.11).*
+> *Đáp án và gợi ý nằm ở Phụ lục B (mục B.10).*
 
 ### A. Câu hỏi trắc nghiệm
 
@@ -1191,17 +1227,17 @@ void SineWave_Generator_Start(void) {
 Nối dây PA4 (`DAC_OUT1`) sang PA1 (`ADC1_IN1`). Nút K1 (PE3) tăng mã DAC thêm $256$, nút K0 (PE4) giảm $256$ (giới hạn $0$ đến $4095$), nút WK_UP (PA0) đặt $2048$. Đọc ADC bằng Polling và so sánh với mã DAC. Nút K0, K1 tích cực mức thấp, WK_UP tích cực mức cao.
 
 **Bài L2 (Analog Watchdog bằng DAC).**
-Giữ nối PA4 sang PA1. Cho DAC tăng dần từ $0\text{ V}$ lên $3.3\text{ V}$, mỗi $0.1\text{ V}$ cách nhau $500\text{ ms}$. Dùng Analog Watchdog với cửa sổ $1.0\text{ V}$ đến $2.5\text{ V}$ (mục 11.11.1). LED D1 (PA6) sáng khi điện áp ngoài cửa sổ, tắt khi trong cửa sổ.
+Giữ nối PA4 sang PA1. Cho DAC tăng dần từ $0\text{ V}$ lên $3.3\text{ V}$, mỗi $0.1\text{ V}$ cách nhau $500\text{ ms}$. Dùng Analog Watchdog với cửa sổ $1.0\text{ V}$ đến $2.5\text{ V}$ (mục 10.11.1). LED D1 (PA6) sáng khi điện áp ngoài cửa sổ, tắt khi trong cửa sổ.
 
 **Bài L3 (Nhiệt độ và điện áp nguồn).**
-Đọc nhiệt độ nội chip (mục 11.11.2) và tính $V_{\text{DDA}}$ từ $V_{\text{REFINT}}$ (mục 11.7.2). Quan sát hai giá trị bằng Live Expressions. Dùng ngón tay áp lên chip và ghi lại độ tăng nhiệt độ.
+Đọc nhiệt độ nội chip (mục 10.11.2) và tính $V_{\text{DDA}}$ từ $V_{\text{REFINT}}$ (mục 10.7.2). Quan sát hai giá trị bằng Live Expressions. Dùng ngón tay áp lên chip và ghi lại độ tăng nhiệt độ.
 
 **Bài L4 (Sóng sin và kiểm tra bằng ADC).**
-Phát sóng sin $1\text{ kHz}$ trên PA4 bằng DAC, TIM2 và DMA (mục 11.11.4). Nối PA4 sang PA1 và dùng ADC quét liên tục để tìm giá trị lớn nhất và nhỏ nhất trong 1000 mẫu. So sánh với biên độ lý thuyết.
+Phát sóng sin $1\text{ kHz}$ trên PA4 bằng DAC, TIM2 và DMA (mục 10.11.4). Nối PA4 sang PA1 và dùng ADC quét liên tục để tìm giá trị lớn nhất và nhỏ nhất trong 1000 mẫu. So sánh với biên độ lý thuyết.
 
 ---
 
-## 11.15 Tài liệu tham khảo
+## 10.15 Tài liệu tham khảo
 
 1. **STMicroelectronics RM0090 Reference Manual:**
    - *Section 13: Analog-to-digital converter (ADC)* — Kiến trúc SAR 12-bit, thanh ghi `ADC_SR`, `ADC_CR1`, `ADC_CR2`, `ADC_SMPRx`, `ADC_SQRx`, `ADC_CCR`.
@@ -1223,8 +1259,8 @@ Phát sóng sin $1\text{ kHz}$ trên PA4 bằng DAC, TIM2 và DMA (mục 11.11.4
 ---
 
 > **ĐIỀU HƯỚNG GIÁO TRÌNH STM32F407**
-> [← Chương 10: Bộ điều khiển DMA](Chuong_10_Bo_Dieu_Khien_DMA.md) | [🏠 Mục lục Giáo trình](../Thuc_Hanh/README.md) | [Chương 12: Truyền thông nối tiếp UART và USART →](Chuong_12_Truyen_Thong_Noi_Tiep_UART_Va_USART.md)
+> [← Chương 9: Input Capture và Output Compare](Chuong_09_Khoi_Input_Capture_Va_Output_Compare.md) | [🏠 Mục lục Giáo trình](README.md) | [Chương 11: Truyền thông nối tiếp UART và USART →](Chuong_11_Truyen_Thong_Noi_Tiep_UART_Va_USART.md)
 
 ---
 
-**Thẻ liên kết chủ đề**: #stm32f4 #arm_cortex_m4 #giao_trinh #chuong_11 #adc #dac #dma #analog_watchdog #sar_adc #lm35 #sinewave
+**Thẻ liên kết chủ đề**: #stm32f4 #arm_cortex_m4 #giao_trinh #chuong_10 #adc #dac #dma #analog_watchdog #sar_adc #lm35 #sinewave

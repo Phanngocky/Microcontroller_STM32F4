@@ -1,9 +1,10 @@
 > **ĐIỀU HƯỚNG GIÁO TRÌNH STM32F407**
-> [← Chương 13: Đọc Ghi bộ nhớ FLASH nội vi STM32F4](Chuong_13_Doc_Ghi_Bo_Nho_FLASH_Noi_Vi_STM32F4.md) | [🏠 Mục lục Giáo trình](../Thuc_Hanh/README.md) | [Chương 15: Giao tiếp SPI →](Chuong_15_Giao_Tiep_SPI.md)
+> [← Chương 12: Đọc Ghi bộ nhớ FLASH nội vi STM32F4](Chuong_12_Doc_Ghi_Bo_Nho_FLASH_Noi_Vi_STM32F4.md) | [🏠 Mục lục Giáo trình](README.md) | [Chương 14: Giao tiếp SPI →](Chuong_14_Giao_Tiep_SPI.md)
 
 ---
 
-# Chương 14: Giao tiếp I2C
+# Chương 13: Giao tiếp I2C
+
 
 > [!NOTE]
 > > **Tóm tắt nội dung chương:**
@@ -31,7 +32,7 @@
 
 ---
 
-## 14.1 Tổng quan về giao tiếp I2C
+## 13.1 Tổng quan về giao tiếp I2C
 
 I2C (Inter-Integrated Circuit) là chuẩn giao tiếp nối tiếp đồng bộ, bán song công (Half-Duplex), do hãng Philips Semiconductor (nay là NXP Semiconductors) đề xuất vào năm 1982. Chỉ với **hai dây** tín hiệu là SDA và SCL, một vi điều khiển có thể liên kết và điều khiển một mạng lưới gồm hàng chục thiết bị ngoại vi trên cùng một bo mạch như: cảm biến môi trường, bộ nhớ EEPROM, đồng hồ thời gian thực (RTC), màn hình OLED/LCD, và các IC mở rộng cổng I/O.
 
@@ -47,9 +48,9 @@ Các đặc tính cốt lõi của giao thức I2C:
 - **Tốc độ truyền chuẩn hóa:** Standard-mode đạt 100 kbit/s, Fast-mode đạt 400 kbit/s, Fast-mode Plus đạt 1 Mbit/s. Ngoại vi I2C của STM32F407 hỗ trợ phần cứng cho **Standard-mode** và **Fast-mode**.
 - **Quy cách truyền nhận:** Dữ liệu truyền nối tiếp theo từng byte 8-bit, bit có trọng số cao nhất (**MSB**) được truyền đi trước. Sau mỗi byte dữ liệu luôn có một chu kỳ xung nhịp thứ 9 dành cho bit xác nhận phản hồi (**ACK/NACK**).
 
-*Hình 14.1 – Sơ đồ cấu trúc mạng kết nối phần cứng bus I2C đa thiết bị Master - Slave.*
+*Hình 13.1 – Sơ đồ cấu trúc mạng kết nối phần cứng bus I2C đa thiết bị Master - Slave.*
 
-### 14.1.1 Vì sao chọn I2C: So sánh chuyên sâu với UART và SPI
+### 13.1.1 Vì sao chọn I2C: So sánh chuyên sâu với UART và SPI
 
 Để làm rõ ưu thế kỹ thuật của I2C trong các hệ thống nhúng, bảng dưới đây đặt I2C lên bàn cân so sánh cùng hai chuẩn nối tiếp kinh điển: UART và SPI.
 
@@ -78,7 +79,7 @@ I2C giải quyết triệt để bài toán số chân: dù nối 1 hay 20 thi�
 > [!NOTE] Lưu ý khi so sánh tốc độ
 > Một số tài liệu cơ bản thường nêu UART chỉ đạt tối đa vài trăm kbit/s và SPI khoảng 10 MHz. Đó chỉ là con số trên các vi điều khiển 8-bit cổ điển. Trên STM32F407, USART có thể chạy tới $10.5\text{ Mbit/s}$ và SPI đạt tới $42\text{ MHz}$ (xem Chương 11 và Chương 14). Do đó, việc lựa chọn chuẩn giao tiếp phải căn cứ vào thông số phần cứng thực tế và đặc tính của cảm biến.
 
-### 14.1.2 Lược sử phát triển và các cấp tốc độ của chuẩn I2C
+### 13.1.2 Lược sử phát triển và các cấp tốc độ của chuẩn I2C
 
 Chuẩn I2C ra đời năm 1982 bởi Philips nhằm đơn giản hóa việc kết nối các mạch tích hợp trên bo mạch ti vi và thiết bị gia dụng. Trải qua hơn 40 năm phát triển, đặc tả giao thức đã được chuẩn hóa qua tài liệu NXP UM10204 với các mốc tiến hóa:
 
@@ -93,7 +94,7 @@ Chuẩn I2C ra đời năm 1982 bởi Philips nhằm đơn giản hóa việc k�
 **Mối quan hệ giữa I2C và SMBus (System Management Bus):**
 SMBus là một nhánh con của I2C do tập đoàn Intel đề xuất năm 1995 nhằm quản lý nguồn và cảm biến nhiệt độ trên bo mạch chủ PC. SMBus quy định giới hạn tần số khắt khe hơn ($10\text{ kHz} - 100\text{ kHz}$) và bổ sung một cơ chế bảo vệ cực kỳ quan trọng: **Timeout xung nhịp (Clock Low Timeout $35\text{ ms}$)**. Nếu đường SCL bị giữ ở mức thấp quá $35\text{ ms}$, tất cả các thiết bị trên bus phải tự động Reset giao tiếp để giải phóng bus. Ngoại vi I2C của STM32F407 tích hợp sẵn bộ phát hiện Timeout SMBus thông qua bit cấu hình `SMBUS` trong thanh ghi `I2C_CR1`.
 
-### 14.1.3 Thuật ngữ quy chuẩn: Master/Slave và Controller/Target
+### 13.1.3 Thuật ngữ quy chuẩn: Master/Slave và Controller/Target
 
 Trong các tài liệu kỹ thuật quốc tế mới nhất, tổ chức IEEE và NXP khuyến nghị chuyển dịch thuật ngữ:
 - **Master** $\longrightarrow$ **Controller**: Thiết bị nắm quyền điều khiển bus và tạo xung nhịp SCL.
@@ -105,22 +106,22 @@ Giao thức I2C còn được các nhà sản xuất khác gọi dưới tên **
 
 ---
 
-## 14.2 Đặc tính điện môi và Mạch vật lý của bus I2C
+## 13.2 Đặc tính điện môi và Mạch vật lý của bus I2C
 
-### 14.2.1 Cấu hình cực máng hở Open-Drain và Mạch logic Wired-AND
+### 13.2.1 Cấu hình cực máng hở Open-Drain và Mạch logic Wired-AND
 
 Điểm đặc biệt nhất về mặt phần cứng của I2C là cả hai chân **SDA** và **SCL** của tất cả các thiết bị tham gia trên bus đều phải được cấu hình ở chế độ **Open-Drain (cực máng hở)** đối với MOSFET, hoặc Open-Collector đối với BJT:
 - Thiết bị **chỉ có thể chủ động kéo đường dây xuống mức Thấp (GND - logic 0)** bằng cách kích dẫn transistor bên trong.
 - Thiết bị **không bao giờ chủ động bơm dòng để kéo đường dây lên mức Cao (VDD - logic 1)**. Thay vào đó, nó thả nổi chân (High-Impedance - Hi-Z), và mức Cao hoàn toàn do **điện trở kéo lên ngoài (External Pull-Up Resistor $R_P$)** đảm nhiệm.
 
-*Hình 14.2 – Cấu trúc ngõ ra Open-Drain và điện trở kéo lên Pull-Up trên hai đường SDA/SCL.*
+*Hình 13.2 – Cấu trúc ngõ ra Open-Drain và điện trở kéo lên Pull-Up trên hai đường SDA/SCL.*
 
 Ưu điểm cơ bản của cấu hình cực máng hở Open-Drain:
 1. **Triệt tiêu hiện tượng ngắn mạch:** Nếu một thiết bị xuất mức 1 và một thiết bị xuất mức 0 cùng một lúc trên đường dây chung, sẽ không xảy ra hiện tượng chập nguồn xuống mass phá hỏng chân chip. Mức 0 luôn thắng (được gọi là logic **Wired-AND**).
 2. **Cơ sở cho việc kéo dãn xung (Clock Stretching):** Thiết bị Slave có thể tự ý kéo giữ chân SCL ở mức thấp để tạm dừng Master khi nó chưa xử lý kịp dữ liệu.
 3. **Giao tiếp liên mức điện áp:** Các thiết bị chạy ở mức điện áp $3.3\text{V}$ và $5\text{V}$ có thể giao tiếp với nhau trên cùng một bus nếu điện trở $R_P$ được treo lên nguồn $3.3\text{V}$ và các chân I/O của thiết bị $5\text{V}$ là loại chịu áp tương thích (5V-tolerant).
 
-### 14.2.2 Cơ sở tính toán và Chọn lựa Điện trở Kéo lên Pull-Up ($R_P$)
+### 13.2.2 Cơ sở tính toán và Chọn lựa Điện trở Kéo lên Pull-Up ($R_P$)
 
 Trị số của điện trở kéo lên $R_P$ là yếu tố sống còn quyết định sự ổn định của mạng I2C. Việc chọn $R_P$ là bài toán cân hiệp giữa **dòng tiêu thụ** và **tốc độ sườn lên ($t_r$)**:
 
@@ -148,15 +149,15 @@ Trong đó:
 
 ---
 
-## 14.3 Giao thức Truyền dữ liệu I2C
+## 13.3 Giao thức Truyền dữ liệu I2C
 
 Toàn bộ dữ liệu trao đổi trên bus I2C được đóng gói thành các **Thông điệp (Messages)** hoàn chỉnh. Một thông điệp bắt đầu bằng điều kiện START và kết thúc bằng điều kiện STOP, nằm giữa là khung địa chỉ và một hoặc nhiều khung dữ liệu:
 
 <div align="center">
 
-![Hình 14.3: Cấu trúc khung dữ liệu I2C](assets/ch14/fig_i2c_data_frame.png)
+![Hình 13.3: Cấu trúc khung dữ liệu I2C](assets/ch14/fig_i2c_data_frame.png)
 
-*Hình 14.3 – Cấu trúc khung dữ liệu I2C.*
+*Hình 13.3 – Cấu trúc khung dữ liệu I2C.*
 
 </div>
 
@@ -170,7 +171,7 @@ Toàn bộ dữ liệu trao đổi trên bus I2C được đóng gói thành cá
 | **Khung Dữ liệu N** | 8 bit (MSB first) | Master $\leftrightarrow$ Slave | Các byte dữ liệu nối tiếp nhau. |
 | **STOP Condition** | Trạng thái sườn | Master $\rightarrow$ Bus | Master kết thúc giao dịch và giải phóng bus về trạng thái rảnh. |
 
-### 14.3.1 Điều kiện START, STOP và Repeated START
+### 13.3.1 Điều kiện START, STOP và Repeated START
 
 Trạng thái bình thường của bus khi rảnh rỗi (Bus Free) là cả hai đường SDA và SCL đều ở mức Cao nhờ điện trở kéo lên. Quy tắc chuyển đổi trạng thái của I2C được định nghĩa nghiêm ngặt:
 
@@ -185,13 +186,13 @@ Trạng thái bình thường của bus khi rảnh rỗi (Bus Free) là cả hai
 
 <div align="center">
 
-![Hình 14.4: Giản đồ thời gian điều kiện START, STOP và truyền nhận bit dữ liệu trên bus I2C](assets/ch14/fig_i2c_start_stop_timing.jpg)
+![Hình 13.4: Giản đồ thời gian điều kiện START, STOP và truyền nhận bit dữ liệu trên bus I2C](assets/ch14/fig_i2c_start_stop_timing.jpg)
 
-*Hình 14.4 – Giản đồ thời gian điều kiện START, STOP và truyền nhận bit dữ liệu trên bus I2C.*
+*Hình 13.4 – Giản đồ thời gian điều kiện START, STOP và truyền nhận bit dữ liệu trên bus I2C.*
 
 </div>
 
-### 14.3.2 Khung địa chỉ và Cơ chế so khớp trên Bus
+### 13.3.2 Khung địa chỉ và Cơ chế so khớp trên Bus
 
 Sau điều kiện START, Master bắt buộc phải phát đi một byte địa chỉ đầu tiên, bao gồm:
 - **Bits [7:1]:** 7 bit địa chỉ định danh duy nhất của thiết bị Slave ($A_6 - A_0$).
@@ -225,7 +226,7 @@ Không gian 7-bit có $2^7 = 128$ giá trị. Tuy nhiên, chuẩn I2C quy địn
 
 Do đó, chỉ có **112 địa chỉ khả dụng** nằm trong khoảng từ **`0x08` đến `0x77`**. Đây chính là phạm vi mà các thuật toán quét bus I2C (I2C Scanner) phải thực thi.
 
-### 14.3.3 Trình tự Giao dịch Ghi dữ liệu chuẩn (Master Transmitter)
+### 13.3.3 Trình tự Giao dịch Ghi dữ liệu chuẩn (Master Transmitter)
 
 1. Master phát điều kiện **START**.
 2. Master gửi byte: `[Địa chỉ Slave 7-bit] + [Bit W = 0]`.
@@ -234,7 +235,7 @@ Do đó, chỉ có **112 địa chỉ khả dụng** nằm trong khoảng từ *
 5. Master gửi byte dữ liệu cần nạp $\rightarrow$ Slave phản hồi **ACK**.
 6. Master phát điều kiện **STOP** để kết thúc phiên truyền và trả bus.
 
-### 14.3.4 Trình tự Giao dịch Đọc dữ liệu chuẩn (Master Receiver)
+### 13.3.4 Trình tự Giao dịch Đọc dữ liệu chuẩn (Master Receiver)
 
 1. Master phát điều kiện **START**.
 2. Master gửi byte: `[Địa chỉ Slave 7-bit] + [Bit R = 1]`.
@@ -244,7 +245,7 @@ Do đó, chỉ có **112 địa chỉ khả dụng** nằm trong khoảng từ *
 6. Ở byte dữ liệu cuối cùng mong muốn, Master **bắt buộc phải phát bit NACK (thả nổi SDA ở mức cao)** để báo hiệu cho Slave biết phiên đọc đã kết thúc và ngừng truyền dữ liệu.
 7. Master phát điều kiện **STOP** để giải phóng bus.
 
-### 14.3.5 Đọc Thanh ghi Thiết bị bằng kỹ thuật Repeated START
+### 13.3.5 Đọc Thanh ghi Thiết bị bằng kỹ thuật Repeated START
 
 Đa số các IC cảm biến và đồng hồ thời gian thực đều tổ chức bộ nhớ dưới dạng một bảng thanh ghi nội (Register Map). Để đọc một thanh ghi cụ thể, Master phải thực hiện thao tác phức hợp kết hợp giữa Ghi địa chỉ thanh ghi và Đọc nội dung:
 
@@ -256,16 +257,16 @@ Do đó, chỉ có **112 địa chỉ khả dụng** nằm trong khoảng từ *
 6. Slave đẩy dữ liệu của thanh ghi nội ra ngoài $\rightarrow$ Master đọc và phản hồi **NACK** (nếu chỉ đọc 1 byte).
 7. Master phát **STOP** kết thúc giao dịch.
 
-*Hình 14.5 – Giản đồ thời gian giao dịch đọc thanh ghi thiết bị sử dụng Repeated START.*
+*Hình 13.5 – Giản đồ thời gian giao dịch đọc thanh ghi thiết bị sử dụng Repeated START.*
 
-### 14.3.6 Kỹ thuật Kéo dãn Xung nhịp (Clock Stretching)
+### 13.3.6 Kỹ thuật Kéo dãn Xung nhịp (Clock Stretching)
 
 Trong thực tế, một số thiết bị Slave tốc độ chậm (như cảm biến CO2, cảm biến nhiệt độ - độ ẩm phân giải cao, hoặc vi điều khiển khác làm Slave) cần thời gian để chuyển đổi tương tự - số hoặc xử lý ngắt trước khi có dữ liệu trả về cho Master. 
 Sau khi nhận được byte địa chỉ hoặc byte dữ liệu, Slave sẽ chủ động **ghìm chân SCL ở mức Thấp**. Vì đường SCL là open-drain, Master dù có thả nổi SCL thì đường dây vẫn bị giữ ở mức Thấp. Mạch phần cứng của Master sẽ tự động dừng bộ đếm thời gian và kiên nhẫn chờ đợi cho đến khi Slave xử lý xong và nhả chân SCL lên mức Cao thì Master mới phát tiếp chu kỳ xung tiếp theo.
 
 Ngoại vi I2C của STM32F407 hỗ trợ hoàn toàn cơ chế Clock Stretching phần cứng. Tuy nhiên, nếu lập trình mô phỏng I2C bằng phần mềm (Bit-Banging GPIO), ta phải chủ động đọc lại trạng thái chân SCL sau khi xuất mức 1 để tránh lỗi đồng bộ.
 
-### 14.3.7 Bản chất Bit ACK/NACK và Nguyên nhân phát sinh NACK
+### 13.3.7 Bản chất Bit ACK/NACK và Nguyên nhân phát sinh NACK
 
 Tại xung nhịp thứ 9 của mỗi khung truyền:
 - Bên phát thả nổi đường SDA lên mức cao.
@@ -281,11 +282,11 @@ Tại xung nhịp thứ 9 của mỗi khung truyền:
 
 ---
 
-## 14.4 Khối Ngoại vi I2C trên Vi điều khiển STM32F407
+## 13.4 Khối Ngoại vi I2C trên Vi điều khiển STM32F407
 
 STM32F407 tích hợp **3 khối ngoại vi I2C độc lập (I2C1, I2C2, I2C3)**, tất cả đều được cấp xung nhịp từ bus ngoại vi **APB1** (tần số tối đa $f_{\text{PCLK1}} = 42\text{ MHz}$).
 
-### 14.4.1 Ánh xạ Chân Ngoại vi (Alternate Function AF4)
+### 13.4.1 Ánh xạ Chân Ngoại vi (Alternate Function AF4)
 
 Các chân I2C của STM32F407 bắt buộc phải được cấu hình ở chế độ **Alternate Function AF4**, kiểu ngõ ra **Open-Drain**:
 
@@ -325,7 +326,7 @@ Theo tài liệu STMicroelectronics RM0090 (Chương 27 - Inter-integrated circu
    - Tạo tín hiệu ngắt sự kiện `I2C_EV_IRQn` khi các cờ truyền nhận và trạng thái bus được kích hoạt (`SB`, `ADDR`, `BTF`, `TXE`, `RXNE`).
    - Tạo tín hiệu ngắt lỗi `I2C_ER_IRQn` khi phát hiện các sự cố phần cứng (`BERR` - sai lệch điều kiện bus, `ARLO` - mất quyền phân xử, `AF` - thiết bị nhận không gửi ACK, `OVR` - tràn bộ đệm, `TIMEOUT` - vượt quá thời gian chờ bus).
 
-### 14.4.2 Cấu trúc các Thanh ghi Cốt lõi của khối I2C
+### 13.4.2 Cấu trúc các Thanh ghi Cốt lõi của khối I2C
 
 Khối I2C của STM32F407 được điều khiển thông qua hệ thống thanh ghi 32-bit theo tài liệu RM0090:
 
@@ -340,7 +341,7 @@ Khối I2C của STM32F407 được điều khiển thông qua hệ thống than
 | `I2C_CCR` | **Clock Control Register:** Định cấu hình tốc độ truyền SCL (`CCR[11:0]`), chọn tỷ lệ chu kỳ nhiệm vụ xung `DUTY`, và chọn chế độ Standard hoặc Fast mode (`F/S`). |
 | `I2C_TRISE` | **TRISE Register:** Cấu hình thời gian tăng sườn tối đa (Maximum Rise Time) tương ứng với chu kỳ xung của bus APB1. |
 
-### 14.4.3 Cơ sở Toán học Tính toán Tham số CCR và TRISE
+### 13.4.3 Cơ sở Toán học Tính toán Tham số CCR và TRISE
 
 Để cấu hình xung nhịp SCL mong muốn ($f_{\text{SCL}}$), việc tính toán được căn cứ trên tần số xung nhịp bus APB1 ($f_{\text{PCLK1}} = 42\text{ MHz}$, chu kỳ $T_{\text{PCLK1}} = \frac{1}{42\text{ MHz}} \approx 23.81\text{ ns}$).
 
@@ -362,9 +363,9 @@ $$\text{TRISE} = \frac{t_{r(\max)}}{T_{\text{PCLK1}}} + 1 = \left( 1000\text{ ns
 
 ---
 
-## 14.5 Lập trình I2C Master bằng Thanh ghi Bare-metal CMSIS
+## 13.5 Lập trình I2C Master bằng Thanh ghi Bare-metal CMSIS
 
-### 14.5.1 Hàm Khởi tạo Khối I2C1 (PB6: SCL, PB7: SDA, 100 kHz)
+### 13.5.1 Hàm Khởi tạo Khối I2C1 (PB6: SCL, PB7: SDA, 100 kHz)
 
 ```c
 #include "stm32f4xx.h"
@@ -409,7 +410,7 @@ void I2C1_BareMetal_Init(void) {
 }
 ```
 
-### 14.5.2 Cơ chế Chờ Cờ An toàn Chống Treo Máy (Timeout Protection)
+### 13.5.2 Cơ chế Chờ Cờ An toàn Chống Treo Máy (Timeout Protection)
 
 Tuyệt đối không bao giờ dùng vòng lặp chờ cờ vô tận `while (!(I2C1->SR1 & ...));`. Nếu Slave bị mất nguồn, tuột dây hoặc treo bus, chương trình sẽ bị kẹt vĩnh viễn:
 
@@ -452,7 +453,7 @@ static inline void I2C1_Clear_ADDR(void) {
 }
 ```
 
-### 14.5.3 Hàm Ghi Khối Dữ liệu (Master Transmitter)
+### 13.5.3 Hàm Ghi Khối Dữ liệu (Master Transmitter)
 
 ```c
 I2C_Status_t I2C1_BareMetal_Write(uint8_t addr7, const uint8_t *pData, uint16_t len, uint8_t send_stop) {
@@ -484,7 +485,7 @@ I2C_Status_t I2C1_BareMetal_Write(uint8_t addr7, const uint8_t *pData, uint16_t 
 }
 ```
 
-### 14.5.4 Hàm Đọc Khối Dữ liệu (Master Receiver Chuẩn RM0090)
+### 13.5.4 Hàm Đọc Khối Dữ liệu (Master Receiver Chuẩn RM0090)
 
 ```c
 I2C_Status_t I2C1_BareMetal_Read(uint8_t addr7, uint8_t *pData, uint16_t len) {
@@ -543,7 +544,7 @@ I2C_Status_t I2C1_BareMetal_Read(uint8_t addr7, uint8_t *pData, uint16_t len) {
 }
 ```
 
-### 14.5.5 Đọc/Ghi Thanh ghi Nội Thiết bị (Repeated START)
+### 13.5.5 Đọc/Ghi Thanh ghi Nội Thiết bị (Repeated START)
 
 ```c
 I2C_Status_t I2C1_BareMetal_ReadReg(uint8_t addr7, uint8_t reg_addr, uint8_t *pData, uint16_t len) {
@@ -566,7 +567,7 @@ I2C_Status_t I2C1_BareMetal_WriteReg(uint8_t addr7, uint8_t reg_addr, const uint
 }
 ```
 
-### 14.5.6 Thuật toán Quét Bus Tự động (I2C Bus Scanner)
+### 13.5.6 Thuật toán Quét Bus Tự động (I2C Bus Scanner)
 
 ```c
 uint8_t i2c_found_devices[16];
@@ -597,7 +598,7 @@ void I2C1_BareMetal_ScanBus(void) {
 
 ---
 
-## 14.6 Lập trình I2C Master bằng Thư viện STM32Cube HAL
+## 13.6 Lập trình I2C Master bằng Thư viện STM32Cube HAL
 
 Mục này hướng dẫn triển khai giao tiếp I2C Master trên vi điều khiển STM32F407 theo lộ trình từ đơn giản đến chuyên sâu, đồng bộ hoàn toàn với phong cách sư phạm đã thực hiện ở phần UART (Chương 12). Ta bắt đầu từ việc kiểm tra sự hiện diện của Slave trên bus, truyền nhận dữ liệu cơ bản ở chế độ Polling (thăm dò), làm chủ hai hàm đặc thù của I2C là đọc/ghi thanh ghi nội (`Mem_Read`/`Mem_Write`), rồi nâng cấp lên cơ chế xử lý bất đồng bộ qua Ngắt (Interrupt) và DMA.
 
@@ -618,7 +619,7 @@ Mục này hướng dẫn triển khai giao tiếp I2C Master trên vi điều k
                   9. Tổng hợp so sánh 3 chế độ (Polling vs Ngắt vs DMA)
 ```
 
-### 14.6.1 Chuẩn bị chung và Cấu hình STM32CubeMX
+### 13.6.1 Chuẩn bị chung và Cấu hình STM32CubeMX
 
 **Biến handle `hi2c1`:** Trong thư viện HAL, mọi thông số cấu hình, trạng thái vận hành, máy trạng thái và bộ đệm của module I2C đều được đóng gói trong cấu trúc `I2C_HandleTypeDef`. Với bộ điều khiển `I2C1`, biến này có tên chuẩn là `hi2c1`.
 - Khi kích hoạt `I2C1` ở chế độ **I2C** trong STM32CubeMX, phần mềm tự động khai báo biến toàn cục `I2C_HandleTypeDef hi2c1;` trong tệp `i2c.c` và xuất biến ra ngoài qua `extern I2C_HandleTypeDef hi2c1;` trong `i2c.h`.
@@ -715,9 +716,9 @@ void I2C1_ER_IRQHandler(void) {
 
 ---
 
-### 14.6.2 Các hàm API cốt lõi và Lộ trình thực hành
+### 13.6.2 Các hàm API cốt lõi và Lộ trình thực hành
 
-#### 14.6.2.1 Hàm kiểm tra thiết bị sẵn sàng HAL_I2C_IsDeviceReady (Ping Slave và Quét Bus)
+#### 13.6.2.1 Hàm kiểm tra thiết bị sẵn sàng HAL_I2C_IsDeviceReady (Ping Slave và Quét Bus)
 
 ```c
 HAL_StatusTypeDef HAL_I2C_IsDeviceReady(I2C_HandleTypeDef *hi2c, uint16_t DevAddress, uint32_t Trials, uint32_t Timeout);
@@ -784,7 +785,7 @@ Hàm thiết lập bit `START` trong thanh ghi `I2C_CR1`, chờ cờ `SB` (Start
 
 ---
 
-#### 14.6.2.2 Hàm Master truyền dữ liệu chế độ Polling HAL_I2C_Master_Transmit (Truyền 1 byte / khối byte)
+#### 13.6.2.2 Hàm Master truyền dữ liệu chế độ Polling HAL_I2C_Master_Transmit (Truyền 1 byte / khối byte)
 
 ```c
 HAL_StatusTypeDef HAL_I2C_Master_Transmit(I2C_HandleTypeDef *hi2c, uint16_t DevAddress, uint8_t *pData, uint16_t Size, uint32_t Timeout);
@@ -848,7 +849,7 @@ Sau khi truyền xong byte cuối cùng, hàm ghi bit `STOP` vào `I2C_CR1` đ�
 
 ---
 
-#### 14.6.2.3 Hàm Master nhận dữ liệu chế độ Polling HAL_I2C_Master_Receive (Nhận 1 byte / khối byte)
+#### 13.6.2.3 Hàm Master nhận dữ liệu chế độ Polling HAL_I2C_Master_Receive (Nhận 1 byte / khối byte)
 
 ```c
 HAL_StatusTypeDef HAL_I2C_Master_Receive(I2C_HandleTypeDef *hi2c, uint16_t DevAddress, uint8_t *pData, uint16_t Size, uint32_t Timeout);
@@ -890,7 +891,7 @@ Khối nhận I2C trên STM32F4 có cơ chế shift-register kép rất phức t
 
 ---
 
-#### 14.6.2.4 Hàm ghi thanh ghi nội thiết bị HAL_I2C_Mem_Write (Memory Write)
+#### 13.6.2.4 Hàm ghi thanh ghi nội thiết bị HAL_I2C_Mem_Write (Memory Write)
 
 ```c
 HAL_StatusTypeDef HAL_I2C_Mem_Write(I2C_HandleTypeDef *hi2c, uint16_t DevAddress, uint16_t MemAddress, uint16_t MemAddSize, uint8_t *pData, uint16_t Size, uint32_t Timeout);
@@ -939,7 +940,7 @@ Tương đương với chuỗi thao tác: phát START $\rightarrow$ gửi `ADDR+
 
 ---
 
-#### 14.6.2.5 Hàm đọc thanh ghi nội thiết bị HAL_I2C_Mem_Read (Memory Read - Repeated START)
+#### 13.6.2.5 Hàm đọc thanh ghi nội thiết bị HAL_I2C_Mem_Read (Memory Read - Repeated START)
 
 ```c
 HAL_StatusTypeDef HAL_I2C_Mem_Read(I2C_HandleTypeDef *hi2c, uint16_t DevAddress, uint16_t MemAddress, uint16_t MemAddSize, uint8_t *pData, uint16_t Size, uint32_t Timeout);
@@ -991,11 +992,11 @@ Thoi gian: 18:45:00
 ```
 
 **Bản chất Bare-metal bên dưới:**
-Tương đương chính xác với quy trình bare-metal ở mục 14.5.5: ghi `MemAddress` vào `DR` $\rightarrow$ chờ `TXE` $\rightarrow$ kích hoạt Repeated START bằng cách đặt lại bit `START` trong `CR1` $\rightarrow$ nạp `ADDR+R` $\rightarrow$ đọc dữ liệu qua `DR` $\rightarrow$ phát STOP.
+Tương đương chính xác với quy trình bare-metal ở mục 13.5.5: ghi `MemAddress` vào `DR` $\rightarrow$ chờ `TXE` $\rightarrow$ kích hoạt Repeated START bằng cách đặt lại bit `START` trong `CR1` $\rightarrow$ nạp `ADDR+R` $\rightarrow$ đọc dữ liệu qua `DR` $\rightarrow$ phát STOP.
 
 ---
 
-#### 14.6.2.6 Lập trình I2C chế độ Ngắt HAL_I2C_Master_Transmit_IT, HAL_I2C_Mem_Read_IT và Hệ thống Callback
+#### 13.6.2.6 Lập trình I2C chế độ Ngắt HAL_I2C_Master_Transmit_IT, HAL_I2C_Mem_Read_IT và Hệ thống Callback
 
 ```c
 HAL_StatusTypeDef HAL_I2C_Master_Transmit_IT(I2C_HandleTypeDef *hi2c, uint16_t DevAddress, uint8_t *pData, uint16_t Size);
@@ -1061,7 +1062,7 @@ Mỗi chu kỳ 1 giây, hàm `HAL_I2C_Mem_Read_IT()` được gọi và trả v�
 
 ---
 
-#### 14.6.2.7 Xử lý lỗi phần cứng và Tự động phục hồi bằng HAL_I2C_ErrorCallback
+#### 13.6.2.7 Xử lý lỗi phần cứng và Tự động phục hồi bằng HAL_I2C_ErrorCallback
 
 ```c
 void HAL_I2C_ErrorCallback(I2C_HandleTypeDef *hi2c);
@@ -1104,7 +1105,7 @@ Nếu bất ngờ rút dây SDA của module RTC DS3231 trong khi hệ thống �
 
 ---
 
-#### 14.6.2.8 Truyền và nhận dữ liệu I2C hiệu năng cao bằng DMA
+#### 13.6.2.8 Truyền và nhận dữ liệu I2C hiệu năng cao bằng DMA
 
 ```c
 HAL_StatusTypeDef HAL_I2C_Master_Transmit_DMA(I2C_HandleTypeDef *hi2c, uint16_t DevAddress, uint8_t *pData, uint16_t Size);
@@ -1112,7 +1113,7 @@ HAL_StatusTypeDef HAL_I2C_Master_Receive_DMA(I2C_HandleTypeDef *hi2c, uint16_t D
 HAL_StatusTypeDef HAL_I2C_Mem_Read_DMA(I2C_HandleTypeDef *hi2c, uint16_t DevAddress, uint16_t MemAddress, uint16_t MemAddSize, uint8_t *pData, uint16_t Size);
 ```
 
-**Cấu hình phần cứng DMA trên STM32F407 (tra cứu Bảng ma trận DMA ở Chương 10):**
+**Cấu hình phần cứng DMA trên STM32F407 (tra cứu Bảng ma trận DMA ở Phụ lục D):**
 - Ngoại vi `I2C1_TX`: **DMA1 Stream 6, Channel 1**. Hướng truyền: Memory-to-Peripheral, Data Width: Byte, Increment: Memory Enable.
 - Ngoại vi `I2C1_RX`: **DMA1 Stream 0** (hoặc **Stream 5**), **Channel 1**. Hướng truyền: Peripheral-to-Memory, Data Width: Byte, Increment: Memory Enable.
 
@@ -1123,7 +1124,7 @@ Bộ điều khiển DMA tự động vận chuyển dữ liệu giữa bộ đ�
 
 **Callback hoàn tất:** Các hàm DMA tự động kích hoạt chung các hàm Callback của ngắt: `HAL_I2C_MemRxCpltCallback()` và `HAL_I2C_MasterTxCpltCallback()`.
 
-**Ví dụ thực tế 14.8: Đọc khối 64 byte từ EEPROM AT24C32 qua DMA:**
+**Ví dụ thực tế 13.8: Đọc khối 64 byte từ EEPROM AT24C32 qua DMA:**
 
 ```c
 #define EEPROM_ADDR       0x57
@@ -1154,7 +1155,7 @@ Lệnh đọc 64 byte được kích hoạt bằng `HAL_I2C_Mem_Read_DMA()`. Sau
 
 ---
 
-#### 14.6.2.9 Tổng hợp so sánh ba chế độ lập trình I2C trên STM32 HAL
+#### 13.6.2.9 Tổng hợp so sánh ba chế độ lập trình I2C trên STM32 HAL
 
 | Tiêu chí kỹ thuật | Chế độ Polling (Thăm dò) | Chế độ Ngắt (Interrupt) | Chế độ DMA |
 | :--- | :--- | :--- | :--- |
@@ -1167,7 +1168,7 @@ Lệnh đọc 64 byte được kích hoạt bằng `HAL_I2C_Mem_Read_DMA()`. Sau
 
 ---
 
-### 14.6.3 Phân tích Cấu trúc Handle và Cấu hình Cốt lõi (I2C_HandleTypeDef & I2C_InitTypeDef)
+### 13.6.3 Phân tích Cấu trúc Handle và Cấu hình Cốt lõi (I2C_HandleTypeDef & I2C_InitTypeDef)
 
 Thư viện HAL trừu tượng hóa toàn bộ phần cứng phức tạp của bộ điều khiển I2C thông qua đối tượng quản lý trung tâm `I2C_HandleTypeDef`.
 
@@ -1206,11 +1207,11 @@ typedef struct {
 
 ---
 
-### 14.6.4 Bảng tra cứu tổng hợp các hàm HAL I2C thông dụng (Master API Table)
+### 13.6.4 Bảng tra cứu tổng hợp các hàm HAL I2C thông dụng (Master API Table)
 
-Bảng 14.1 hệ thống hóa danh mục 14 hàm API cốt lõi của module HAL I2C được sử dụng xuyên suốt trong giáo trình ở cả 3 chế độ: Polling (chặn), Interrupt (ngắt), và DMA.
+Bảng 13.1 hệ thống hóa danh mục 14 hàm API cốt lõi của module HAL I2C được sử dụng xuyên suốt trong giáo trình ở cả 3 chế độ: Polling (chặn), Interrupt (ngắt), và DMA.
 
-###### Bảng 14.1: Bảng tra cứu tổng hợp các hàm API HAL I2C trên STM32F4
+###### Bảng 13.1: Bảng tra cứu tổng hợp các hàm API HAL I2C trên STM32F4
 | Hàm API HAL | Việc làm / Chức năng | Tham số chính | Kiểu trả về | Tương đương Bare-metal | Lưu ý / Lỗi phần cứng cần tránh |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `HAL_I2C_Init()` | Khởi tạo phần cứng I2C theo thông số trong Handle | `I2C_HandleTypeDef *hi2c` | `HAL_StatusTypeDef` | Cấu hình `CR1`, `CR2`, `CCR`, `TRISE`, `PE = 1` | Phải cấu hình GPIO PB6/PB7 Open-Drain AF4 trong `HAL_I2C_MspInit()` trước. |
@@ -1230,11 +1231,11 @@ Bảng 14.1 hệ thống hóa danh mục 14 hàm API cốt lõi của module HAL
 
 ---
 
-### 14.6.5 Hệ thống Macro thông dụng thao tác I2C
+### 13.6.5 Hệ thống Macro thông dụng thao tác I2C
 
-Bảng 14.2 liệt kê các macro được cung cấp sẵn bởi thư viện HAL, giúp can thiệp nhanh vào thanh ghi I2C mà không phải chịu chi phí gọi hàm.
+Bảng 13.2 liệt kê các macro được cung cấp sẵn bởi thư viện HAL, giúp can thiệp nhanh vào thanh ghi I2C mà không phải chịu chi phí gọi hàm.
 
-###### Bảng 14.2: Hệ thống Macro thông dụng thao tác I2C trên STM32F4
+###### Bảng 13.2: Hệ thống Macro thông dụng thao tác I2C trên STM32F4
 | Nhóm chức năng | Tên Macro | Cú pháp sử dụng | Tác động thanh ghi | Mục đích & Trường hợp áp dụng |
 | :--- | :--- | :--- | :--- | :--- |
 | **Cấp xung Clock RCC**| Bật clock cho I2C1 | `__HAL_RCC_I2C1_CLK_ENABLE()` | `RCC->APB1ENR \|= RCC_APB1ENR_I2C1EN` | Cấp xung APB1 cho I2C1 trước khi khởi tạo phần cứng. |
@@ -1250,7 +1251,7 @@ Bảng 14.2 liệt kê các macro được cung cấp sẵn bởi thư viện HA
 
 ---
 
-### 14.6.6 Các lỗi thường gặp khi lập trình I2C với HAL
+### 13.6.6 Các lỗi thường gặp khi lập trình I2C với HAL
 
 Khi lập trình I2C với thư viện STM32 HAL, các sự cố thường gặp nhất gồm:
 1. **Quên dịch trái 1 bit địa chỉ thiết bị:** Truyền trực tiếp địa chỉ 7-bit (`0x68`) thay vì dạng 8-bit (`0x68 << 1 = 0xD0`), khiến hàm luôn trả về `HAL_ERROR` (NACK).
@@ -1258,11 +1259,11 @@ Khi lập trình I2C với thư viện STM32 HAL, các sự cố thường gặp
 3. **Kẹt bus I2C (SDA bị ghì mức thấp):** Slave bị ngắt điện giữa chừng khi đang kéo chân SDA xuống mức 0. Phần cứng STM32 Master không thể phát START, khiến cờ `BUSY` bật liên tục và toàn bộ các hàm HAL trả về `HAL_BUSY`.
 4. **Không phục hồi trạng thái sau lỗi NACK trong ngắt:** Khi Slave phát NACK trong chế độ ngắt, nếu không xóa cờ lỗi và chuyển trạng thái handle về `HAL_I2C_STATE_READY` trong `HAL_I2C_ErrorCallback()`, module I2C sẽ bị khóa vĩnh viễn.
 
-Bảng tra cứu chi tiết 8 lỗi kinh điển và giải pháp khắc phục triệt để được trình bày tại **Mục 14.8.2 (Bảng 14.3)** và Sổ tay tra cứu lỗi phần cứng ở **Phụ lục C (mục C.14)**.
+Bảng tra cứu chi tiết 8 lỗi kinh điển và giải pháp khắc phục triệt để được trình bày tại **Mục 13.8.2 (Bảng 13.3)** và Sổ tay tra cứu lỗi phần cứng ở **Phụ lục C (mục C.14)**.
 
 ---
 
-## 14.7 Ví dụ Ứng dụng: Giao tiếp Đọc Thời gian Thực từ RTC DS3231
+## 13.7 Ví dụ Ứng dụng: Giao tiếp Đọc Thời gian Thực từ RTC DS3231
 
 IC thời gian thực DS3231 có địa chỉ I2C 7-bit cố định là **`0x68`** (địa chỉ 8-bit tương ứng là `0xD0` cho lệnh Ghi và `0xD1` cho lệnh Đọc). Toàn bộ dữ liệu Giây, Phút, Giờ, Ngày, Tháng, Năm được lưu trữ trong các thanh ghi nội bắt đầu từ địa chỉ `0x00` dưới dạng **mã BCD (Binary-Coded Decimal)**:
 
@@ -1318,9 +1319,9 @@ HAL_StatusTypeDef DS3231_SetTime_HAL(uint8_t hours, uint8_t minutes, uint8_t sec
 
 ---
 
-## 14.8 Xử lý Lỗi và Gỡ rối (Troubleshooting)
+## 13.8 Xử lý Lỗi và Gỡ rối (Troubleshooting)
 
-### 14.8.1 Thuật toán Khôi phục Bus khi SDA bị Kéo thấp (Bus Recovery 9-Clock Pulse)
+### 13.8.1 Thuật toán Khôi phục Bus khi SDA bị Kéo thấp (Bus Recovery 9-Clock Pulse)
 
 Một hiện tượng cực kỳ phổ biến trong giao tiếp I2C: Khi vi điều khiển Master bị Reset đột ngột (do nút bấm Reset, nạp code mới hoặc sụt áp) ngay đúng khoảnh khắc Slave đang truyền một bit 0 (kéo SDA xuống mass). Khi Master khởi động lại, Slave vẫn đang chờ xung clock SCL kế tiếp để hoàn thành bit đó nên nó **tiếp tục ghìm chặt chân SDA ở mức Thấp**. Hậu quả là đường SDA bị khóa cứng (Bus Lock-up), Master không thể phát được điều kiện START vì không thể kéo SDA từ cao xuống thấp!
 
@@ -1379,14 +1380,14 @@ void I2C1_Bus_Recovery(void) {
 
 ---
 
-### 14.8.2 Bảng các lỗi thường gặp khi lập trình I2C với HAL (Troubleshooting Table)
+### 13.8.2 Bảng các lỗi thường gặp khi lập trình I2C với HAL (Troubleshooting Table)
 
-Bảng 14.3 tổng hợp 8 lỗi kinh điển nhất mà kỹ sư lập trình STM32 thường gặp phải khi làm việc với giao tiếp I2C, kèm theo nguyên nhân gốc rễ và giải pháp khắc phục dứt điểm.
+Bảng 13.3 tổng hợp 8 lỗi kinh điển nhất mà kỹ sư lập trình STM32 thường gặp phải khi làm việc với giao tiếp I2C, kèm theo nguyên nhân gốc rễ và giải pháp khắc phục dứt điểm.
 
-###### Bảng 14.3: 8 lỗi kinh điển khi lập trình I2C HAL trên STM32F4
+###### Bảng 13.3: 8 lỗi kinh điển khi lập trình I2C HAL trên STM32F4
 | STT | Tên lỗi thường gặp / Hiện tượng | Triệu chứng thực tế | Cơ chế lỗi gốc rễ (Root Cause) | Giải pháp triệt để |
 | :---: | :--- | :--- | :--- | :--- |
-| **1** | **Khóa cứng bus do Slave ghìm SDA ở mức Thấp (Bus Lock-up)** | Chương trình bị treo vĩnh viễn ở hàm `HAL_I2C_...`, đo chân SDA luôn luôn ở mức $0\text{V}$, nạp lại code hoặc nhấn Reset chip vẫn không hết. | Vi điều khiển bị reset giữa chừng một giao dịch đọc khi Slave đang kéo SDA xuống mức 0. Slave vẫn đang chờ xung nhịp để phát nốt dữ liệu nên nó tiếp tục giữ chặt đường SDA. Master khởi động lại không thể phát được điều kiện START vì SDA đã ở mức thấp sẵn. | Áp dụng quy trình khôi phục bus (mục 14.8.1): Chuyển chân sang GPIO, phát tối đa 9 xung trên chân SCL để Slave đẩy hết dữ liệu và nhả SDA, sau đó phát lệnh STOP và tái khởi tạo I2C. |
+| **1** | **Khóa cứng bus do Slave ghìm SDA ở mức Thấp (Bus Lock-up)** | Chương trình bị treo vĩnh viễn ở hàm `HAL_I2C_...`, đo chân SDA luôn luôn ở mức $0\text{V}$, nạp lại code hoặc nhấn Reset chip vẫn không hết. | Vi điều khiển bị reset giữa chừng một giao dịch đọc khi Slave đang kéo SDA xuống mức 0. Slave vẫn đang chờ xung nhịp để phát nốt dữ liệu nên nó tiếp tục giữ chặt đường SDA. Master khởi động lại không thể phát được điều kiện START vì SDA đã ở mức thấp sẵn. | Áp dụng quy trình khôi phục bus (mục 13.8.1): Chuyển chân sang GPIO, phát tối đa 9 xung trên chân SCL để Slave đẩy hết dữ liệu và nhả SDA, sau đó phát lệnh STOP và tái khởi tạo I2C. |
 | **2** | **Cờ `BUSY` bị kẹt ở mức 1 sau khi nạp code hoặc Reset mềm** | Hàm `HAL_I2C_Init()` thành công nhưng mọi lệnh gọi truyền nhận sau đó đều trả về ngay lập tức mã lỗi `HAL_BUSY`. | Lỗi phần cứng đã được ghi nhận trong Errata của STM32F4 (ES0182): Khi khởi tạo I2C trong khi các chân GPIO chưa ổn định ở mức cao, khối logic I2C hiểu nhầm bus đang bận và bật cờ `BUSY` trong `I2C_SR2`. Cờ này không tự xóa được bằng phần mềm đơn thuần. | Thực hiện Reset mềm ngoại vi bằng cặp lệnh `I2C1->CR1 \|= I2C_CR1_SWRST;` rồi `I2C1->CR1 &= ~I2C_CR1_SWRST;` trước khi cấu hình các thanh ghi, hoặc khởi tạo GPIO trước khi cấp clock cho I2C. |
 | **3** | **Quên dịch trái 1 bit địa chỉ thiết bị khi dùng hàm HAL** | Quét thiết bị không thấy, hàm `HAL_I2C_Master_Transmit()` luôn trả về `HAL_ERROR` (NACK) dù mạch nối dây hoàn toàn đúng. | Thư viện HAL yêu cầu tham số `DevAddress` là địa chỉ 8-bit hoàn chỉnh (đã bao gồm bit R/W ở vị trí bit 0). Nếu truyền trực tiếp địa chỉ 7-bit (ví dụ `0x68` cho DS3231) mà không dịch trái, HAL sẽ phát ra địa chỉ `0x34` lên bus, dẫn tới không Slave nào nhận diện. | Luôn luôn truyền địa chỉ vào hàm HAL dưới dạng dịch trái 1 bit: `(DEV_ADDR << 1)` (ví dụ `0x68 << 1 = 0xD0`). |
 | **4** | **Thiếu điện trở kéo lên Pull-up hoặc dùng Pull-up nội $40\text{ k}\Omega$** | Bus hoàn toàn không hoạt động, đo điện áp SDA/SCL chỉ đạt khoảng $0.8\text{V} - 1.5\text{V}$, dạng sóng trên máy hiện sóng bị méo thành hình cong tù đầu. | Cấu hình cực máng hở Open-Drain bắt buộc phải có điện trở kéo lên ngoài. Điện trở kéo lên nội của STM32 quá lớn ($40\text{ k}\Omega$), kết hợp với điện dung ký sinh $C_ b$ tạo ra hằng số thời gian $\tau$ quá lớn, điện áp không kịp đạt ngưỡng logic 1 trước chu kỳ xung tiếp theo. | Hàn bổ sung cặp điện trở kéo lên ngoài $R_ P = 4.7\text{ k}\Omega$ (cho $100\text{ kHz}$) hoặc $2.2\text{ k}\Omega$ (cho $400\text{ kHz}$) nối từ đường SDA/SCL lên nguồn $V_ {DD} = 3.3\text{V}$. |
@@ -1397,7 +1398,7 @@ Bảng 14.3 tổng hợp 8 lỗi kinh điển nhất mà kỹ sư lập trình S
 
 ---
 
-## 14.9 Tóm tắt chương
+## 13.9 Tóm tắt chương
 
 1. **Đặc tính 2 dây cực máng hở:** I2C chỉ sử dụng 2 dây SDA và SCL hoạt động theo nguyên lý Open-Drain kết hợp điện trở kéo lên $R_P$ ngoài (thường dùng $4.7\text{ k}\Omega$ ở 100 kHz, $2.2\text{ k}\Omega$ ở 400 kHz với nguồn 3.3V). Mức 0 luôn thắng (Wired-AND), triệt tiêu nguy cơ ngắn mạch.
 2. **Cơ chế định địa chỉ:** Cho phép kết nối tối đa 112 thiết bị Slave hợp lệ trên cùng một bus (từ địa chỉ `0x08` đến `0x77`). Thư viện HAL yêu cầu truyền vào địa chỉ 8-bit đã dịch trái 1 bit (`Addr << 1`).
@@ -1414,9 +1415,9 @@ Bảng 14.3 tổng hợp 8 lỗi kinh điển nhất mà kỹ sư lập trình S
 
 ---
 
-## 14.10 Câu hỏi ôn tập và Bài tập tự luyện
+## 13.10 Câu hỏi ôn tập và Bài tập tự luyện
 
-### 14.10.1 Câu hỏi lý thuyết
+### 13.10.1 Câu hỏi lý thuyết
 
 1. Phân tích nguyên lý hoạt động của cấu hình ngõ ra Open-Drain và mạch logic Wired-AND trên bus I2C. Điều gì sẽ xảy ra nếu một kỹ sư vô tình cấu hình chân GPIO I2C ở chế độ Push-Pull?
 2. Phân biệt sự khác nhau giữa điều kiện START, STOP và Repeated START về mặt giản đồ thời gian. Tại sao khi đọc dữ liệu từ một thanh ghi nội của cảm biến, việc sử dụng Repeated START là bắt buộc thay vì phát tín hiệu STOP rồi phát tín hiệu START mới?
@@ -1424,7 +1425,7 @@ Bảng 14.3 tổng hợp 8 lỗi kinh điển nhất mà kỹ sư lập trình S
 4. Trình bày vai trò của bit ACK và NACK ở xung nhịp thứ 9. Trong những trường hợp nào thì việc xuất hiện bit NACK được coi là hành vi bình thường của hệ thống?
 5. Giải thích cơ chế kéo dãn xung nhịp (Clock Stretching). Thiết bị Slave thực hiện việc này bằng cách nào và phần cứng Master phản ứng ra sao?
 
-### 14.10.2 Bài tập tính toán thông số
+### 13.10.2 Bài tập tính toán thông số
 
 6. Cho vi điều khiển STM32F407 hoạt động ở tần số bus $\text{APB1} = 42\text{ MHz}$.
    - Tính giá trị cần nạp vào thanh ghi `I2C_CCR` và `I2C_TRISE` để cấu hình giao tiếp I2C chạy ở tốc độ Standard-mode ($100\text{ kHz}$).
@@ -1432,15 +1433,15 @@ Bảng 14.3 tổng hợp 8 lỗi kinh điển nhất mà kỹ sư lập trình S
 7. Giả sử hệ thống hạ xung nhịp để tiết kiệm năng lượng, tần số bus APB1 chỉ còn $f_{\text{PCLK1}} = 16\text{ MHz}$. Hãy tính toán giá trị các trường `FREQ[5:0]`, `CCR[11:0]` và `TRISE[5:0]` để tạo ra xung nhịp SCL chuẩn $100\text{ kHz}$.
 8. Một đường bus I2C có tổng điện dung ký sinh đo được là $C_b = 150\text{ pF}$, điện áp nguồn $V_{DD} = 3.3\text{V}$. Hãy ước lượng thời gian tăng sườn xung $t_r$ khi sử dụng điện trở kéo lên $R_P = 4.7\text{ k}\Omega$ (biết công thức $t_r \approx 0.8473 \times R_P \times C_b$) và kiểm tra xem có thỏa mãn tiêu chuẩn Standard-mode ($t_r \le 1000\text{ ns}$) hay không.
 
-### 14.10.3 Bài tập lập trình thực hành
+### 13.10.3 Bài tập lập trình thực hành
 
 9. Viết chương trình sử dụng thư viện HAL quét toàn bộ bus I2C1 (chân PB6/PB7). Nếu tìm thấy ít nhất một thiết bị trên bus, chương trình sẽ nhấp nháy đèn LED1 (PA6) với chu kỳ 200ms; nếu không tìm thấy thiết bị nào, đèn LED1 sẽ sáng liên tục.
-10. Dựa vào cấu trúc thanh ghi của IC thời gian thực DS3231 ở mục 14.7, hãy viết hàm hoàn chỉnh `DS3231_SetDateTime_HAL()` cho phép cài đặt đầy đủ cả Giờ, Phút, Giây, Thứ, Ngày, Tháng, Năm (có xử lý chuyển đổi từ số thập phân sang mã BCD).
+10. Dựa vào cấu trúc thanh ghi của IC thời gian thực DS3231 ở mục 13.7, hãy viết hàm hoàn chỉnh `DS3231_SetDateTime_HAL()` cho phép cài đặt đầy đủ cả Giờ, Phút, Giây, Thứ, Ngày, Tháng, Năm (có xử lý chuyển đổi từ số thập phân sang mã BCD).
 11. Viết một module phần mềm độc lập xử lý giao tiếp cảm biến I2C có tích hợp cơ chế tự phục hồi: Khi hàm đọc cảm biến trả về mã lỗi `HAL_TIMEOUT` hoặc `HAL_ERROR` quá 3 lần liên tiếp, hệ thống sẽ tự động gọi hàm `I2C1_Bus_Recovery()` để phát 9 xung giải phóng bus, sau đó khởi động lại ngoại vi I2C và thử lại.
 
 ---
 
-## 14.11 Tài liệu tham khảo
+## 13.11 Tài liệu tham khảo
 
 1. STMicroelectronics, *RM0090 Reference Manual: STM32F405/415, STM32F407/417, STM32F427/437 and STM32F429/439 advanced Arm®-based 32-bit MCUs*, Chapter 27: Inter-integrated circuit (I2C) interface.
 2. STMicroelectronics, *STM32F407xx Datasheet: Arm Cortex-M4 32-bit MCU+FPU*, Table 9: Alternate function mapping (AF4 - I2C1/I2C2/I2C3).
@@ -1452,8 +1453,8 @@ Bảng 14.3 tổng hợp 8 lỗi kinh điển nhất mà kỹ sư lập trình S
 ---
 
 > **ĐIỀU HƯỚNG GIÁO TRÌNH STM32F407**
-> [← Chương 13: Đọc Ghi bộ nhớ FLASH nội vi STM32F4](Chuong_13_Doc_Ghi_Bo_Nho_FLASH_Noi_Vi_STM32F4.md) | [🏠 Mục lục Giáo trình](../Thuc_Hanh/README.md) | [Chương 15: Giao tiếp SPI →](Chuong_15_Giao_Tiep_SPI.md)
+> [← Chương 12: Đọc Ghi bộ nhớ FLASH nội vi STM32F4](Chuong_12_Doc_Ghi_Bo_Nho_FLASH_Noi_Vi_STM32F4.md) | [🏠 Mục lục Giáo trình](README.md) | [Chương 14: Giao tiếp SPI →](Chuong_14_Giao_Tiep_SPI.md)
 
 ---
 
-**Thẻ liên kết chủ đề**: #stm32f4 #arm_cortex_m4 #giao_trinh #chuong_14 #i2c #sda #scl #open_drain #pull_up #start_stop #repeated_start #clock_stretching #bus_recovery #ds3231 #rtc #bare_metal #hal_i2c
+**Thẻ liên kết chủ đề**: #stm32f4 #arm_cortex_m4 #giao_trinh #chuong_13 #i2c #sda #scl #open_drain #pull_up #start_stop #repeated_start #clock_stretching #bus_recovery #ds3231 #rtc #bare_metal #hal_i2c

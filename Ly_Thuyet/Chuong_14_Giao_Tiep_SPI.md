@@ -1,9 +1,10 @@
 > **ĐIỀU HƯỚNG GIÁO TRÌNH STM32F407**
-> [← Chương 14: Giao tiếp I2C](Chuong_14_Giao_Tiep_I2C.md) | [🏠 Mục lục Giáo trình](../Thuc_Hanh/README.md) | [Chương 16: Giao tiếp 1-Wire →](Chuong_16_Giao_Tiep_1_Wire.md)
+> [← Chương 13: Giao tiếp I2C](Chuong_13_Giao_Tiep_I2C.md) | [🏠 Mục lục Giáo trình](README.md) | [Chương 15: Giao tiếp 1-Wire →](Chuong_15_Giao_Tiep_1_Wire.md)
 
 ---
 
-# Chương 15: Giao tiếp SPI
+# Chương 14: Giao tiếp SPI
+
 
 > [!NOTE]
 > **Tóm tắt nội dung chương:**
@@ -37,7 +38,7 @@
 
 ---
 
-## 15.1 Tổng quan về giao tiếp SPI
+## 14.1 Tổng quan về giao tiếp SPI
 
 SPI (Serial Peripheral Interface) là chuẩn giao tiếp nối tiếp đồng bộ, **song công đầy đủ (Full-Duplex)**, do hãng Motorola đề xuất từ đầu thập niên 1980. Với ưu thế về cấu trúc phần cứng đơn giản và tốc độ truyền tải vượt trội (có thể đạt tới hàng chục megabit mỗi giây), SPI đã trở thành chuẩn giao tiếp công nghiệp thống trị trong các ứng dụng đòi hỏi băng thông lớn như: bộ nhớ Flash nối tiếp (W25Qxx), thẻ nhớ SD/microSD, màn hình đồ họa màu LCD/TFT, bộ chuyển đổi tương tự - số ADC/DAC tốc độ cao, và các module truyền thông không dây (NRF24L01, LoRa SX1278).
 
@@ -48,7 +49,7 @@ SPI (Serial Peripheral Interface) là chuẩn giao tiếp nối tiếp đồng b
 | **MISO** | SDI, DOUT, SOMI | Ngõ vào (Input) | Đường truyền dữ liệu nối tiếp từ Slave phản hồi về Master (*Master In Slave Out*). |
 | **CS** | SS, NSS, CE | Ngõ ra (Output) | Tín hiệu chọn chip Slave (*Chip Select*), quy ước chuẩn **tích cực mức Thấp (Active-Low)**. |
 
-*Bảng 15.1 – Bốn đường tín hiệu tiêu chuẩn của bus SPI.*
+*Bảng 14.1 – Bốn đường tín hiệu tiêu chuẩn của bus SPI.*
 
 Đặc điểm hoạt động cốt lõi của giao thức SPI:
 - **Mô hình một Master – nhiều Slave:** Trong toàn bộ phiên làm việc, chỉ có duy nhất một thiết bị đóng vai trò Master làm chủ xung nhịp SCK. Mỗi thiết bị Slave trên bus được điều khiển chọn lọc thông qua **một đường chân CS riêng biệt**. Chỉ có thiết bị Slave nào có chân CS bị kéo xuống mức Thấp ($0\text{V}$) mới được phép kích hoạt mạch giao tiếp và lái tín hiệu lên đường MISO; tất cả các Slave còn lại bắt buộc phải thả chân MISO của mình về trạng thái trở kháng cao.
@@ -56,11 +57,11 @@ SPI (Serial Peripheral Interface) là chuẩn giao tiếp nối tiếp đồng b
 - **Tốc độ truyền không bị giới hạn cứng:** Giao thức SPI không áp đặt bất kỳ giới hạn tần số tối đa nào (như mức 100 kHz hay 400 kHz của I2C). Tốc độ truyền hoàn toàn phụ thuộc vào khả năng đáp ứng của phần cứng vi điều khiển Master, tốc độ chuyển mạch của IC Slave và độ dài đường dây mạch in (thường hoạt động ổn định từ $1\text{ MHz}$ đến trên $40\text{ MHz}$).
 - **Tầng đệm ngõ ra kiểu Push-Pull:** Các đường truyền SCK, MOSI, MISO sử dụng mạch lái chủ động Push-Pull (cả transistor kéo lên nguồn và transistor kéo xuống mass), mang lại sườn xung lên dốc đứng, loại bỏ hoàn toàn sự phụ thuộc vào điện trở kéo lên như I2C, từ đó cho phép đạt tần số làm việc rất cao.
 
-*Hình 15.1 – Sơ đồ ghép nối tổng quan bus SPI giữa Master và một Slave (SCK, MOSI, MISO, CS).*
+*Hình 14.1 – Sơ đồ ghép nối tổng quan bus SPI giữa Master và một Slave (SCK, MOSI, MISO, CS).*
 
 ---
 
-### 15.1.1 Nguyên lý thanh ghi dịch (Shift Register Exchange)
+### 14.1.1 Nguyên lý thanh ghi dịch (Shift Register Exchange)
 
 Bản chất sâu xa bên trong phần cứng của giao tiếp SPI là **sự hoán đổi nội dung đồng thời giữa hai thanh ghi dịch 8-bit** (hoặc 16-bit): một thanh ghi đặt bên trong Master và một thanh ghi đặt bên trong Slave, được nối khép kín thành một vòng tròn thông qua hai đường dây MOSI và MISO.
 
@@ -80,7 +81,7 @@ Bản chất sâu xa bên trong phần cứng của giao tiếp SPI là **sự h
   └───────────────────────────┘               └───────────────────────────┘
 ```
 
-*Hình 15.2 – Nguyên lý hoán đổi nội dung dữ liệu thông qua cặp thanh ghi dịch vòng (Shift Registers).*
+*Hình 14.2 – Nguyên lý hoán đổi nội dung dữ liệu thông qua cặp thanh ghi dịch vòng (Shift Registers).*
 
 Cơ chế dịch bit diễn ra nhịp nhàng theo từng xung nhịp SCK:
 1. Mỗi khi Master phát ra một sườn xung nhịp SCK, bit có trọng số cao nhất (MSB) của thanh ghi Master được đẩy ra đường dây **MOSI**, đồng thời bit MSB của thanh ghi Slave cũng được đẩy ra đường dây **MISO**.
@@ -92,7 +93,7 @@ Cơ chế dịch bit diễn ra nhịp nhàng theo từng xung nhịp SCK:
 
 ---
 
-### 15.1.2 Ba phương pháp kết nối nhiều Slave
+### 14.1.2 Ba phương pháp kết nối nhiều Slave
 
 Trong các hệ thống nhúng có nhiều thiết bị ngoại vi SPI, có ba phương pháp kiến trúc phần cứng để ghép nối các Slave với một vi điều khiển Master duy nhất:
 
@@ -113,7 +114,7 @@ Một số linh kiện SPI đặc thù (như IC mở rộng ngõ ra 74HC595, IC 
 Khi số lượng Slave quá lớn nhưng vi điều khiển bị giới hạn số chân GPIO, lập trình viên có thể sử dụng một IC giải mã nhị phân sang thập phân tích cực mức thấp (ví dụ IC 74HC138: 3 đường vào chọn 8 đường ra Active-Low).
 - Chỉ với 3 chân GPIO điều khiển địa chỉ và 1 chân kích hoạt (Enable), Master có thể điều khiển chọn lọc tới 8 đường CS riêng biệt mà không lo bị tranh chấp bus.
 
-*Hình 15.4 – Hai mô hình kết nối nhiều Slave: Mắc song song (Multidrop) và Mắc chuỗi (Daisy Chain).*
+*Hình 14.4 – Hai mô hình kết nối nhiều Slave: Mắc song song (Multidrop) và Mắc chuỗi (Daisy Chain).*
 
 > [!WARNING] **Lưu ý sống còn về trạng thái chân CS lúc khởi động hệ thống**
 > Sau khi Reset vi điều khiển STM32, toàn bộ các chân GPIO đều ở trạng thái mặc định là **Input Floating (Ngõ vào thả nổi)** với mức điện áp không xác định. Nếu trên mạch in không có điện trở kéo lên ngoài ($10\text{ k}\Omega$ lên $3.3\text{V}$) cho các đường CS, các chân CS này có thể trôi xuống mức thấp, khiến nhiều Slave cùng bị kích hoạt cùng một lúc. Khi Master phát lệnh cấu hình cho Slave 1, Slave 2 có thể hiểu nhầm và nhận sai lệnh, gây treo thiết bị.
@@ -121,7 +122,7 @@ Khi số lượng Slave quá lớn nhưng vi điều khiển bị giới hạn s
 
 ---
 
-### 15.1.3 Trạng thái trở kháng cao (High-Impedance / Tri-State) của đường MISO
+### 14.1.3 Trạng thái trở kháng cao (High-Impedance / Tri-State) của đường MISO
 
 Trong cấu hình mắc song song (Multidrop), chân MISO của tất cả các Slave đều được đấu nối chung vào một đường mạch duy nhất dẫn về vi điều khiển Master. Để kiến trúc này hoạt động an toàn và không xảy ra hiện tượng đoản mạch:
 - Slave nào **đang có chân CS ở mức Thấp** sẽ tích cực điều khiển đường MISO (kéo lên 3.3V hoặc kéo xuống 0V theo dữ liệu gửi đi).
@@ -131,7 +132,7 @@ Nếu một linh kiện Slave giá rẻ thiết kế lỗi không đưa ngõ ra 
 
 ---
 
-### 15.1.4 Đặc điểm khung truyền dữ liệu SPI
+### 14.1.4 Đặc điểm khung truyền dữ liệu SPI
 
 Mặc dù giao thức SPI rất linh hoạt và không có tiêu chuẩn khung đóng gói khắt khe như UART hay I2C, phần cứng ngoại vi và thiết bị thực tế luôn tuân thủ các đặc tính sau:
 1. **Độ dài từ dữ liệu (Data Size):** Khung truyền phổ biến nhất là **8-bit (1 byte)**. Tuy nhiên, ngoại vi SPI của STM32F407 hỗ trợ cấu hình chuyển đổi linh hoạt giữa khung **8-bit** và khung **16-bit** (thông qua bit `DFF` trong thanh ghi `SPI_CR1`). Khung 16-bit đặc biệt hữu dụng khi giao tiếp với các bộ điều khiển màn hình LCD màu TFT (chuẩn màu RGB565) hoặc các chip giải mã âm thanh Audio DAC 16-bit, giúp tăng gấp đôi thông lượng truyền mà không tốn công chia tách byte.
@@ -140,7 +141,7 @@ Mặc dù giao thức SPI rất linh hoạt và không có tiêu chuẩn khung �
 
 ---
 
-### 15.1.5 Bảng đối chiếu thuật ngữ chân tín hiệu theo các hãng
+### 14.1.5 Bảng đối chiếu thuật ngữ chân tín hiệu theo các hãng
 
 Do Motorola không đăng ký bản quyền thương hiệu cho SPI, mỗi nhà sản xuất vi điều khiển và linh kiện bán dẫn (TI, Microchip, NXP, Analog Devices) lại sử dụng những nhãn chân khác nhau trên sơ đồ nguyên lý. Bảng dưới đây giúp lập trình viên tra cứu chính xác bản chất chức năng:
 
@@ -151,11 +152,11 @@ Do Motorola không đăng ký bản quyền thương hiệu cho SPI, mỗi nhà 
 | **Dữ liệu Slave $\rightarrow$ Master** | **MISO** | SDI (trên Master), SDO / DOUT / SO (trên Slave), SOMI, MRST | **CIPO** (*Controller In Peripheral Out*) / **POCI** |
 | **Chọn chip Slave** | **CS** | SS (*Slave Select*), NSS (*Negative Slave Select* trên STM32), CE, SSEL | **CS** (*Chip Select*) |
 
-*Bảng 15.2 – Bảng đối chiếu thuật ngữ chân SPI theo các tiêu chuẩn quốc tế.*
+*Bảng 14.2 – Bảng đối chiếu thuật ngữ chân SPI theo các tiêu chuẩn quốc tế.*
 
 ---
 
-## 15.2 Bốn chế độ hoạt động của SPI: CPOL và CPHA
+## 14.2 Bốn chế độ hoạt động của SPI: CPOL và CPHA
 
 Khác với UART hay I2C có quy định sườn xung cứng nhắc, giao thức SPI cho phép lập trình viên tùy biến mối quan hệ đồng bộ giữa xung nhịp SCK và dữ liệu đường truyền thông qua hai tham số cấu hình phần cứng:
 - **`CPOL` (Clock Polarity - Cực tính xung nhịp):** Xác định mức điện áp logic của đường xung SCK khi bus ở trạng thái rảnh rỗi (Idle state - khi không có giao dịch truyền dữ liệu):
@@ -174,9 +175,9 @@ Sự kết hợp giữa 2 giá trị của `CPOL` và 2 giá trị của `CPHA` 
 | **Mode 2** | **1** | **0** | **Cao ($3.3\text{V}$)** | **Cạnh xuống (Falling Edge)** | Cạnh lên (Rising Edge) & khi CS hạ Thấp |
 | **Mode 3** | **1** | **1** | **Cao ($3.3\text{V}$)** | **Cạnh lên (Rising Edge)** | Cạnh xuống (Falling Edge) |
 
-*Bảng 15.3 – Bảng phân loại 4 chế độ vận hành chuẩn của bus SPI.*
+*Bảng 14.3 – Bảng phân loại 4 chế độ vận hành chuẩn của bus SPI.*
 
-*Hình 15.3 – Giản đồ thời gian 4 chế độ hoạt động SPI (Mode 0 đến Mode 3) theo CPOL và CPHA.*
+*Hình 14.3 – Giản đồ thời gian 4 chế độ hoạt động SPI (Mode 0 đến Mode 3) theo CPOL và CPHA.*
 
 > [!IMPORTANT] **Quy tắc bắt buộc khi thiết lập Chế độ SPI**
 > 1. Vi điều khiển Master và thiết bị ngoại vi Slave **bắt buộc phải được cấu hình chạy chung một Chế độ SPI duy nhất**. Nếu cấu hình sai Mode, dữ liệu đọc về sẽ bị lệch 1-bit, đảo bit, hoặc nhận toàn giá trị rác.
@@ -184,7 +185,7 @@ Sự kết hợp giữa 2 giá trị của `CPOL` và 2 giá trị của `CPHA` 
 
 ---
 
-### 15.2.1 Phân tích chi tiết thời điểm dịch bit và bắt mẫu
+### 14.2.1 Phân tích chi tiết thời điểm dịch bit và bắt mẫu
 
 Một lỗi rất phổ biến của sinh viên là ghi nhớ máy móc: *"CPHA = 0 là lấy mẫu ở cạnh lên"*. Điều này **chỉ đúng khi $\text{CPOL} = 0$**. Định nghĩa chuẩn mực kỹ thuật theo Reference Manual RM0090 phải là:
 - Với **$\text{CPHA} = 0$**: Bit dữ liệu đầu tiên (bit MSB) đã phải được đặt sẵn lên đường MOSI/MISO **ngay từ thời điểm chân CS được kéo xuống mức Thấp**, trước khi có bất kỳ cạnh xung SCK nào xuất hiện! Khi cạnh xung đầu tiên xuất hiện (cạnh lên nếu $\text{CPOL}=0$, cạnh xuống nếu $\text{CPOL}=1$), mạch thu lập tức bắt mẫu giá trị bit này. Cạnh xung thứ hai sau đó sẽ kích hoạt mạch phát đẩy bit tiếp theo ra dây.
@@ -192,7 +193,7 @@ Một lỗi rất phổ biến của sinh viên là ghi nhớ máy móc: *"CPHA 
 
 ---
 
-## 15.3 So sánh chuyên sâu giữa SPI và I2C
+## 14.3 So sánh chuyên sâu giữa SPI và I2C
 
 SPI và I2C là hai chuẩn truyền thông nối tiếp tầm gần (chạy trên cùng bo mạch) phổ biến nhất trong hệ thống nhúng. Bảng dưới đây đối chiếu toàn diện 8 tiêu chí cốt lõi giúp kỹ sư lựa chọn giải pháp tối ưu:
 
@@ -207,7 +208,7 @@ SPI và I2C là hai chuẩn truyền thông nối tiếp tầm gần (chạy tr�
 | **Khả năng mở rộng ngoại vi** | Rất dễ dàng, chỉ cần câu song song 2 dây, miễn không trùng địa chỉ I2C. | Tốn chân vi điều khiển nếu có nhiều Slave (mỗi Slave tốn thêm 1 chân I/O). |
 | **Ứng dụng tiêu biểu** | Cảm biến môi trường, đồng hồ thời gian thực RTC, EEPROM nhỏ, màn OLED nhỏ. | Bộ nhớ Flash tốc độ cao, thẻ nhớ SD, màn hình màu TFT LCD, IC ADC/DAC nhanh. |
 
-*Bảng 15.4 – Bảng so sánh đặc tính kỹ thuật giữa bus I2C và SPI.*
+*Bảng 14.4 – Bảng so sánh đặc tính kỹ thuật giữa bus I2C và SPI.*
 
 ### Tín hiệu báo sự kiện ngoài (INT) và Ready/Busy
 Vì giao thức SPI không có cơ chế dừng dòng chảy (Flow Control) hay kiểm tra trạng thái Slave qua phần mềm, các thiết bị ngoại vi thông minh thường bố trí thêm các chân tín hiệu phần cứng phụ trợ:
@@ -216,7 +217,7 @@ Vì giao thức SPI không có cơ chế dừng dòng chảy (Flow Control) hay 
 
 ---
 
-## 15.4 Khối ngoại vi SPI trên STM32F407
+## 14.4 Khối ngoại vi SPI trên STM32F407
 
 Vi điều khiển STM32F407VET6 tích hợp sẵn **3 bộ điều khiển ngoại vi SPI phần cứng độc lập** (SPI1, SPI2, SPI3), cung cấp khả năng cấu hình Master/Slave, hỗ trợ khung dữ liệu 8-bit hoặc 16-bit, quản lý cờ ngắt, kết nối trực tiếp với bộ điều khiển DMA đa luồng và tích hợp bộ tính mã kiểm tra dư thừa tuần hoàn CRC phần cứng.
 
@@ -226,11 +227,11 @@ Vi điều khiển STM32F407VET6 tích hợp sẵn **3 bộ điều khiển ngo�
 | **SPI2** | **APB1** | **$42\text{ MHz}$** | **$21\text{ MHz}$** ($f_ {\text{PCLK1}} / 2$) | **Sử dụng chuẩn trong giáo trình & bài Lab** (an toàn, không xung đột chân). |
 | **SPI3** | **APB1** | **$42\text{ MHz}$** | **$21\text{ MHz}$** ($f_ {\text{PCLK1}} / 2$) | Kết nối cảm biến mở rộng, module RF không dây NRF24L01. |
 
-*Bảng 15.5 – Phân bổ tài nguyên bus và tốc độ của 3 khối SPI trên STM32F407.*
+*Bảng 14.5 – Phân bổ tài nguyên bus và tốc độ của 3 khối SPI trên STM32F407.*
 
 ---
 
-### 15.4.1 Bảng phân bổ chân tín hiệu và Cảnh báo xung đột phần cứng trên Kit F4VE
+### 14.4.1 Bảng phân bổ chân tín hiệu và Cảnh báo xung đột phần cứng trên Kit F4VE
 
 Bảng dưới đây liệt kê các chân chức năng thay thế (Alternate Function) của ngoại vi SPI trên STM32F407:
 
@@ -240,7 +241,7 @@ Bảng dưới đây liệt kê các chân chức năng thay thế (Alternate Fu
 | **SPI2** | **`PB13`** hoặc `PB10`| **`PB14`** hoặc `PC2` | **`PB15`** hoặc `PC3` | **`PB12`** | **AF5** |
 | **SPI3** | `PB3` hoặc `PC10` | `PB4` hoặc `PC11` | `PB5` hoặc `PC12` | `PA15` | **AF6** |
 
-*Bảng 15.6 – Ánh xạ chân GPIO cho các khối SPI trên STM32F407.*
+*Bảng 14.6 – Ánh xạ chân GPIO cho các khối SPI trên STM32F407.*
 
 > [!CAUTION] **CẢNH BÁO XUNG ĐỘT PHẦN CỨNG ĐẶC BIỆT NGUY HIỂM TRÊN KIT STM32F407VET6**
 > Theo thiết kế sơ đồ nguyên lý chuẩn của bo mạch học tập STM32F407VET6 (và các kit Black Pill F407 tương đương):
@@ -260,7 +261,7 @@ Bảng dưới đây liệt kê các chân chức năng thay thế (Alternate Fu
 
 ---
 
-### 15.4.2 Các thanh ghi cấu hình cốt lõi của ngoại vi SPI
+### 14.4.2 Các thanh ghi cấu hình cốt lõi của ngoại vi SPI
 
 Để làm chủ lập trình Bare-metal CMSIS, kỹ sư cần nắm vững vai trò của 4 thanh ghi 32-bit cốt lõi sau:
 
@@ -294,7 +295,7 @@ Bảng dưới đây liệt kê các chân chức năng thay thế (Alternate Fu
 
 ---
 
-### 15.4.3 Cách tính tốc độ xung nhịp SCK
+### 14.4.3 Cách tính tốc độ xung nhịp SCK
 
 Xung nhịp SCK phát ra từ Master được chia trực tiếp từ tần số xung nhịp của bus APB mà ngoại vi SPI đó trực thuộc, căn cứ theo 3 bit cấu hình `BR[2:0]` trong thanh ghi `SPI_CR1`:
 $$f_{\text{SCK}} = \frac{f_{\text{PCLK}}}{2^{(\text{BR} + 1)}}$$
@@ -312,14 +313,14 @@ Với ngoại vi **SPI2** gắn trên bus **APB1 ($f_{\text{PCLK1}} = 42\text{ M
 | `110` | $/128$ | **$328.125\text{ kHz}$** | `SPI_BAUDRATEPRESCALER_128` |
 | `111` | $/256$ | **$164.0625\text{ kHz}$** | `SPI_BAUDRATEPRESCALER_256` |
 
-*Bảng 15.7 – Bảng tra cứu tốc độ SCK của SPI2 trên bus APB1 theo hệ số chia Prescaler.*
+*Bảng 14.7 – Bảng tra cứu tốc độ SCK của SPI2 trên bus APB1 theo hệ số chia Prescaler.*
 
 > [!TIP] **Kinh nghiệm thực hành phòng Lab**
 > Khi nối mạch thí nghiệm bằng dây cắm Breadboard dài ($15\text{ cm} - 20\text{ cm}$), điện dung ký sinh trên dây dẫn và tiếp xúc cơ học lỏng lẻo sẽ làm méo sườn xung cao tần. Sinh viên nên chọn bộ chia `SPI_BAUDRATEPRESCALER_16` ($2.625\text{ MHz}$) hoặc `SPI_BAUDRATEPRESCALER_32` ($1.3125\text{ MHz}$) để kiểm tra độ tin cậy của thuật toán trước, sau đó mới tăng dần tốc độ khi hàn mạch in cố định.
 
 ---
 
-### 15.4.4 Quản lý chân chọn Slave bằng phần mềm (Software NSS Management)
+### 14.4.4 Quản lý chân chọn Slave bằng phần mềm (Software NSS Management)
 
 Trên vi điều khiển STM32, chân chọn chip phần cứng NSS có cơ chế tự động bảo vệ chống xung đột đa Master (Multi-Master Protection). Nếu cấu hình chân NSS phần cứng mà vô tình có một tín hiệu điện áp kéo chân này xuống mức Thấp, khối SPI sẽ tự hiểu là có một Master khác đang chiếm bus, nó lập tức tự động tước quyền Master (xóa bit `MSTR = 0`), khóa phát xung SCK và bật cờ báo lỗi chế độ `MODF` (`SPI_SR_MODF`).
 
@@ -331,9 +332,9 @@ Trên vi điều khiển STM32, chân chọn chip phần cứng NSS có cơ ch�
 
 ---
 
-## 15.5 Lập trình SPI Master bằng thanh ghi Bare-metal (CMSIS)
+## 14.5 Lập trình SPI Master bằng thanh ghi Bare-metal (CMSIS)
 
-### 15.5.1 Cấu hình khởi tạo ngoại vi SPI2 Bare-metal
+### 14.5.1 Cấu hình khởi tạo ngoại vi SPI2 Bare-metal
 Quy trình cấu hình ngoại vi SPI2 hoạt động ở chế độ Master, Mode 0 (`CPOL=0, CPHA=0`), truyền MSB trước, tốc độ SCK = 2.625 MHz (chia 16), quản lý NSS bằng phần mềm:
 
 ```c
@@ -390,7 +391,7 @@ void SPI2_Baremetal_Init(void)
 
 ---
 
-### 15.5.2 Hàm truyền nhận một byte và hàm đồng bộ chờ rảnh
+### 14.5.2 Hàm truyền nhận một byte và hàm đồng bộ chờ rảnh
 Vì bản chất SPI là song công đầy đủ, một hàm duy nhất vừa gửi vừa nhận đồng thời:
 
 ```c
@@ -437,7 +438,7 @@ void SPI2_WaitIdle(void)
 
 ---
 
-### 15.5.3 Hàm truyền nhận một khối dữ liệu (Buffer Transfer)
+### 14.5.3 Hàm truyền nhận một khối dữ liệu (Buffer Transfer)
 
 ```c
 /**
@@ -464,11 +465,11 @@ void SPI2_TransferBuffer(const uint8_t *pTx, uint8_t *pRx, uint16_t len)
 
 ---
 
-## 15.6 Lập trình SPI Master với Thư viện chuẩn STM32Cube HAL
+## 14.6 Lập trình SPI Master với Thư viện chuẩn STM32Cube HAL
 
 Thư viện chuẩn STM32Cube HAL đóng gói toàn bộ các thao tác thanh ghi phức tạp của ngoại vi SPI thành một hệ sinh thái hàm API cấp cao, hỗ trợ quản lý trạng thái máy và kiểm soát truyền nhận dữ liệu thông qua cơ chế Polling (chặn), Interrupt (ngắt bất đồng bộ) và DMA (tự động hóa không chiếm dụng CPU).
 
-### 15.6.1 Cấu trúc điều khiển cốt lõi: `SPI_HandleTypeDef` & `SPI_InitTypeDef`
+### 14.6.1 Cấu trúc điều khiển cốt lõi: `SPI_HandleTypeDef` & `SPI_InitTypeDef`
 
 Mỗi ngoại vi SPI trong chương trình HAL được đại diện bởi một con trỏ cấu trúc quản lý `SPI_HandleTypeDef`:
 
@@ -507,15 +508,15 @@ Cấu trúc cấu hình tham số `SPI_InitTypeDef` bao gồm các trường k�
 | `CRCCalculation` | `SPI_CRCCALCULATION_DISABLE`, `_ENABLE` | Cho phép bộ phần cứng tự tính toán mã kiểm tra toàn vẹn dữ liệu CRC. |
 | `CRCPolynomial` | Số nguyên lẻ từ $1$ đến $65535$ | Đa thức CRC phần cứng (mặc định bằng $10$). |
 
-*Bảng 15.8 – Ý nghĩa các trường cấu hình trong cấu trúc `SPI_InitTypeDef`.*
+*Bảng 14.8 – Ý nghĩa các trường cấu hình trong cấu trúc `SPI_InitTypeDef`.*
 
 ---
 
-### 15.6.2 Bảng tra cứu tổng hợp các hàm HAL SPI thông dụng (Master API Table)
+### 14.6.2 Bảng tra cứu tổng hợp các hàm HAL SPI thông dụng (Master API Table)
 
-Bảng 15.9 hệ thống hóa đầy đủ các hàm API của thư viện STM32Cube HAL phục vụ điều khiển ngoại vi SPI trên STM32F4 theo chuẩn 6 cột thống nhất:
+Bảng 14.9 hệ thống hóa đầy đủ các hàm API của thư viện STM32Cube HAL phục vụ điều khiển ngoại vi SPI trên STM32F4 theo chuẩn 6 cột thống nhất:
 
-###### Bảng 15.9: Bảng tra cứu tổng hợp các hàm API HAL SPI trên STM32F4
+###### Bảng 14.9: Bảng tra cứu tổng hợp các hàm API HAL SPI trên STM32F4
 | Hàm API HAL | Việc làm / Chức năng | Tham số chính | Kiểu trả về | Tương đương Bare-metal | Lưu ý / Lỗi thường gặp |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `HAL_SPI_Init()` | Khởi tạo ngoại vi SPI theo cấu hình handle | `SPI_HandleTypeDef *hspi` | `HAL_StatusTypeDef` | Ghi `CR1`, `CR2` và gọi hàm `HAL_SPI_MspInit()` | Bắt buộc phải cấu hình xung clock RCC và chân GPIO AF5 trong `MspInit` trước khi gọi hàm này. |
@@ -540,11 +541,11 @@ Bảng 15.9 hệ thống hóa đầy đủ các hàm API của thư viện STM32
 
 ---
 
-### 15.6.3 Hệ thống Macro thông dụng thao tác SPI
+### 14.6.3 Hệ thống Macro thông dụng thao tác SPI
 
-Bảng 15.10 cung cấp danh mục các macro thao tác trực tiếp trên thanh ghi của ngoại vi SPI, giúp tăng tốc độ thực thi và tối ưu hóa tài nguyên phần mềm:
+Bảng 14.10 cung cấp danh mục các macro thao tác trực tiếp trên thanh ghi của ngoại vi SPI, giúp tăng tốc độ thực thi và tối ưu hóa tài nguyên phần mềm:
 
-###### Bảng 15.10: Hệ thống Macro thông dụng thao tác SPI trên STM32F4
+###### Bảng 14.10: Hệ thống Macro thông dụng thao tác SPI trên STM32F4
 | Nhóm chức năng | Tên Macro chuẩn HAL | Cú pháp sử dụng | Tác động thanh ghi | Mục đích kỹ thuật & Trường hợp áp dụng |
 | :--- | :--- | :--- | :--- | :--- |
 | **Quản lý Clock RCC** | Bật xung nhịp SPI1 | `__HAL_RCC_SPI1_CLK_ENABLE()` | `RCC->APB2ENR \|= RCC_APB2ENR_SPI1EN` | Bắt buộc gọi trước khi truy xuất thanh ghi của SPI1 (bus APB2). |
@@ -562,7 +563,7 @@ Bảng 15.10 cung cấp danh mục các macro thao tác trực tiếp trên than
 
 ---
 
-### 15.6.4 Triển khai cấu hình phần cứng cấp thấp MSP và Quản lý Callback
+### 14.6.4 Triển khai cấu hình phần cứng cấp thấp MSP và Quản lý Callback
 
 Tệp `stm32f4xx_hal_msp.c` (hoặc mã sinh ra từ CubeMX) chứa hàm `HAL_SPI_MspInit()`, chịu trách nhiệm cấu hình xung nhịp, chân GPIO và vector ngắt NVIC:
 
@@ -643,9 +644,9 @@ void HAL_SPI_TxRxCpltCallback(SPI_HandleTypeDef *hspi)
 
 ---
 
-## 15.7 Các bài toán ứng dụng thực tế có mã nguồn hoàn chỉnh
+## 14.7 Các bài toán ứng dụng thực tế có mã nguồn hoàn chỉnh
 
-### 15.7.1 Ứng dụng 1: Đọc mã nhận dạng JEDEC ID của chip nhớ Flash SPI W25Qxx
+### 14.7.1 Ứng dụng 1: Đọc mã nhận dạng JEDEC ID của chip nhớ Flash SPI W25Qxx
 
 Dòng chip nhớ Flash nối tiếp Winbond W25Qxx (W25Q16, W25Q32, W25Q64, W25Q128) là bộ nhớ mở rộng tiêu chuẩn trong các thiết bị nhúng để lưu trữ phông chữ, hình ảnh giao diện và nhật ký dữ liệu. Thao tác chuẩn mực đầu tiên để kiểm tra đường truyền SPI có hoạt động chính xác hay không là **đọc mã nhận dạng quốc tế JEDEC ID** thông qua mã lệnh `0x9F`.
 
@@ -720,7 +721,7 @@ uint32_t W25Q_ReadJedecID_HAL(void)
 
 ---
 
-### 15.7.2 Ứng dụng 2: Điều khiển hiển thị đa LED 7 đoạn bằng vi mạch MAX7219
+### 14.7.2 Ứng dụng 2: Điều khiển hiển thị đa LED 7 đoạn bằng vi mạch MAX7219
 
 MAX7219 là vi mạch điều khiển hiển thị LED ma trận / đa LED 7 đoạn (tối đa 8 chữ số) chuyên dụng. Vi mạch sử dụng giao thức nối tiếp tương thích SPI Mode 0 (`CPOL=0, CPHA=0`), truyền MSB trước, với khung dữ liệu cố định **16-bit** (bao gồm 8-bit địa chỉ thanh ghi `D15..D8` và 8-bit dữ liệu điều khiển `D7..D0`).
 
@@ -735,7 +736,7 @@ Dữ liệu được nạp liên tục vào thanh ghi dịch nội bộ khi châ
 | **Shutdown** | `0x0C` | `0x00` hoặc `0x01` | `0x00`: Đưa IC vào chế độ ngủ tiết kiệm điện; `0x01`: Bật IC hoạt động bình thường. |
 | **Display Test** | `0x0F` | `0x00` hoặc `0x01` | `0x01`: Bật sáng kiểm tra toàn bộ tất cả các đoạn LED; `0x00`: Chế độ hoạt động thực tế. |
 
-*Bảng 15.11 – Bảng ánh xạ thanh ghi điều khiển của vi mạch MAX7219.*
+*Bảng 14.11 – Bảng ánh xạ thanh ghi điều khiển của vi mạch MAX7219.*
 
 ```c
 /**
@@ -800,13 +801,13 @@ void MAX7219_DisplayNumber(uint32_t number)
 
 ---
 
-## 15.8 Xử lý lỗi và gỡ rối (Troubleshooting Table)
+## 14.8 Xử lý lỗi và gỡ rối (Troubleshooting Table)
 
-### 15.8.1 Bảng các lỗi thường gặp khi lập trình SPI với HAL (Troubleshooting Table)
+### 14.8.1 Bảng các lỗi thường gặp khi lập trình SPI với HAL (Troubleshooting Table)
 
-Bảng 15.12 đúc kết 10 lỗi kinh điển nhất mà sinh viên và kỹ sư thường gặp phải khi phát triển ứng dụng giao tiếp SPI trên STM32F4, phân tích cơ chế lỗi gốc rễ và đưa ra giải pháp khắc phục dứt điểm:
+Bảng 14.12 đúc kết 10 lỗi kinh điển nhất mà sinh viên và kỹ sư thường gặp phải khi phát triển ứng dụng giao tiếp SPI trên STM32F4, phân tích cơ chế lỗi gốc rễ và đưa ra giải pháp khắc phục dứt điểm:
 
-###### Bảng 15.12: 10 lỗi thường gặp kinh điển khi lập trình SPI HAL trên STM32F4
+###### Bảng 14.12: 10 lỗi thường gặp kinh điển khi lập trình SPI HAL trên STM32F4
 | STT | Tên lỗi thường gặp / Hiện tượng | Triệu chứng thực tế | Cơ chế lỗi gốc rễ (Root Cause) | Giải pháp triệt để |
 |:---:|:---|:---|:---|:---|
 | **1** | **Master đọc về toàn giá trị `0xFF`** | Gọi `HAL_SPI_Receive()` hoặc hàm đọc cảm biến luôn trả về toàn byte `0xFF` (`255`). | 1. Chân MISO bị hở mạch, lỏng dây cắm breadboard.<br>2. Chưa cấp nguồn $3.3\text{V}$ cho chip Slave.<br>3. Chân CS bị treo ở mức Cao (Slave chưa từng được chọn nên thả nổi MISO). | Kiểm tra nguồn Slave; dùng đồng hồ vạn năng đo thông mạch chân MISO; dùng Oscilloscope kiểm tra xem chân CS có thực sự kéo xuống mức Thấp ($0\text{V}$) khi truyền hay không. |
@@ -822,7 +823,7 @@ Bảng 15.12 đúc kết 10 lỗi kinh điển nhất mà sinh viên và kỹ s�
 
 ---
 
-### 15.8.2 Kỹ thuật kiểm tra đo kiểm bằng Logic Analyzer và Máy hiện sóng
+### 14.8.2 Kỹ thuật kiểm tra đo kiểm bằng Logic Analyzer và Máy hiện sóng
 
 Khi gỡ lỗi đường truyền SPI, quan sát trực quan bằng máy đo là giải pháp nhanh chóng và chính xác nhất:
 1. **Sử dụng bộ phân tích logic (Logic Analyzer - Saleae / 24MHz 8-Channel):**
@@ -834,7 +835,7 @@ Khi gỡ lỗi đường truyền SPI, quan sát trực quan bằng máy đo là
 
 ---
 
-## 15.9 Các biến thể mở rộng của chuẩn SPI
+## 14.9 Các biến thể mở rộng của chuẩn SPI
 
 Nhờ tính mở và linh hoạt của chuẩn thực tế, trong công nghiệp đã phát triển nhiều biến thể SPI chuyên biệt:
 1. **SPI 3 dây (3-Wire Half-Duplex SPI):**
@@ -851,7 +852,7 @@ Nhờ tính mở và linh hoạt của chuẩn thực tế, trong công nghiệp
 
 ---
 
-## 15.10 Tóm tắt kiến thức then chốt toàn chương
+## 14.10 Tóm tắt kiến thức then chốt toàn chương
 
 1. **Bản chất giao tiếp SPI:** Là chuẩn truyền thông nối tiếp đồng bộ, song công đầy đủ (Full-Duplex), một Master điều khiển nhiều Slave thông qua các chân chọn chip `CS` độc lập. Tầng đệm Push-Pull mang lại tốc độ cao vượt trội ($1\text{ MHz} - 42\text{ MHz}$).
 2. **Nguyên lý dịch vòng thanh ghi:** Dữ liệu được hoán đổi đồng thời giữa Master và Slave. Muốn đọc 1 byte từ Slave, Master bắt buộc phải phát đi một **byte giả (Dummy Byte)**.
@@ -864,23 +865,23 @@ Nhờ tính mở và linh hoạt của chuẩn thực tế, trong công nghiệp
 
 ---
 
-## 15.11 Câu hỏi ôn tập và Bài tập tự luyện
+## 14.11 Câu hỏi ôn tập và Bài tập tự luyện
 
-### 15.11.1 Câu hỏi lý thuyết
+### 14.11.1 Câu hỏi lý thuyết
 1. **Câu 1:** Tại sao giao tiếp SPI được gọi là giao tiếp song công đầy đủ (Full-Duplex)? Trình bày nguyên lý hoạt động của cặp thanh ghi dịch bên trong Master và Slave, từ đó giải thích vì sao muốn đọc 1 byte dữ liệu từ Slave thì Master vẫn bắt buộc phải phát đi một byte.
 2. **Câu 2:** Định nghĩa ý nghĩa vật lý của hai tham số `CPOL` và `CPHA`. Vẽ giản đồ thời gian minh họa dạng sóng của xung SCK và dữ liệu MOSI cho hai chế độ Mode 0 và Mode 3.
 3. **Câu 3:** Lập bảng so sánh đối chiếu giữa giao tiếp SPI và I2C về các tiêu chí: Số dây truyền dẫn, kiểu tầng đệm ngõ ra, cơ chế chọn thiết bị, tốc độ truyền và cơ chế phát hiện lỗi. Trong ứng dụng đọc cảm biến nhiệt độ chu kỳ 1 giây và ứng dụng hiển thị màn hình LCD màu $320 \times 240$, giao thức nào là lựa chọn tối ưu? Giải thích lý do.
 4. **Câu 4:** Giải thích hiện tượng tranh chấp bus (Bus Contention) trên đường MISO khi ghép nhiều Slave theo cấu hình song song. Trạng thái trở kháng cao (Tri-State) giải quyết vấn đề này như thế nào?
 5. **Câu 5:** Tại sao sau khi Reset vi điều khiển, các chân GPIO dùng làm CS bắt buộc phải được phần mềm kéo lên mức logic Cao ngay lập tức trước khi khởi tạo ngoại vi SPI?
 
-### 15.11.2 Bài tập tính toán định lượng
+### 14.11.2 Bài tập tính toán định lượng
 6. **Bài 1:** Ngoại vi SPI2 của STM32F407 gắn trên bus APB1 có tần số $f_{\text{PCLK1}} = 42\text{ MHz}$. Nếu cấu hình trường `BR[2:0] = 010b` trong thanh ghi `SPI_CR1`:
    - Tính tần số xung nhịp phát ra trên chân SCK.
    - Tính thời gian lý thuyết tối thiểu để Master truyền nhận một khối dữ liệu dung lượng $1\text{ KB}$ ($1024\text{ bytes}$) ở chế độ song công.
 7. **Bài 2:** Yêu cầu thiết kế đặt ra là cần cấu hình ngoại vi SPI1 (trên bus APB2, tần số $f_{\text{PCLK2}} = 84\text{ MHz}$) để giao tiếp với chip nhớ Flash có tốc độ SCK cực đại cho phép là $12\text{ MHz}$. Hãy chọn giá trị nạp vào trường `BR[2:0]` để đạt tốc độ SCK cao nhất mà không vượt quá ngưỡng cho phép, và tính tần số SCK thực tế đạt được.
 8. **Bài 3:** Một bộ điều khiển LED ma trận gồm 4 vi mạch 74HC595 (mỗi IC có thanh ghi dịch 8-bit) ghép nối tiếp theo mô hình chuỗi cúc áo (Daisy Chain). Để cập nhật toàn bộ trạng thái của 32 bóng LED, Master cần phát ra tối thiểu bao nhiêu xung nhịp SCK? Cần điều khiển chân CS như thế nào để dữ liệu đồng loạt xuất hiện ra các chân ngõ ra?
 
-### 15.11.3 Bài tập lập trình thực hành
+### 14.11.3 Bài tập lập trình thực hành
 9. **Bài 4:** Dựa trên cấu hình ngoại vi SPI2 Bare-metal đã học, hãy viết hàm `uint8_t W25Q_ReadStatusReg(void)` để đọc giá trị thanh ghi trạng thái 1 (Status Register 1, mã lệnh `0x05`) của chip nhớ Flash W25Qxx. Kiểm tra bit `BUSY` (bit 0) và trả về 1 nếu Flash đang bận ghi/xóa, trả về 0 nếu Flash đã rảnh rỗi.
 10. **Bài 5:** Viết chương trình hoàn chỉnh sử dụng thư viện STM32Cube HAL kết hợp Timer ngắt chu kỳ 1 giây: Cứ sau mỗi giây, chương trình tự động đọc mã JEDEC ID của Flash W25Qxx qua SPI2; nếu byte đầu tiên đọc về đúng bằng `0xEF` (Winbond), hãy bật sáng đèn LED1 trên chân PA6, ngược lại nếu sai hoặc mất kết nối thì nhấp nháy cảnh báo.
 11. **Bài 6:** Viết chương trình điều khiển IC MAX7219 hiển thị đồng hồ đếm giây từ `0` đến `9999` (sử dụng bộ đếm thời gian thực SysTick không chặn đã học ở Chương 05).
@@ -888,7 +889,7 @@ Nhờ tính mở và linh hoạt của chuẩn thực tế, trong công nghiệp
 
 ---
 
-## 15.12 Tài liệu tham khảo
+## 14.12 Tài liệu tham khảo
 
 1. **STMicroelectronics**, *RM0090: Reference manual – STM32F405/415, STM32F407/417, STM32F427/437 and STM32F429/439 advanced Arm®-based 32-bit MCUs*, Section 28: Serial Peripheral Interface (SPI).
 2. **STMicroelectronics**, *STM32F407xx Datasheet – Production data*, Table 9: Alternate function mapping (AF5/AF6 SPI pinouts) & Table 51: SPI characteristics.
@@ -900,8 +901,8 @@ Nhờ tính mở và linh hoạt của chuẩn thực tế, trong công nghiệp
 ---
 
 > **ĐIỀU HƯỚNG GIÁO TRÌNH STM32F407**
-> [← Chương 14: Giao tiếp I2C](Chuong_14_Giao_Tiep_I2C.md) | [🏠 Mục lục Giáo trình](../Thuc_Hanh/README.md) | [Chương 16: Giao tiếp 1-Wire →](Chuong_16_Giao_Tiep_1_Wire.md)
+> [← Chương 13: Giao tiếp I2C](Chuong_13_Giao_Tiep_I2C.md) | [🏠 Mục lục Giáo trình](README.md) | [Chương 15: Giao tiếp 1-Wire →](Chuong_15_Giao_Tiep_1_Wire.md)
 
 ---
 
-**Thẻ liên kết chủ đề**: #stm32f4 #arm_cortex_m4 #giao_trinh #chuong_15 #spi #sck #mosi #miso #cs #nss #full_duplex #shift_register #cpol #cpha #spi_mode #w25qxx #max7219 #bare_metal #hal_spi
+**Thẻ liên kết chủ đề**: #stm32f4 #arm_cortex_m4 #giao_trinh #chuong_14 #spi #sck #mosi #miso #cs #nss #full_duplex #shift_register #cpol #cpha #spi_mode #w25qxx #max7219 #bare_metal #hal_spi

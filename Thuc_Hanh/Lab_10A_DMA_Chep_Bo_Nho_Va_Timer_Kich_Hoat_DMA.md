@@ -1,5 +1,5 @@
 > **HỆ THỐNG BÀI THỰC HÀNH STM32F407**
-> [📖 Lý thuyết Chương 10](../Ly_Thuyet/Chuong_10_Bo_Dieu_Khien_DMA.md) | [← Lab 09A (Input Capture & HC-SR04)](Lab_09A_Input_Capture_Do_Tan_So_Va_Do_Rong_Xung_HC_SR04.md) | [Lab 11A (ADC DMA & DAC) →](Lab_11A_Chuyen_Doi_ADC_Da_Kenh_Dung_DMA_Va_Phat_Song_DAC.md)
+> [📖 Lý thuyết Chương 10](../Ly_Thuyet/Phu_Luc_D_Tham_Chieu_Kien_Truc_Bo_Dieu_Khien_DMA_STM32F4.md) | [← Lab 09A (Input Capture & HC-SR04)](Lab_09A_Input_Capture_Do_Tan_So_Va_Do_Rong_Xung_HC_SR04.md) | [Lab 11A (ADC DMA & DAC) →](Lab_11A_Chuyen_Doi_ADC_Da_Kenh_Dung_DMA_Va_Phat_Song_DAC.md)
 
 ---
 
@@ -522,7 +522,7 @@ Sinh viên trả lời các câu hỏi sau vào báo cáo thực hành:
 ---
 
 > **HỆ THỐNG BÀI THỰC HÀNH STM32F407**
-> [📖 Lý thuyết Chương 10](../Ly_Thuyet/Chuong_10_Bo_Dieu_Khien_DMA.md) | [← Lab 09A (Input Capture & HC-SR04)](Lab_09A_Input_Capture_Do_Tan_So_Va_Do_Rong_Xung_HC_SR04.md) | [Lab 11A (ADC DMA & DAC) →](Lab_11A_Chuyen_Doi_ADC_Da_Kenh_Dung_DMA_Va_Phat_Song_DAC.md)
+> [📖 Lý thuyết Chương 10](../Ly_Thuyet/Phu_Luc_D_Tham_Chieu_Kien_Truc_Bo_Dieu_Khien_DMA_STM32F4.md) | [← Lab 09A (Input Capture & HC-SR04)](Lab_09A_Input_Capture_Do_Tan_So_Va_Do_Rong_Xung_HC_SR04.md) | [Lab 11A (ADC DMA & DAC) →](Lab_11A_Chuyen_Doi_ADC_Da_Kenh_Dung_DMA_Va_Phat_Song_DAC.md)
 
 ---
 

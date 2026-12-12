@@ -1,9 +1,10 @@
 > **ĐIỀU HƯỚNG GIÁO TRÌNH STM32F407**
-> [← Chương 6: Bộ quản lý ngắt NVIC và ngắt ngoại vi EXTI](Chuong_06_Bo_Quan_Ly_Ngat_NVIC_Va_Ngat_Ngoai_Vi_EXTI.md) | [🏠 Mục lục Giáo trình](../Thuc_Hanh/README.md) | [Chương 8: Điều chế độ rộng xung (PWM) và Ứng dụng →](Chuong_08_Dieu_Che_Do_Rong_Xung_PWM_Va_Ung_Dung.md)
+> [← Chương 6: Bộ quản lý ngắt NVIC và ngắt ngoại vi EXTI](Chuong_06_Bo_Quan_Ly_Ngat_NVIC_Va_Ngat_Ngoai_Vi_EXTI.md) | [🏠 Mục lục Giáo trình](README.md) | [Chương 8: Điều chế độ rộng xung (PWM) và Ứng dụng →](Chuong_08_Dieu_Che_Do_Rong_Xung_PWM_Va_Ung_Dung.md)
 
 ---
 
 # Chương 7: Bộ định thời Timers (Cơ bản, Đa năng, Bộ đếm Counter)
+
 
 > [!NOTE]
 > **Tóm tắt nội dung chương:**
@@ -114,7 +115,7 @@ Khối định thời cơ bản (Basic Timers) gồm hai bộ định thời TIM
 
 </div>
 
-Để làm rõ đường đi của xung nhịp và cơ chế sinh ngắt trên Hình 7.3, sơ đồ Basic Timer được phân rã đơn giản hóa thành **5 khối cốt lõi ①–⑤** trên **Hình 7.4** (tách riêng nhánh phụ `TRGO` sang DAC để học ở Chương 11):
+Để làm rõ đường đi của xung nhịp và cơ chế sinh ngắt trên Hình 7.3, sơ đồ Basic Timer được phân rã đơn giản hóa thành **5 khối cốt lõi ①–⑤** trên **Hình 7.4** (tách riêng nhánh phụ `TRGO` sang DAC để học ở Chương 10):
 
 <div align="center">
 
@@ -131,7 +132,7 @@ Khối định thời cơ bản (Basic Timers) gồm hai bộ định thời TIM
 4. **Khối ④ – Thanh ghi tự động nạp lại (`TIMx_ARR`) và bộ so sánh:** `TIMx_ARR` chứa giá trị trần quy định chu kỳ đếm. Mạch so sánh liên tục đối chiếu `TIMx_CNT` với thanh ghi ARR Shadow. Khi `CNT = ARR`, bộ đếm reset về 0 và phát sinh sự kiện cập nhật `UEV`. Bit `ARPE` trong `TIMx_CR1` quản lý tầng đệm: `ARPE = 0` nạp ngay vào Shadow; `ARPE = 1` giữ ở Preload chờ `UEV` kế tiếp.
 5. **Khối ⑤ – Sự kiện cập nhật `UEV`, cờ `UIF` và ngắt NVIC:** Khi xảy ra `UEV`, phần cứng đặt cờ `UIF = 1` trong thanh ghi `TIMx_SR` và nạp lại các thanh ghi Shadow. Nếu `DIER.UIE = 1`, Timer gửi yêu cầu ngắt tới NVIC (vector `TIM6_DAC_IRQn`); nếu `DIER.UDE = 1`, Timer kích hoạt yêu cầu DMA. Thanh ghi `TIMx_EGR` (bit `UG`) cho phép phần mềm chủ động ép tạo `UEV` để đồng bộ Shadow ngay lập tức.
 
-*(Khối phụ ngoài 5 khối ①–⑤: **Master Mode / `TRGO`** cấu hình qua `TIMx_CR2.MMS[2:0]` phát tín hiệu kích hoạt trực tiếp cho bộ DAC — học chi tiết ở Chương 11.)*
+*(Khối phụ ngoài 5 khối ①–⑤: **Master Mode / `TRGO`** cấu hình qua `TIMx_CR2.MMS[2:0]` phát tín hiệu kích hoạt trực tiếp cho bộ DAC — học chi tiết ở Chương 10.)*
 
 ### 7.2.2 Khối định thời đa năng (General-Purpose Timers: TIM2–TIM5, TIM9–TIM14)
 Khối định thời đa năng (General-Purpose Timers) là nhóm ngoại vi phổ biến và linh hoạt nhất trên STM32F407, mở rộng trực tiếp từ lõi 5 khối của Basic Timer để tương tác thời gian thực với chân vật lý bên ngoài:
@@ -1584,6 +1585,6 @@ Chương 07 đã hoàn thiện toàn bộ **Vùng A và Vùng B** trên Bản đ
 ---
 
 > **ĐIỀU HƯỚNG GIÁO TRÌNH STM32F407**
-> [← Chương 6: Bộ quản lý ngắt NVIC và ngắt ngoại vi EXTI](Chuong_06_Bo_Quan_Ly_Ngat_NVIC_Va_Ngat_Ngoai_Vi_EXTI.md) | [🏠 Mục lục Giáo trình](../Thuc_Hanh/README.md) | [Chương 8: Điều chế độ rộng xung (PWM) và Ứng dụng →](Chuong_08_Dieu_Che_Do_Rong_Xung_PWM_Va_Ung_Dung.md)
+> [← Chương 6: Bộ quản lý ngắt NVIC và ngắt ngoại vi EXTI](Chuong_06_Bo_Quan_Ly_Ngat_NVIC_Va_Ngat_Ngoai_Vi_EXTI.md) | [🏠 Mục lục Giáo trình](README.md) | [Chương 8: Điều chế độ rộng xung (PWM) và Ứng dụng →](Chuong_08_Dieu_Che_Do_Rong_Xung_PWM_Va_Ung_Dung.md)
 
 Thẻ liên kết chủ đề: `#stm32f4` `#arm_cortex_m4` `#giao_trinh` `#chuong_07` `#timer` `#counter` `#time_base` `#hal` `#bare_metal`.

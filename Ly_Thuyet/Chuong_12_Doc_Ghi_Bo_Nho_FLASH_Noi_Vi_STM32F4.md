@@ -1,9 +1,10 @@
 > **ĐIỀU HƯỚNG GIÁO TRÌNH STM32F407**
-> [← Chương 12: Truyền thông nối tiếp UART và USART](Chuong_12_Truyen_Thong_Noi_Tiep_UART_Va_USART.md) | [🏠 Mục lục Giáo trình](../Thuc_Hanh/README.md) | [Chương 14: Giao tiếp I2C →](Chuong_14_Giao_Tiep_I2C.md)
+> [← Chương 11: Truyền thông nối tiếp UART và USART](Chuong_11_Truyen_Thong_Noi_Tiep_UART_Va_USART.md) | [🏠 Mục lục Giáo trình](README.md) | [Chương 13: Giao tiếp I2C →](Chuong_13_Giao_Tiep_I2C.md)
 
 ---
 
-# Chương 13: Đọc Ghi bộ nhớ FLASH nội vi STM32F4
+# Chương 12: Đọc Ghi bộ nhớ FLASH nội vi STM32F4
+
 
 > [!NOTE]
 > > **Tóm tắt nội dung chương:**
@@ -36,7 +37,7 @@
 
 ---
 
-## 13.1 Tổng quan về Bộ nhớ FLASH trong Hệ thống Vi điều khiển STM32F407
+## 12.1 Tổng quan về Bộ nhớ FLASH trong Hệ thống Vi điều khiển STM32F407
 
 Trong kiến trúc hệ thống vi điều khiển nhúng, bộ nhớ được phân chia thành hai nhóm chính:
 - **Bộ nhớ khả biến (Volatile Memory - SRAM):** Tốc độ truy xuất cực nhanh theo từng chu kỳ xung nhịp CPU, nhưng toàn bộ dữ liệu sẽ **bị xóa sạch ngay khi mất nguồn điện**. Thích hợp lưu trữ biến tạm thời, ngăn xếp Stack và vùng nhớ Heap.
@@ -59,7 +60,7 @@ Trong kiến trúc hệ thống vi điều khiển nhúng, bộ nhớ được p
  └────────────────────────────────────────────────────────────────────────┘
 ```
 
-![Hình 13.1: Kết nối giao tiếp bộ nhớ Flash trong kiến trúc hệ thống STM32F4 (Trích từ RM0090 Figure 3)](assets/ch13/fig_03_flash_interface.png)
+![Hình 12.1: Kết nối giao tiếp bộ nhớ Flash trong kiến trúc hệ thống STM32F4 (Trích từ RM0090 Figure 3)](assets/ch13/fig_03_flash_interface.png)
 
 #### Nguyên lý hoạt động và chức năng các khối bên trong giao diện bộ nhớ Flash
 
@@ -86,7 +87,7 @@ Theo tài liệu STMicroelectronics RM0090 (Chương 3 - Embedded Flash memory i
    - `FLASH_KEYR`: Thanh ghi khóa bảo vệ tránh phần mềm ghi nhầm vào Flash. Để mở khóa, phần mềm bắt buộc phải ghi tuần tự hai khóa mở chuẩn `KEY1 = 0x45670123` và `KEY2 = 0xCDEF89AB`.
    - `FLASH_OPTCR` (Option Control Register): Cấu hình bảo vệ đọc RDP (Readout Protection: Level 0, Level 1, Level 2) và bảo vệ chống ghi cho từng sector riêng biệt WRP (Write Protection).
 
-### 13.1.1 Nguyên lý vật lý của Bộ nhớ NOR Flash
+### 12.1.1 Nguyên lý vật lý của Bộ nhớ NOR Flash
 
 Bộ nhớ Flash tích hợp bên trong STM32F407 thuộc công nghệ **NOR Flash**. Để làm việc chính xác với bộ nhớ này, người kỹ sư nhúng bắt buộc phải nắm vững 3 quy luật vật lý then chốt:
 
@@ -121,11 +122,11 @@ Bộ nhớ Flash tích hợp bên trong STM32F407 thuộc công nghệ **NOR Fla
 
 ---
 
-## 13.2 Bản đồ Phân bổ Sector và Quy hoạch Bộ nhớ Flash (RM0090)
+## 12.2 Bản đồ Phân bổ Sector và Quy hoạch Bộ nhớ Flash (RM0090)
 
 Bộ nhớ Flash chính trên dòng STM32F407 được phân chia thành **các Sector có kích thước không đồng đều (Non-uniform Sectors)**. Đây là thiết kế tối ưu của STMicroelectronics: các Sector nhỏ ở đầu (16KB) dùng để chứa bảng Vector ngắt và mã khởi động, trong khi các Sector lớn ở cuối (128KB) dùng để chứa chương trình ứng dụng dung lượng lớn hoặc dữ liệu người dùng.
 
-### 13.2.1 Bảng quy hoạch địa chỉ các Sector Flash trên STM32F407
+### 12.2.1 Bảng quy hoạch địa chỉ các Sector Flash trên STM32F407
 
 | Phân vùng | Tên Sector | Kích thước | Dải địa chỉ bắt đầu | Dải địa chỉ kết thúc | Khuyến nghị sử dụng trong dự án |
 |:---|:---:|:---:|:---|:---|:---|
@@ -144,9 +145,9 @@ Bộ nhớ Flash chính trên dòng STM32F407 được phân chia thành **các 
 
 <div align="center">
 
-![Bảng 13.1: Bản đồ tổ chức các Sector bộ nhớ Flash STM32F40x/41x (Trích từ RM0090 Table 5)](assets/ch13/table_05_flash_organization.png)
+![Bảng 12.1: Bản đồ tổ chức các Sector bộ nhớ Flash STM32F40x/41x (Trích từ RM0090 Table 5)](assets/ch13/table_05_flash_organization.png)
 
-*Hình 13.1 – Bản đồ tổ chức các Sector bộ nhớ Flash STM32F40x/41x [RM0090, Table 5].*
+*Hình 12.1 – Bản đồ tổ chức các Sector bộ nhớ Flash STM32F40x/41x [RM0090, Table 5].*
 
 </div>
 
@@ -154,7 +155,7 @@ Bộ nhớ Flash chính trên dòng STM32F407 được phân chia thành **các 
 > - Kit vi điều khiển **STM32F407VET6** sở hữu dung lượng Flash là **512 Kbytes** (gồm $8$ Sectors: từ Sector 0 đến Sector 7).
 > - Để không vô tình ghi đè hoặc xóa mất mã chương trình đang chạy khiến chip bị treo (HardFault), kỹ sư lập trình **chỉ được phép chọn Sector cuối cùng nằm ngoài phạm vi mã code biên dịch**. Với chip 512KB VET6, vị trí lý tưởng nhất là **Sector 7 (`0x0806 0000`)**. Với chip 1MB VGT6, vị trí lý tưởng là **Sector 11 (`0x080E 0000`)**.
 
-### 13.2.2 Các phân vùng Flash chuyên dụng khác
+### 12.2.2 Các phân vùng Flash chuyên dụng khác
 1. **Vùng nhớ hệ thống (System Memory - `0x1FFF 0000`, dung lượng 30 KB):**
    Chứa chương trình nạp Bootloader cố định do STMicroelectronics ghi sẵn từ nhà máy. Khi chân `BOOT0 = 1` và `BOOT1 = 0`, vi điều khiển sẽ khởi động từ vùng này để cho phép người dùng nạp lại Firmware qua cổng UART1, UART3, CAN hoặc cổng USB DFU mà không cần mạch nạp ST-Link.
 2. **Vùng nhớ OTP (One-Time Programmable - `0x1FFF 7800`, dung lượng 512 Bytes):**
@@ -164,7 +165,7 @@ Bộ nhớ Flash chính trên dòng STM32F407 được phân chia thành **các 
 
 ---
 
-## 13.3 Cơ chế Khóa Bảo vệ và Trình tự Mở khóa (Unlock Sequence)
+## 12.3 Cơ chế Khóa Bảo vệ và Trình tự Mở khóa (Unlock Sequence)
 
 Để ngăn chặn các đoạn mã chạy lỗi, con trỏ hoang dã (Dangling Pointer) hoặc xung sụt áp làm vô tình kích hoạt lệnh xóa hay ghi đè lên bộ nhớ Flash, mạch điều khiển Flash trên STM32F4 được trang bị một **cơ chế bảo vệ 2 tầng phần cứng nghiêm ngặt**:
 
@@ -192,9 +193,9 @@ Bộ nhớ Flash chính trên dòng STM32F407 được phân chia thành **các 
 
 ---
 
-## 13.4 Quy trình Xóa Bộ nhớ Flash (Sector Erase & Mass Erase)
+## 12.4 Quy trình Xóa Bộ nhớ Flash (Sector Erase & Mass Erase)
 
-### 13.4.1 Phân tích các bit điều khiển xóa trong thanh ghi `FLASH_CR`
+### 12.4.1 Phân tích các bit điều khiển xóa trong thanh ghi `FLASH_CR`
 
 - **`SER` (Bit 1 - Sector Erase):** Bật chế độ xóa Sector.
 - **`SNB[3:0]` (Bits 6:3 - Sector Number):** Chọn mã số Sector cần xóa ($0$ đến $11$).
@@ -205,7 +206,7 @@ Bộ nhớ Flash chính trên dòng STM32F407 được phân chia thành **các 
   - `11`: $\times 64$ (Double-Word) — Yêu cầu cấp thêm điện áp nạp ngoài $V_{\text{PP}}$.
 - **`STRT` (Bit 16 - Start):** Kích hoạt phần cứng bắt đầu quy trình xóa vật lý.
 
-### 13.4.2 Trình tự xóa Sector ở tầng thanh ghi Bare-Metal
+### 12.4.2 Trình tự xóa Sector ở tầng thanh ghi Bare-Metal
 
 ```c
 /**
@@ -254,9 +255,9 @@ uint8_t Flash_Erase_Sector(uint8_t sector_num) {
 
 ---
 
-## 13.5 Quy trình Đọc và Ghi Dữ liệu (Flash Programming & Reading)
+## 12.5 Quy trình Đọc và Ghi Dữ liệu (Flash Programming & Reading)
 
-### 13.5.1 Kỹ thuật Đọc dữ liệu trực tiếp qua con trỏ C (Memory-Mapped Access)
+### 12.5.1 Kỹ thuật Đọc dữ liệu trực tiếp qua con trỏ C (Memory-Mapped Access)
 
 Do không gian bộ nhớ Flash được ánh xạ trực tiếp (**Memory-Mapped I/O**) vào không gian địa chỉ $4\text{ GB}$ của lõi vi xử lý ARM Cortex-M4 bắt đầu từ mốc `0x0800 0000`, việc đọc dữ liệu từ Flash **hoàn toàn đơn giản và tức thời giống hệt như đọc một mảng dữ liệu trong RAM**:
 
@@ -275,13 +276,13 @@ Tốc độ truy xuất tối đa của linh kiện Flash nội vi chỉ khoản
 - **`LATENCY = 5WS` (5 Wait States):** Bắt CPU phải chờ 5 chu kỳ xung nhịp mỗi khi đọc 1 lệnh từ Flash.
 - **Kích hoạt ART Accelerator (`ICEN = 1`, `DCEN = 1`, `PRFTEN = 1`):** Bộ tăng tốc độc quyền của STMicroelectronics tích hợp bộ đệm Prefetch, bộ nhớ đệm lệnh (Instruction Cache) và đệm dữ liệu (Data Cache) 128-bit, giúp CPU thực thi các vòng lặp từ Flash với hiệu năng gần như tương đương **0-Wait State** ($210\text{ DMIPS}$ tại $168\text{ MHz}$).
 
-![Bảng 13.2: Số chu kỳ chờ (Wait states / LATENCY) theo tần số xung nhịp HCLK (Trích từ RM0090 Table 10)](assets/ch13/table_10_wait_states_latency.png)
+![Bảng 12.2: Số chu kỳ chờ (Wait states / LATENCY) theo tần số xung nhịp HCLK (Trích từ RM0090 Table 10)](assets/ch13/table_10_wait_states_latency.png)
 
-![Hình 13.2: Cơ chế thực thi lệnh tuần tự của bộ tăng tốc ART Accelerator (Trích từ RM0090 Figure 5)](assets/ch13/fig_05_art_accelerator_execution.png)
+![Hình 12.2: Cơ chế thực thi lệnh tuần tự của bộ tăng tốc ART Accelerator (Trích từ RM0090 Figure 5)](assets/ch13/fig_05_art_accelerator_execution.png)
 
 ---
 
-### 13.5.2 Kỹ thuật Ghi một Word 32-bit vào Flash
+### 12.5.2 Kỹ thuật Ghi một Word 32-bit vào Flash
 
 ```c
 /**
@@ -330,14 +331,14 @@ uint8_t Flash_Write_Word(uint32_t address, uint32_t data) {
 
 ---
 
-## 13.6 Kỹ thuật Mô phỏng EEPROM (EEPROM Emulation)
+## 12.6 Kỹ thuật Mô phỏng EEPROM (EEPROM Emulation)
 
-### 13.6.1 Tại sao STM32F4 không có EEPROM nội vi?
+### 12.6.1 Tại sao STM32F4 không có EEPROM nội vi?
 Các dòng vi điều khiển 8-bit cổ điển (như ATmega328P hay PIC) thường có sẵn vài Kbytes bộ nhớ EEPROM cho phép ghi xóa theo từng byte độc lập. Tuy nhiên, trên vi điều khiển 32-bit hiệu năng cao như STM32F407, việc tích hợp thêm một module EEPROM trên cùng đế silicon với lõi ARM $168\text{ MHz}$ sẽ làm tăng chi phí sản xuất và kích thước chip đáng kể.
 
 Thay vào đó, STMicroelectronics đề xuất giải pháp kỹ thuật tiêu chuẩn công nghiệp: **Sử dụng chính một Sector Flash trống ở cuối để mô phỏng bộ nhớ EEPROM (EEPROM Emulation)**.
 
-### 13.6.2 Thiết kế cấu trúc dữ liệu lưu trữ cấu hình thiết bị (User Config Struct)
+### 12.6.2 Thiết kế cấu trúc dữ liệu lưu trữ cấu hình thiết bị (User Config Struct)
 
 Để đảm bảo dữ liệu cấu hình lưu trong Flash không bị lỗi khi tắt nguồn đột ngột, cấu trúc dữ liệu chuẩn mực được định nghĩa bao gồm:
 1. **Magic Number (`0xA5A55A5A`):** Dấu hiệu nhận biết xem Sector Flash này đã được ghi dữ liệu hợp lệ hay chưa, hay vẫn đang ở trạng thái trống nguyên bản (`0xFFFFFFFF`).
@@ -363,7 +364,7 @@ typedef struct {
 
 ---
 
-## 13.7 Các Cấp độ Bảo vệ Bộ nhớ Flash (Readout Protection - RDP)
+## 12.7 Các Cấp độ Bảo vệ Bộ nhớ Flash (Readout Protection - RDP)
 
 Để bảo vệ tài sản trí tuệ và ngăn chặn đối thủ sao chép ngược (Reverse Engineering) mã nguồn nhị phân đã nạp vào Flash thông qua cổng nạp mạch ST-Link/JTAG, STM32F4 cung cấp khối **Bảo vệ chống đọc (Readout Protection - RDP)** được cấu hình qua thanh ghi `FLASH_OPTCR`:
 
@@ -386,11 +387,11 @@ typedef struct {
 └────────────────────────────────────────────────────────────────────────┘
 ```
 
-![Hình 13.3: Các cấp độ bảo vệ chống đọc mã nguồn Flash RDP (Trích từ RM0090 Figure 6)](assets/ch13/fig_06_rdp_levels.png)
+![Hình 12.3: Các cấp độ bảo vệ chống đọc mã nguồn Flash RDP (Trích từ RM0090 Figure 6)](assets/ch13/fig_06_rdp_levels.png)
 
 ---
 
-## 13.8 Hệ thống thanh ghi điều khiển Flash theo RM0090
+## 12.8 Hệ thống thanh ghi điều khiển Flash theo RM0090
 
 ```
                      BẢN ĐỒ THANH GHI NGOẠI VI FLASH (RM0090)
@@ -410,9 +411,9 @@ typedef struct {
 
 ---
 
-## 13.9 Lập trình Thực chiến Bare-Metal CMSIS và Thư viện HAL
+## 12.9 Lập trình Thực chiến Bare-Metal CMSIS và Thư viện HAL
 
-### 13.9.1 Triển khai Đọc/Ghi Flash hoàn chỉnh bằng Thư viện STM32Cube HAL
+### 12.9.1 Triển khai Đọc/Ghi Flash hoàn chỉnh bằng Thư viện STM32Cube HAL
 
 Thư viện HAL chuẩn hóa các thao tác phức tạp thông qua cấu trúc `FLASH_EraseInitTypeDef`:
 
@@ -474,7 +475,7 @@ void Flash_HAL_ReadData(uint32_t *pDest, uint32_t word_count) {
 }
 ```
 
-### 13.9.2 Triển khai Đọc/Ghi Khối Dữ liệu Hoàn chỉnh bằng Bare-Metal CMSIS
+### 12.9.2 Triển khai Đọc/Ghi Khối Dữ liệu Hoàn chỉnh bằng Bare-Metal CMSIS
 
 Dưới đây là module điều khiển Flash độc lập ở tầng thanh ghi Bare-Metal CMSIS (`stm32f4xx.h`), không phụ thuộc bất kỳ hàm thư viện nào:
 
@@ -608,7 +609,7 @@ void Flash_BM_ReadBuffer(uint32_t start_addr, uint32_t *pDest, uint32_t word_cou
 
 ---
 
-### 13.9.3 Phân tích Cấu trúc Điều khiển và Cấu hình Xóa Flash (FLASH_EraseInitTypeDef & FLASH_ProcessTypeDef)
+### 12.9.3 Phân tích Cấu trúc Điều khiển và Cấu hình Xóa Flash (FLASH_EraseInitTypeDef & FLASH_ProcessTypeDef)
 
 Trong thư viện STM32Cube HAL, quá trình xóa Flash (Sector Erase hoặc Mass Erase) được quản lý chặt chẽ thông qua cấu trúc tham số `FLASH_EraseInitTypeDef`, và trạng thái nội bộ của bộ điều khiển được theo dõi bởi biến toàn cục `pFlash` (kiểu `FLASH_ProcessTypeDef`).
 
@@ -639,11 +640,11 @@ typedef struct {
 
 ---
 
-### 13.9.4 Bảng tra cứu tổng hợp các hàm HAL FLASH thông dụng (Master API Table)
+### 12.9.4 Bảng tra cứu tổng hợp các hàm HAL FLASH thông dụng (Master API Table)
 
-Bảng 13.1 cung cấp danh mục tra cứu toàn diện các hàm API của module `HAL_FLASH` và `HAL_FLASHEx`, phân loại theo vai trò mở khóa, lập trình dữ liệu, xóa khối nhớ và quản trị Option Bytes.
+Bảng 12.1 cung cấp danh mục tra cứu toàn diện các hàm API của module `HAL_FLASH` và `HAL_FLASHEx`, phân loại theo vai trò mở khóa, lập trình dữ liệu, xóa khối nhớ và quản trị Option Bytes.
 
-###### Bảng 13.1: Bảng tra cứu tổng hợp các hàm API HAL FLASH trên STM32F4
+###### Bảng 12.1: Bảng tra cứu tổng hợp các hàm API HAL FLASH trên STM32F4
 | Hàm API HAL | Việc làm / Chức năng | Tham số chính | Kiểu trả về | Tương đương Bare-metal | Lưu ý / Lỗi thường gặp |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `HAL_FLASH_Unlock()` | Mở khóa thanh ghi điều khiển `FLASH_CR` | Không có | `HAL_StatusTypeDef` | Ghi `KEY1` (`0x45670123`) & `KEY2` (`0xCDEF89AB`) vào `FLASH_KEYR` | Bắt buộc phải gọi trước bất kỳ lệnh xóa hoặc ghi nào; nếu thanh ghi đang mở thì hàm không gây lỗi. |
@@ -662,11 +663,11 @@ Bảng 13.1 cung cấp danh mục tra cứu toàn diện các hàm API của mod
 
 ---
 
-### 13.9.5 Hệ thống Macro thông dụng thao tác Bộ điều khiển FLASH
+### 12.9.5 Hệ thống Macro thông dụng thao tác Bộ điều khiển FLASH
 
-Bảng 13.2 tổng hợp các macro tối ưu hóa hiệu năng, giúp điều khiển cấu hình chu kỳ chờ Wait State, quản lý bộ tăng tốc ART Accelerator, và kiểm tra xóa nhanh các cờ lỗi phần cứng.
+Bảng 12.2 tổng hợp các macro tối ưu hóa hiệu năng, giúp điều khiển cấu hình chu kỳ chờ Wait State, quản lý bộ tăng tốc ART Accelerator, và kiểm tra xóa nhanh các cờ lỗi phần cứng.
 
-###### Bảng 13.2: Hệ thống Macro thông dụng thao tác FLASH trên STM32F4
+###### Bảng 12.2: Hệ thống Macro thông dụng thao tác FLASH trên STM32F4
 | Nhóm chức năng | Tên Macro | Cú pháp sử dụng | Tác động thanh ghi | Mục đích & Trường hợp áp dụng |
 | :--- | :--- | :--- | :--- | :--- |
 | **Độ trễ truy xuất (Wait States)** | Thiết lập chu kỳ chờ Flash | `__HAL_FLASH_SET_LATENCY(__LATENCY__)` | `FLASH->ACR = (FLASH->ACR & ~FLASH_ACR_LATENCY) \| (__LATENCY__)` | Bắt buộc cấu hình: 5 Wait States (`FLASH_LATENCY_5`) khi chạy $168\text{ MHz}$ ở điện áp 3.3V. |
@@ -683,11 +684,11 @@ Bảng 13.2 tổng hợp các macro tối ưu hóa hiệu năng, giúp điều k
 
 ---
 
-### 13.9.6 Bảng các lỗi thường gặp khi lập trình FLASH với HAL (Troubleshooting Table)
+### 12.9.6 Bảng các lỗi thường gặp khi lập trình FLASH với HAL (Troubleshooting Table)
 
-Bảng 13.3 tổng hợp 8 lỗi thường gặp kinh điển nhất khi thao tác đọc ghi Flash nội vi trên STM32F4, phân tích cơ chế vật lý gốc rễ và đưa ra giải pháp triệt để.
+Bảng 12.3 tổng hợp 8 lỗi thường gặp kinh điển nhất khi thao tác đọc ghi Flash nội vi trên STM32F4, phân tích cơ chế vật lý gốc rễ và đưa ra giải pháp triệt để.
 
-###### Bảng 13.3: 8 lỗi thường gặp kinh điển khi lập trình FLASH HAL trên STM32F4
+###### Bảng 12.3: 8 lỗi thường gặp kinh điển khi lập trình FLASH HAL trên STM32F4
 | STT | Tên lỗi thường gặp / Hiện tượng | Triệu chứng thực tế | Cơ chế lỗi gốc rễ (Root Cause) | Giải pháp triệt để |
 | :---: | :--- | :--- | :--- | :--- |
 | **1** | **Ghi đè trực tiếp lên ô nhớ Flash chưa xóa** | Dữ liệu sau khi ghi không đúng như mong đợi (bị méo bit logic AND), hoặc hàm trả về lỗi `PGSERR` (Programming Sequence Error). | Bản chất vật lý của bộ nhớ NOR Flash chỉ cho phép phóng điện tích để chuyển bit từ $1 \rightarrow 0$. Khi ô nhớ chưa xóa (vẫn còn chứa các bit 0 cũ), việc ghi giá trị mới sẽ thực hiện phép toán logic AND giữa dữ liệu cũ và dữ liệu mới ($A_ {\text{mới}} = A_ {\text{cũ}} \ \& \ D_ {\text{ghi}}$). Nếu vi phạm trình tự, phần cứng kích hoạt cờ `PGSERR`. | Luôn luôn thực hiện xóa Sector chứa ô nhớ đó về trạng thái trắng tinh (`0xFFFFFFFF`) trước khi thực hiện bất kỳ lệnh ghi nào. |
@@ -701,7 +702,7 @@ Bảng 13.3 tổng hợp 8 lỗi thường gặp kinh điển nhất khi thao t�
 
 ---
 
-## 13.10 Bốn bài toán ứng dụng thực tế có mã nguồn hoàn chỉnh
+## 12.10 Bốn bài toán ứng dụng thực tế có mã nguồn hoàn chỉnh
  
  ### 12.10.1 Ứng dụng 1: Bộ đếm số lần khởi động hệ thống (Boot Counter)
 Mỗi khi thiết bị được cắm nguồn hoặc nhấn nút Reset, chương trình sẽ tự động đọc số lần khởi động cũ từ Flash, tăng lên $1$ đơn vị và ghi ngược lại vào Sector 7:
@@ -725,7 +726,7 @@ uint32_t Update_Boot_Counter(void) {
 
 ---
 
-### 13.10.2 Ứng dụng 2: Lưu trữ cấu hình tham số hệ thống kèm mã kiểm tra Checksum
+### 12.10.2 Ứng dụng 2: Lưu trữ cấu hình tham số hệ thống kèm mã kiểm tra Checksum
 
 ```c
 DeviceConfig_t my_config;
@@ -769,7 +770,7 @@ int Load_System_Settings(void) {
 
 ---
 
-### 13.10.3 Ứng dụng 3: Đọc mã định danh duy nhất của chip (Unique Device ID - 96 bit)
+### 12.10.3 Ứng dụng 3: Đọc mã định danh duy nhất của chip (Unique Device ID - 96 bit)
 Mỗi chip vi điều khiển STM32 xuất xưởng đều được STMicroelectronics khắc laser một mã số nhận dạng duy nhất dài **96-bit (12 bytes)** không bao giờ trùng lặp trên thế giới, nằm cố định tại địa chỉ `0x1FFF 7A10`:
 
 ```c
@@ -784,7 +785,7 @@ void Print_Chip_UniqueID(void) {
 
 ---
 
-### 13.10.4 Ứng dụng 4: Kích hoạt bảo vệ bản quyền Firmware (Readout Protection Level 1)
+### 12.10.4 Ứng dụng 4: Kích hoạt bảo vệ bản quyền Firmware (Readout Protection Level 1)
 
 ```c
 void Enable_Flash_RDP_Level1(void) {
@@ -808,21 +809,21 @@ void Enable_Flash_RDP_Level1(void) {
 
 ---
 
-## 13.11 Bài thực hành
+## 12.11 Bài thực hành
 
 > [!NOTE]
 > Xem [Lab 12A: Lưu cấu hình thiết bị vào Flash nội (mô phỏng EEPROM)](../Thuc_Hanh/Lab_13A_Luu_Tru_Cau_Hinh_Thiet_Bi_Vao_Flash_Noi_Vi_STM32F4.md) để thực hành ghi cấu hình vào Sector 7, sau đó ngắt nguồn và tái khởi động để kiểm tra tính toàn vẹn của dữ liệu.
 
 ---
 
-## 13.12 Tổng kết và lỗi thường gặp
+## 12.12 Tổng kết và lỗi thường gặp
 
-### 13.12.1 Các nguyên tắc an toàn công nghiệp khi làm việc với Flash
+### 12.12.1 Các nguyên tắc an toàn công nghiệp khi làm việc với Flash
 1. **Tuyệt đối không xóa Flash trong vòng lặp vô hạn:** Với tuổi thọ $10.000$ lần, nếu lập trình sai đưa lệnh xóa Sector vào trong vòng lặp `while(1)`, bộ nhớ Flash sẽ **bị phá hủy và chết cứng vĩnh viễn chỉ sau vài phút chạy thử!**
 2. **Kỹ thuật chống mất điện đột ngột (Brownout Protection):** Khi vi điều khiển đang xóa hoặc ghi Flash mà điện áp nguồn $V_{\text{DD}}$ bị tụt đột ngột, cấu trúc ô nhớ sẽ rơi vào trạng thái lơ lửng (nửa dẫn) gây hỏng dữ liệu. Bắt buộc cấu hình khối giám sát nguồn **BOR (Brown-Out Reset)** ở mức cấp 3 ($V_{\text{BOR3}} \approx 2.7\text{ V}$) để cưỡng chế Reset chip ngay khi nguồn yếu.
 3. **Luôn kiểm tra căn lề địa chỉ 4-byte:** Khi ghi Word 32-bit, địa chỉ bắt buộc phải có 2 bit cuối bằng 0 (`address & 0x03 == 0`). Nếu ghi vào địa chỉ lẻ, phần cứng sẽ bật cờ lỗi căn lề **`PGAERR` (Programming Alignment Error)** và từ chối ghi.
 
-### 13.12.2 Bảng chẩn đoán lỗi thường gặp (Troubleshooting Table)
+### 12.12.2 Bảng chẩn đoán lỗi thường gặp (Troubleshooting Table)
 
 | Hiện tượng lỗi | Nguyên nhân gốc rễ | Biện pháp khắc phục chuẩn kỹ thuật |
 |:---|:---|:---|
@@ -833,16 +834,16 @@ void Enable_Flash_RDP_Level1(void) {
 
 ---
 
-## 13.13 Câu hỏi ôn tập và bài tập
+## 12.13 Câu hỏi ôn tập và bài tập
 
-### 13.13.1 Câu hỏi lý thuyết trọng tâm
+### 12.13.1 Câu hỏi lý thuyết trọng tâm
 1. **Câu 1:** Phân tích nguyên lý vật lý của bộ nhớ NOR Flash: Tại sao dữ liệu sau khi xóa luôn là `0xFF` và quá trình nạp dữ liệu chỉ cho phép biến đổi bit từ $1 \rightarrow 0$?
 2. **Câu 2:** Tại sao cấu trúc các Sector của STM32F407 lại được thiết kế không đồng đều (các Sector đầu 16KB, Sector giữa 64KB, các Sector sau 128KB)? Thiết kế này mang lại lợi ích gì trong việc quản lý bộ nhớ?
 3. **Câu 3:** Trình bày cơ chế bảo vệ 2 tầng của thanh ghi `FLASH_CR`. Điều gì sẽ xảy ra nếu phần mềm ghi sai chuỗi khóa bí mật `KEY1` hoặc `KEY2` vào thanh ghi `FLASH_KEYR`?
 4. **Câu 4:** Giải thích vai trò của 5 chu kỳ chờ (`LATENCY = 5WS`) và cơ chế tăng tốc phần cứng của khối ART Accelerator khi CPU Cortex-M4 chạy ở tần số đỉnh $168\text{ MHz}$.
 5. **Câu 5:** Phân biệt 3 cấp độ bảo vệ Readout Protection: RDP Level 0, Level 1 và Level 2. Tại sao sinh viên và kỹ sư tuyệt đối không được kích hoạt Level 2 trong quá trình thực hành thí nghiệm?
 
-### 13.13.2 Bài tập tính toán và Lập trình ứng dụng
+### 12.13.2 Bài tập tính toán và Lập trình ứng dụng
 1. **Bài tập 1 (Tính toán dung lượng và Sector người dùng):**
    Trên Kit STM32F407VET6 (dung lượng Flash 512 Kbytes):
    - Hãy liệt kê toàn bộ các Sector có trên chip và địa chỉ bắt đầu của từng Sector.
@@ -858,7 +859,7 @@ void Enable_Flash_RDP_Level1(void) {
 
 ---
 
-## 13.14 Tài liệu tham khảo
+## 12.14 Tài liệu tham khảo
 
 1. **STMicroelectronics RM0090 Reference Manual:**
    - *Section 3: Embedded Flash memory interface* — Cấu trúc Sector, ART Accelerator, Latency vs HCLK, bảo vệ RDP/WRP, thanh ghi `FLASH_ACR`, `FLASH_KEYR`, `FLASH_OPTKEYR`, `FLASH_SR`, `FLASH_CR`, `FLASH_OPTCR` (Trang 71–112).
@@ -876,8 +877,9 @@ void Enable_Flash_RDP_Level1(void) {
 ---
 
 > **ĐIỀU HƯỚNG GIÁO TRÌNH STM32F407**
-> [← Chương 12: Truyền thông nối tiếp UART và USART](Chuong_12_Truyen_Thong_Noi_Tiep_UART_Va_USART.md) | [🏠 Mục lục Giáo trình](../Thuc_Hanh/README.md) | [Chương 14: Giao tiếp I2C →](Chuong_14_Giao_Tiep_I2C.md)
+> [← Chương 11: Truyền thông nối tiếp UART và USART](Chuong_11_Truyen_Thong_Noi_Tiep_UART_Va_USART.md) | [🏠 Mục lục Giáo trình](README.md) | [Chương 13: Giao tiếp I2C →](Chuong_13_Giao_Tiep_I2C.md)
 
 ---
 
-**Thẻ liên kết chủ đề**: #stm32f4 #arm_cortex_m4 #giao_trinh #chuong_13 #flash_memory #eeprom_emulation #sector_erase #readout_protection #unique_id #bare_metal #hal
+**Thẻ liên kết chủ đề**: #stm32f4 #arm_cortex_m4 #giao_trinh #chuong_12 #flash_memory #eeprom_emulation #sector_erase #readout_protection #unique_id #bare_metal #hal
+

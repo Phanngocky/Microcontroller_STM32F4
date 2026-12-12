@@ -1,9 +1,10 @@
 > **ĐIỀU HƯỚNG GIÁO TRÌNH STM32F407**
-> [← Chương 4: Cổng vào ra đa năng (GPIO) và Điều khiển cơ bản](Chuong_04_Cong_Vao_Ra_Da_Nang_GPIO_Va_Dieu_Khien_Co_Ban.md) | [🏠 Mục lục Giáo trình](../Thuc_Hanh/README.md) | [Chương 6: Bộ quản lý ngắt NVIC và ngắt ngoại vi EXTI →](Chuong_06_Bo_Quan_Ly_Ngat_NVIC_Va_Ngat_Ngoai_Vi_EXTI.md)
+> [← Chương 4: Cổng vào ra đa năng (GPIO) và Điều khiển cơ bản](Chuong_04_Cong_Vao_Ra_Da_Nang_GPIO_Va_Dieu_Khien_Co_Ban.md) | [🏠 Mục lục Giáo trình](README.md) | [Chương 6: Bộ quản lý ngắt NVIC và ngắt ngoại vi EXTI →](Chuong_06_Bo_Quan_Ly_Ngat_NVIC_Va_Ngat_Ngoai_Vi_EXTI.md)
 
 ---
 
 # Chương 5: Bộ định thời System Tick Timer (SysTick)
+
 
 > [!NOTE]
 > **Tóm tắt nội dung chương:**
@@ -556,10 +557,10 @@ static void App_LedNonBlocking_Demo(void) {
         if ((HAL_GetTick() - prevTick) >= wait[step]) {
             prevTick += wait[step];       /* Cộng dồn giúp chu kỳ trung bình không bị trôi */
             step = (step + 1U) % 3U;
+            /* Tắt cả 2 LED trước, sau đó chỉ bật LED tương ứng ở bước 0 (PA6) hoặc bước 1 (PA7) */
+            HAL_GPIO_WritePin(GPIOA, GPIO_PIN_6 | GPIO_PIN_7, GPIO_PIN_SET);
             if (step < 2U) {
-                HAL_GPIO_WritePin(GPIOA, led[step], GPIO_PIN_RESET);             /* Sáng LED bước 0/1 */
-            } else {
-                HAL_GPIO_WritePin(GPIOA, GPIO_PIN_6 | GPIO_PIN_7, GPIO_PIN_SET); /* Tắt cả 2 LED */
+                HAL_GPIO_WritePin(GPIOA, led[step], GPIO_PIN_RESET);
             }
         }
         /* CPU hoàn toàn rảnh để quét nút nhấn WK_UP (PA0), K0/K1 hoặc xử lý UART ở đây */
@@ -643,9 +644,9 @@ void SoftTimer_Stop(SoftTimer_Type *timer) {
 }
 ```
 
-### 5.5.3 Bộ điều phối tác vụ hợp tác (Cooperative Task Scheduler)
+### 5.5.3 Bộ điều phối tác vụ hợp tác *(Nội dung mở rộng – Cooperative Task Scheduler)*
 
-Kết hợp `SoftTimer_Type` với **con trỏ hàm (`void (*Task_Handler)(void)`)** vào một mảng tác vụ, ta xây dựng được **Bộ điều phối tác vụ hợp tác** ngắn gọn. Đây là bước đệm kiến trúc giúp sinh viên làm quen tư duy đa nhiệm trước khi tiếp cận RTOS:
+Trong học phần cơ sở, **Soft Timer (Mục 5.5.2)** là kiến thức bắt buộc; phần **Bộ điều phối tác vụ hợp tác** dưới đây thuộc tầng mở rộng nhằm nối kết giữa vòng lặp `while (1)` với tư duy đa nhiệm. Kết hợp `SoftTimer_Type` với **con trỏ hàm (`void (*Task_Handler)(void)`)** vào một mảng tác vụ, ta quản lý nhiều tác vụ định kỳ gọn gàng trên cùng một luồng thực thi:
 
 ```c
 typedef struct {
@@ -677,8 +678,13 @@ void Task_Scheduler_Run(void) {
 }
 ```
 
-> [!NOTE] **Cơ chế chống trôi và giới hạn của đa nhiệm hợp tác:**
-> Nhờ `SoftTimer_Restart()` cộng dồn `start_tick += period`, độ trễ phát hiện nhỏ trong vòng lặp `while (1)` không bị cộng dồn làm trôi chu kỳ trung bình (và tự đồng bộ lại nếu trễ vượt quá một chu kỳ). Tuy nhiên, do mọi tác vụ dùng chung một vòng lặp `while (1)`, từng `Task_Handler()` vẫn phải thực thi nhanh và không chứa `HAL_Delay()` dài để tránh làm trễ các tác vụ còn lại.
+> [!NOTE] **Phân biệt Soft Timer – Cooperative Scheduler – RTOS và 4 tình huống biên cần lưu ý:**
+> - **Phân biệt 3 cấp độ:** *Soft Timer* chỉ quản lý từng bộ định thời độc lập; *Cooperative Scheduler* gom nhiều Soft Timer kèm con trỏ hàm thành bảng tác vụ chạy tuần tự trên **một Stack duy nhất** (tác vụ tự nhường CPU khi hàm kết thúc); còn *RTOS* (như FreeRTOS) cấp Stack riêng và có thể **cắt ngang (Preemptive)** tác vụ đang chạy theo độ ưu tiên.
+> - **Bốn tình huống biên khi vận hành thực tế:**
+>   1. *Hai tác vụ hết hạn cùng một mốc tick:* Scheduler chạy tuần tự theo thứ tự chỉ số mảng `i = 0, 1, 2...`; tác vụ đứng sau sẽ bị trễ đúng bằng thời gian thực thi của tác vụ đứng trước.
+>   2. *Một tác vụ chạy quá lâu:* Do không có cơ chế ngắt chiếm quyền (non-preemptive), một hàm chứa `HAL_Delay()` dài sẽ làm trễ toàn bộ các tác vụ còn lại.
+>   3. *Trễ vượt nhiều chu kỳ:* Trong `SoftTimer_Restart()`, điều kiện `if ((now - timer->start_tick) >= timer->period)` tự đồng bộ lại `start_tick = now` để tránh hiện tượng chạy bù dồn liên tiếp.
+>   4. *Tràn bộ đếm 32-bit sau 49,7 ngày:* Phép trừ không dấu `(now - start_tick)` vẫn bảo đảm chính xác qua điểm tràn `0xFFFFFFFF → 0x00000000`, với điều kiện chu kỳ `period < 2^31 ms` (khoảng `24,8` ngày).
 
 ---
 
@@ -740,7 +746,7 @@ void Task_Scheduler_Run(void) {
 ---
 
 > **ĐIỀU HƯỚNG GIÁO TRÌNH STM32F407**
-> [← Chương 4: Cổng vào ra đa năng (GPIO) và Điều khiển cơ bản](Chuong_04_Cong_Vao_Ra_Da_Nang_GPIO_Va_Dieu_Khien_Co_Ban.md) | [🏠 Mục lục Giáo trình](../Thuc_Hanh/README.md) | [Chương 6: Bộ quản lý ngắt NVIC và ngắt ngoại vi EXTI →](Chuong_06_Bo_Quan_Ly_Ngat_NVIC_Va_Ngat_Ngoai_Vi_EXTI.md)
+> [← Chương 4: Cổng vào ra đa năng (GPIO) và Điều khiển cơ bản](Chuong_04_Cong_Vao_Ra_Da_Nang_GPIO_Va_Dieu_Khien_Co_Ban.md) | [🏠 Mục lục Giáo trình](README.md) | [Chương 6: Bộ quản lý ngắt NVIC và ngắt ngoại vi EXTI →](Chuong_06_Bo_Quan_Ly_Ngat_NVIC_Va_Ngat_Ngoai_Vi_EXTI.md)
 
 ---
 

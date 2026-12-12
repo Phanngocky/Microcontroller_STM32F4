@@ -1,5 +1,5 @@
 > **HỆ THỐNG BÀI THỰC HÀNH STM32F407**
-> [📖 Lý thuyết Chương 13](../Ly_Thuyet/Chuong_13_Doc_Ghi_Bo_Nho_FLASH_Noi_Vi_STM32F4.md) | [← Lab 12A (UART & Ring Buffer)](Lab_12A_Giao_Tiep_UART_Truyen_Nhan_Du_Lieu_Va_Ring_Buffer.md) | [Bài tiếp: Lab 14A (I2C & RTC DS3231) →](Lab_14A_Giao_Tiep_I2C_Doc_RTC_DS3231_Va_Khoi_Phuc_Bus.md)
+> [📖 Lý thuyết Chương 13](../Ly_Thuyet/Chuong_12_Doc_Ghi_Bo_Nho_FLASH_Noi_Vi_STM32F4.md) | [← Lab 12A (UART & Ring Buffer)](Lab_12A_Giao_Tiep_UART_Truyen_Nhan_Du_Lieu_Va_Ring_Buffer.md) | [Bài tiếp: Lab 14A (I2C & RTC DS3231) →](Lab_14A_Giao_Tiep_I2C_Doc_RTC_DS3231_Va_Khoi_Phuc_Bus.md)
 
 ---
 
@@ -822,7 +822,7 @@ int main(void) {
 ---
 
 > **HỆ THỐNG BÀI THỰC HÀNH STM32F407**
-> [📖 Lý thuyết Chương 13](../Ly_Thuyet/Chuong_13_Doc_Ghi_Bo_Nho_FLASH_Noi_Vi_STM32F4.md) | [← Lab 12A (UART & Ring Buffer)](Lab_12A_Giao_Tiep_UART_Truyen_Nhan_Du_Lieu_Va_Ring_Buffer.md) | [Bài tiếp: Lab 14A (I2C & RTC DS3231) →](Lab_14A_Giao_Tiep_I2C_Doc_RTC_DS3231_Va_Khoi_Phuc_Bus.md)
+> [📖 Lý thuyết Chương 13](../Ly_Thuyet/Chuong_12_Doc_Ghi_Bo_Nho_FLASH_Noi_Vi_STM32F4.md) | [← Lab 12A (UART & Ring Buffer)](Lab_12A_Giao_Tiep_UART_Truyen_Nhan_Du_Lieu_Va_Ring_Buffer.md) | [Bài tiếp: Lab 14A (I2C & RTC DS3231) →](Lab_14A_Giao_Tiep_I2C_Doc_RTC_DS3231_Va_Khoi_Phuc_Bus.md)
 
 ---
 

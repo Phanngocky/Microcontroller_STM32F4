@@ -1,9 +1,10 @@
 > **ĐIỀU HƯỚNG GIÁO TRÌNH STM32F407**
-> [← Chương 8: Điều chế độ rộng xung (PWM) và Ứng dụng](Chuong_08_Dieu_Che_Do_Rong_Xung_PWM_Va_Ung_Dung.md) | [🏠 Mục lục Giáo trình](../Thuc_Hanh/README.md) | [Chương 10: Bộ điều khiển DMA →](Chuong_10_Bo_Dieu_Khien_DMA.md)
+> [← Chương 8: Điều chế độ rộng xung (PWM) và Ứng dụng](Chuong_08_Dieu_Che_Do_Rong_Xung_PWM_Va_Ung_Dung.md) | [🏠 Mục lục Giáo trình](README.md) | [Chương 10: Bộ chuyển đổi tương tự - số (ADC) và DAC →](Chuong_10_Bo_Chuyen_Doi_Tuong_Tu_So_ADC_Va_DAC.md)
 
 ---
 
 # Chương 9: Khối Input Capture và Output Compare
+
 
 > [!NOTE]
 > **Tóm tắt nội dung chương:**
@@ -1257,4 +1258,4 @@ Với $PSC = 83$ (nhịp đếm $1\text{ MHz}$) và $\Delta$ nhỏ (ví dụ $50
 ---
 
 > **ĐIỀU HƯỚNG GIÁO TRÌNH STM32F407**
-> [← Chương 8: Điều chế độ rộng xung (PWM) và Ứng dụng](Chuong_08_Dieu_Che_Do_Rong_Xung_PWM_Va_Ung_Dung.md) | [🏠 Mục lục Giáo trình](../Thuc_Hanh/README.md) | [Chương 10: Bộ điều khiển DMA →](Chuong_10_Bo_Dieu_Khien_DMA.md)
+> [← Chương 8: Điều chế độ rộng xung (PWM) và Ứng dụng](Chuong_08_Dieu_Che_Do_Rong_Xung_PWM_Va_Ung_Dung.md) | [🏠 Mục lục Giáo trình](README.md) | [Chương 10: Bộ chuyển đổi tương tự - số (ADC) và DAC →](Chuong_10_Bo_Chuyen_Doi_Tuong_Tu_So_ADC_Va_DAC.md)
