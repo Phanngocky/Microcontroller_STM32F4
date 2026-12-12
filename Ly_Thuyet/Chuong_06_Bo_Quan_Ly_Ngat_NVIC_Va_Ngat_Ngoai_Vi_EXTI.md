@@ -80,7 +80,7 @@ Trên kiến trúc **ARM Cortex-M4**, **ngoại lệ (Exception)** là khái ni�
 | **System Exception** | `SysTick_Handler` | Exception #15 (`IRQn = -1`) | Ngoại lệ định thời của lõi (đã học ở Chương 5) |
 | **External Interrupt** | `EXTI3_IRQHandler` | Exception #25 (`IRQn = 9`) | Ngắt ngoại vi EXTI3, quản lý bởi NVIC |
 | **External Interrupt** | `TIM2_IRQHandler` | Exception #44 (`IRQn = 28`) | Ngắt từ Timer ngoại vi (Chương 7) |
-| **External Interrupt** | `USART1_IRQHandler` | Exception #53 (`IRQn = 37`) | Ngắt từ khối truyền thông USART1 (Chương 11) |
+| **External Interrupt** | `USART1_IRQHandler` | Exception #53 (`IRQn = 37`) | Ví dụ ngắt ngoại vi truyền thông *(học phần Ghép nối ngoại vi)* |
 
 *Bảng 6.2 – Phân biệt Reset, System Exception và External Interrupt trên ARM Cortex-M4 / STM32F407.*
 
@@ -101,7 +101,7 @@ $$
 | `22..26` | `6..10` | `0x0058–0x0068` | `EXTI0_IRQHandler` … `EXTI4_IRQHandler` | 5 đường ngắt ngoài riêng lẻ `EXTI0` đến `EXTI4` |
 | `39` | `23` | `0x009C` | `EXTI9_5_IRQHandler` | Vector gộp cho 5 đường `EXTI5` đến `EXTI9` |
 | `56` | `40` | `0x00E0` | `EXTI15_10_IRQHandler` | Vector gộp cho 6 đường `EXTI10` đến `EXTI15` |
-| `44, 53` | `28, 37` | `0x00B0, 0x00D4` | `TIM2_IRQHandler`, `USART1_IRQHandler` | Timer ngoại vi (Chương 7) và UART (Chương 11) |
+| `44, 53` | `28, 37` | `0x00B0, 0x00D4` | `TIM2_IRQHandler`, `USART1_IRQHandler` | Timer ngoại vi (Chương 7) và ví dụ UART *(học phần Ghép nối ngoại vi)* |
 | `47, 51` | `31, 35` | `0x00BC, 0x00CC` | `I2C1_EV_IRQHandler`, `SPI1_IRQHandler` | Ví dụ bus truyền thông *(học ở học phần ghép nối)* |
 
 *Bảng 6.3 – Các mục tiêu biểu trong Bảng Vector của STM32F407 (Phỏng theo RM0090 Rev 21, Chapter 12, Table 62).*

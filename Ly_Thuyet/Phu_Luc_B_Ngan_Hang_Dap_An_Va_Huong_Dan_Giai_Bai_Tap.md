@@ -8,12 +8,13 @@
 
 > [!NOTE]
 > **Tóm tắt nội dung Phụ lục B:**
-> Tài liệu cung cấp đáp án chi tiết, phương pháp giải toán định lượng, phân tích mã nguồn và gợi ý kỹ thuật cho toàn bộ hệ thống câu hỏi lý thuyết, bài tập tính toán và bài tập lập trình từ **Chương 01 đến Chương 15** và **Phụ lục D (DMA)** của Giáo trình STM32F407:
-> - **Phần B.1 - B.3: Nền tảng kiến trúc, Clock Tree và Ngôn ngữ C Bare-metal:** Giải thích cơ chế Bus Matrix, giải bài toán chia tần số PLL 168 MHz, phân tích con trỏ thanh ghi bitmask và cấu trúc CMSIS.
-> - **Phần B.4 - B.6: GPIO, SysTick và Quản lý ngắt NVIC/EXTI:** Tính toán điện trở kéo, phân tích Non-blocking Soft Timer, phân bổ nhóm ưu tiên ngắt `NVIC_PriorityGroup_4` và chống dội phím.
-> - **Phần B.7 - B.9: Timers, PWM và Khối Input Capture/Output Compare:** Công thức tính `PSC`/`ARR` cho tần số và độ phân giải PWM, đo chu kỳ/độ rộng xung siêu âm HC-SR04, tính vận tốc động cơ qua Encoder Mode.
-> - **Phần B.10 - B.12: ADC/DAC (tích hợp DMA), UART/USART (tích hợp DMA + IDLE) và Flash nội vi:** Tính thời gian chuyển đổi ADC đa kênh DMA, thiết kế Ring Buffer ngắt UART, và thuật toán mô phỏng EEPROM trên Sector 7.
-> - **Phần B.13 - B.15 & B.D: Các giao thức nối tiếp công nghiệp (I2C, SPI, 1-Wire) và Tham chiếu DMA:** Tính toán giá trị thanh ghi `CCR`/`TRISE` I2C, giải phóng bus 9-clock, tốc độ xung nhịp SPI2 trên APB1, cảm biến DS18B20 và chuyển khối nhớ DMA.
+> Đáp án và hướng dẫn giải cho các câu hỏi, bài tập tính toán và bài tập lập trình của **Chương 01 đến Chương 10** thuộc học phần Cơ sở vi điều khiển STM32F4:
+> - **B.1 – B.3:** Kiến trúc, Bus Matrix, Clock Tree (PLL 168 MHz) và C Bare-metal (con trỏ, `volatile`, mặt nạ bit).
+> - **B.4 – B.6:** GPIO trên Kit F4VE, SysTick (`LOAD`), nhóm ưu tiên NVIC.
+> - **B.7 – B.9:** Time-Base (`PSC`/`ARR`), PWM Servo SG90, Input Capture (tần số, Duty, xử lý tràn).
+> - **B.10:** Tiêu chí chấm bài phân tích lỗi Debugger của Chương 10.
+>
+> Đáp án các nội dung ghép nối ngoại vi (ADC/DAC, UART, Flash, I2C, SPI, 1-Wire, DMA) đã chuyển sang bộ tài liệu học phần Ghép nối ngoại vi.
 
 ---
 
@@ -21,7 +22,7 @@
 
 ### B.1.1 Câu hỏi lý thuyết
 1. **Lõi Cortex-M4 và Khối FPU:**
-   Lõi ARM Cortex-M4 kiến trúc ARMv7E-M trang bị pipeline 3 tầng (Fetch, Decode, Execute) và tập lệnh Thumb-2. Khối tính toán dấu phẩy động đơn FPU (FPv4-SP) tăng tốc các phép toán số thực `float` bằng phần cứng qua các lệnh chuyên dụng (như `VDIV.F32`, `VMUL.F32`), giảm thời gian thực thi phép nhân/chia số thực từ hàng trăm chu kỳ CPU xuống chỉ còn 1 chu kỳ.
+   Lõi ARM Cortex-M4 kiến trúc ARMv7E-M trang bị pipeline 3 tầng (Fetch, Decode, Execute) và tập lệnh Thumb-2. Khối tính toán dấu phẩy động đơn FPU (FPv4-SP) tăng tốc các phép toán số thực `float` bằng phần cứng qua các lệnh chuyên dụng (như `VDIV.F32`, `VMUL.F32`), giảm thời gian thực thi đáng kể so với thư viện số thực phần mềm (lệnh `VMUL.F32`, `VADD.F32` khoảng 1 chu kỳ; `VDIV.F32`, `VSQRT.F32` khoảng 14 chu kỳ theo ARM DDI 0439).
 2. **Kiến trúc Bus Matrix đa tầng (Multi-AHB Matrix):**
    Bus Matrix cho phép nhiều Master (lõi Cortex-M4 qua bus I, D, S; bộ điều khiển DMA1; DMA2; USB OTG) truy cập đồng thời vào các Slave khác nhau (Flash, SRAM1, SRAM2, AHB1, AHB2, APB1, APB2) mà không bị xung đột, nâng cao băng thông xử lý song song tối đa.
 
@@ -41,10 +42,11 @@ $$\text{Bit-Word-Addr} = \text{Var-Base} + (\text{Byte-Offset} \times 32) + (\te
 ### B.2.1 Bài toán tính toán thông số PLL cấu hình SYSCLK = 168 MHz
 1. **Dữ liệu đầu vào:** Thạch anh ngoài $\text{HSE} = 8\text{ MHz}$. Mục tiêu: $\text{SYSCLK} = 168\text{ MHz}$, $\text{USB/SDIO} = 48\text{ MHz}$.
 2. **Tính toán các hệ số chia/nhân PLL:**
-   - Bước 1: Chuẩn hóa tần số ngõ vào bộ so pha $f_{\text{VCO-IN}} = 1\text{ MHz} \dots 2\text{ MHz}$ (Khuyến nghị $1\text{ MHz}$ để giảm jitter):
-$$\text{PLLM} = 8 \implies f_{\text{VCO-IN}} = \frac{8\text{ MHz}}{8} = 1\text{ MHz}$$
+   - Bước 1: Chọn tần số ngõ vào VCO trong dải $1 \dots 2\text{ MHz}$ (RM0090 khuyến nghị $2\text{ MHz}$ để giảm jitter). Cấu hình chuẩn của giáo trình:
+$$\text{PLLM} = 4 \implies f_{\text{VCO-IN}} = \frac{8\text{ MHz}}{4} = 2\text{ MHz}$$
    - Bước 2: Nhân tần số $f_{\text{VCO-OUT}}$ trong dải cho phép $192\text{ MHz} \dots 432\text{ MHz}$:
-$$f_{\text{VCO-OUT}} = f_{\text{VCO-IN}} \times \text{PLLN} = 1\text{ MHz} \times 336 = 336\text{ MHz} \quad (\text{Thỏa mãn } \le 432\text{ MHz})$$
+$$f_{\text{VCO-OUT}} = f_{\text{VCO-IN}} \times \text{PLLN} = 2\text{ MHz} \times 168 = 336\text{ MHz} \quad (\text{Thỏa mãn } 192 \dots 432\text{ MHz})$$
+   *(Phương án `PLLM = 8`, `PLLN = 336` cho cùng kết quả và cũng hợp lệ.)*
    - Bước 3: Chia cho $\text{PLLP}$ để lấy $\text{SYSCLK} = 168\text{ MHz}$:
 $$\text{PLLP} = \frac{336\text{ MHz}}{168\text{ MHz}} = 2 \quad (\text{Mã cấu hình bit } 00\text{b})$$
    - Bước 4: Chia cho $\text{PLLQ}$ để lấy xung $48\text{ MHz}$ cho USB OTG FS:
@@ -88,7 +90,7 @@ $$\text{PLLQ} = \frac{336\text{ MHz}}{48\text{ MHz}} = 7$$
 ### B.5.1 Tính toán thanh ghi `LOAD`
 Tần số hệ thống $\text{HCLK} = 168\text{ MHz}$. Nguồn clock SysTick chọn lõi CPU (`CLKSOURCE = 1`).
 1. **Chu kỳ ngắt $1\text{ ms}$ ($1000\text{ Hz}$):**
-$$\text{LOAD} = (168\text{ MHz} \times 0.001\text{ s}) - 1 = 168000 - 1 = 167999 \quad (\text{0x28FFF})$$
+$$\text{LOAD} = (168\text{ MHz} \times 0.001\text{ s}) - 1 = 168000 - 1 = 167999 \quad (\text{0x2903F})$$
 2. **Chu kỳ ngắt $1\ \mu\text{s}$ ($1\text{ MHz}$):**
 $$\text{LOAD} = (168\text{ MHz} \times 10^{-6}\text{ s}) - 1 = 168 - 1 = 167 \quad (\text{0xA7})$$
 
@@ -101,7 +103,7 @@ Trong nhóm `NVIC_PriorityGroup_4` (quy chuẩn khuyến nghị cho hệ thống
 - Toàn bộ 4 bit trong thanh ghi `IPR` được dùng làm **Preemption Priority** ($0 \dots 15$).
 - Số bit dành cho Sub-priority là **0 bit**.
 - Số giá trị ưu tiên càng nhỏ thì mức độ ưu tiên càng cao (mức 0 là ưu tiên cao nhất, mức 15 là thấp nhất).
-- Ngắt có Preemption Priority thấp hơn có thể chen ngang (preempt) ngắt có Preemption Priority cao hơn đang thực thi.
+- Ngắt có **giá trị số** Preemption Priority nhỏ hơn (mức ưu tiên cao hơn) mới chen ngang được ngắt đang thực thi; hai ngắt cùng giá trị Preemption không lồng nhau.
 
 ---
 
@@ -134,98 +136,33 @@ $$\text{ARR} = 20000 - 1 = 19999$$
 
 ---
 
-## B.9 Đáp án Chương 09: Input Capture và Đo Cảm biến Siêu âm HC-SR04
+## B.9 Đáp án Chương 09: Input Capture và Đo lường Tín hiệu
 
-### B.9.1 Tính toán khoảng cách từ độ rộng xung Echo
-Xung phản hồi Echo có độ rộng xung đo được là $\Delta t = 1160\ \mu\text{s}$.
-Vận tốc âm thanh trong không khí ở $25^\circ\text{C}$ là $v \approx 340\text{ m/s} = 0.034\text{ cm/}\mu\text{s}$.
-Khoảng cách từ cảm biến tới vật cản:
-$$D = \frac{v \times \Delta t}{2} = \frac{0.034 \times 1160}{2} = \frac{39.44}{2} = 19.72\text{ cm}$$
+### B.9.1 Tính tần số, chu kỳ và Duty Cycle từ giá trị chụp
+`TIM3` chạy với $f_{\text{CNT}} = \frac{84\text{ MHz}}{83 + 1} = 1\text{ MHz}$ ($1\ \mu\text{s}/\text{tick}$), `ARR = 0xFFFF`. Ba lần chụp liên tiếp: sườn lên $C_1 = 1200$, sườn xuống $C_2 = 1450$, sườn lên kế tiếp $C_3 = 2200$.
+- Chu kỳ: $\Delta N = C_3 - C_1 = 1000 \text{ tick} \Rightarrow T = 1000\ \mu\text{s}$, $f = 1\text{ kHz}$.
+- Độ rộng mức cao: $C_2 - C_1 = 250\ \mu\text{s} \Rightarrow \text{Duty} = 250/1000 = 25\%$.
 
----
-
-## B.10 Đáp án Chương 10: Bộ Chuyển đổi ADC và DAC
-
-### B.10.1 Tính toán điện áp tương tự và nhiệt độ cảm biến nội
-1. **Giá trị ADC 12-bit đọc về:** $\text{ADC-RAW} = 2480$, điện áp tham chiếu $V_{\text{REF+}} = 3.3\text{V}$.
-$$V_{\text{IN}} = \frac{\text{ADC-RAW} \times V_{\text{REF+}}}{4095} = \frac{2480 \times 3.3}{4095} \approx 1.9985\text{ V}$$
-2. **Cảm biến nhiệt độ nội STM32F407 (RM0090 Section 13.10):**
-   - Thông số đặc tính: $V_{25} \approx 0.76\text{ V}$, Độ dốc $\text{Avg-Slope} \approx 2.5\text{ mV/}^\circ\text{C} = 0.0025\text{ V/}^\circ\text{C}$.
-   - Đo được $V_{\text{SENSE}} = 0.81\text{ V}$.
-$$T(^\circ\text{C}) = \frac{V_{\text{SENSE}} - V_{25}}{\text{Avg-Slope}} + 25 = \frac{0.81 - 0.76}{0.0025} + 25 = \frac{0.05}{0.0025} + 25 = 20 + 25 = 45^\circ\text{C}$$
+### B.9.2 Xử lý khi bộ đếm tràn giữa hai lần chụp
+Nếu $C_1 = 65000$ và $C_3 = 464$ (bộ đếm đã quay vòng qua `0xFFFF`), dùng phép trừ không dấu 16-bit:
+$$\Delta N = (uint16\_t)(C_3 - C_1) = (464 - 65000) \bmod 65536 = 1000$$
+Cách này chỉ đúng khi chu kỳ tín hiệu nhỏ hơn $65\,536$ tick ($\approx 65{,}5\text{ ms}$ ở $1\text{ MHz}$); tín hiệu chậm hơn phải tăng `PSC` hoặc đếm thêm số lần tràn bằng ngắt Update.
 
 ---
 
-## B.11 Đáp án Chương 11: Truyền thông Nối tiếp UART/USART
+## B.10 Đáp án Chương 10: Tích hợp Kiến thức và Kỹ thuật Debugger
 
-### B.11.1 Tính toán thanh ghi `USART_BRR` cho Baudrate 115200 bps
-Ngoại vi USART1 nối trên bus APB2 có tần số $f_{\text{PCLK2}} = 84\text{ MHz}$. Chế độ lấy mẫu `OVER8 = 0` (lấy mẫu 16 lần):
-$$\text{USARTDIV} = \frac{f_{\text{PCLK2}}}{16 \times \text{Baudrate}} = \frac{84000000}{16 \times 115200} = \frac{84000000}{1843200} \approx 45.5729$$
-- Phần nguyên (Mantissa): $\text{DIV-Mantissa} = 45 = 0\text{x2D}$.
-- Phần thập phân (Fraction): $\text{DIV-Fraction} = \text{round}(0.5729 \times 16) = \text{round}(9.166) = 9 = 0\text{x09}$.
-- Giá trị nạp vào thanh ghi `USART1->BRR`:
-$$\text{BRR} = (45 \ll 4) | 9 = 0\text{x2D9}$$
-- Tốc độ Baud thực tế đạt được:
-$$\text{Baud}_{\text{real}} = \frac{84000000}{16 \times (45 + \frac{9}{16})} = \frac{84000000}{16 \times 45.5625} = 115226.07\text{ bps}$$
-- Sai số Baudrate:
-$$\text{Error} = \frac{115226.07 - 115200}{115200} \times 100\% = +0.0226\% \quad (\text{Thỏa mãn chuẩn } < 1.5\%)$$
+Đáp án trắc nghiệm nhanh của Chương 10 nằm tại Mục 10.9.1 của chương. Phần dưới đây hướng dẫn cách chấm các bài cài lỗi `DBG-01–DBG-08` theo mẫu báo cáo 7 mục (Mục 10.7.6).
 
----
+### B.10.1 Tiêu chí chấm một bài phân tích lỗi Debugger
+1. **Mô tả triệu chứng** đúng hiện tượng quan sát được trên kit (LED, PWM, phản hồi nút nhấn), không suy đoán nguyên nhân ngay ở bước này.
+2. **Giả thuyết** gắn với một khối phần cứng hoặc một thanh ghi cụ thể (ví dụ: chưa bật `RCC_APB1ENR.TIM3EN`, `CCER.CC1E = 0`, `EXTI->PR` không được xóa).
+3. **Bằng chứng Debugger**: ảnh chụp SFRs/Watch/Call Stack chứng minh hoặc bác bỏ giả thuyết.
+4. **Sửa lỗi tối thiểu** và **kiểm chứng lại** trên kit; chỉ ra vì sao lỗi không tái diễn.
 
-## B.12 Đáp án Chương 12: Đọc Ghi Bộ nhớ Flash Nội vi
-
-### B.12.1 Tại sao phải chọn Sector 7 trên STM32F407VET6 để mô phỏng EEPROM?
-- STM32F407VET6 có dung lượng Flash 512 Kbytes phân bổ từ Sector 0 đến Sector 7.
-- Sector 0 ($16\text{ KB}$, `0x08000000`) chứa Vector Table và Reset Handler.
-- Các Sector 1 đến Sector 6 chứa mã máy của chương trình ứng dụng (giới hạn `FLASH LENGTH = 384K` trong Linker Script).
-- Sector 7 có dung lượng $128\text{ KB}$ nằm ở cuối cùng (`0x08060000` đến `0x0807FFFF`), cách ly với vùng thực thi mã lệnh, bảo đảm quá trình xóa Sector không ghi đè chương trình đang chạy (kèm kiểm tra `Magic/CRC` tránh dữ liệu hỏng khi mất nguồn).
-
----
-
-## B.13 Đáp án Chương 13: Giao tiếp I2C
-
-### B.13.1 Tính toán thanh ghi `CCR` và `TRISE` (APB1 = 42 MHz)
-- Chế độ Standard Mode $100\text{ kHz}$:
-$$\text{CCR} = \frac{5\ \mu\text{s}}{\frac{1}{42\text{ MHz}}} = 210, \quad \text{TRISE} = (1000\text{ ns} \times 42\text{ MHz}) + 1 = 43$$
-- Chế độ Fast Mode $400\text{ kHz}$ với $\text{DUTY} = 0$ ($T_{\text{low}} / T_{\text{high}} = 2$):
-  - Chu kỳ $T_{\text{SCL}} = 2.5\ \mu\text{s} \implies T_{\text{high}} = \frac{2.5}{3} \approx 0.8333\ \mu\text{s}$.
-$$\text{CCR} = \frac{0.8333\ \mu\text{s}}{\frac{1}{42\text{ MHz}}} = 35$$
-  - Thời gian sườn lên tối đa trong Fast mode là $300\text{ ns}$:
-$$\text{TRISE} = (300\text{ ns} \times 42\text{ MHz}) + 1 = 12.6 + 1 = 13$$
-
----
-
-## B.14 Đáp án Chương 14: Giao tiếp SPI
-
-### B.14.1 Tính toán tốc độ truyền ngoại vi SPI2 (APB1 = 42 MHz)
-Cấu hình trường `BR[2:0] = 010b` (Bộ chia Prescaler $/8$):
-$$f_{\text{SCK}} = \frac{f_{\text{PCLK1}}}{8} = \frac{42\text{ MHz}}{8} = 5.25\text{ MHz}$$
-Thời gian lý thuyết để truyền một khối dữ liệu $1024\text{ bytes}$ ($8192\text{ bits}$):
-$$t_{\text{transfer}} = \frac{8192\text{ bits}}{5.25 \times 10^6\text{ bits/s}} \approx 1.56\text{ ms}$$
-
----
-
-## B.15 Đáp án Chương 15: Giao tiếp 1-Wire và Cảm biến DS18B20
-
-### B.15.1 Chuyển đổi mã thô bù hai sang nhiệt độ thực tế
-- Trường hợp A: `raw = 0x0191` (nhị phân `0000 0001 1001 0001b` - số dương):
-$$T = \frac{0\text{x0191}}{16} = \frac{401}{16} = +25.0625^\circ\text{C}$$
-- Trường hợp B: `raw = 0x0550` (nhị phân `0000 0101 0101 0000b` - số dương):
-$$T = \frac{0\text{x0550}}{16} = \frac{1360}{16} = +85.0^\circ\text{C} \quad (\text{Mã mặc định sau Reset})$$
-- Trường hợp C: `raw = 0xFFF8` (Số âm bù hai):
-  - Lấy bù hai: $\sim\text{0xFFF8} + 1 = 0\text{x0007} + 1 = 8$.
-$$T = -\frac{8}{16} = -0.5^\circ\text{C}$$
-- Trường hợp D: `raw = 0xFC90` (Số âm bù hai):
-  - Lấy bù hai: $\sim\text{0xFC90} + 1 = 0\text{x036F} + 1 = 0\text{x0370} = 880$.
-$$T = -\frac{880}{16} = -55.0^\circ\text{C} \quad (\text{Giới hạn dưới của cảm biến})$$
-
----
-
-## B.D Đáp án Phụ lục D: Tham chiếu Bộ Điều khiển DMA
-
-### B.D.1 So sánh thời gian chuyển khối nhớ $1024\text{ bytes}$
-- Sử dụng hàm `memcpy()` của CPU (Bare-metal không tối ưu): Mất khoảng 4 chu kỳ máy trên mỗi 4-byte word $\rightarrow \approx 1024$ chu kỳ máy ($\approx 6.09\ \mu\text{s}$ tại $168\text{ MHz}$). Trong thời gian này, lõi CPU bị khóa 100% không thể thực thi việc khác.
-- Sử dụng DMA2 Stream 0 (Burst 4-beat, Memory-to-Memory, Word 32-bit): DMA thực thi qua AHB Bus Matrix độc lập, giúp CPU rảnh rỗi để xử lý các phép toán giải thuật hoặc ngắt ngoại vi khác.
+### B.10.2 Ví dụ: PWM không xuất ra chân `PA6`
+- Kiểm tra theo thứ tự đường tín hiệu: `RCC` (clock `GPIOA`, `TIM3`) → `GPIOA->MODER` (`10b` = AF) và `AFR[0]` (`AF2`) → `TIM3->CCMR1.OC1M` (`110b`) → `TIM3->CCER.CC1E = 1` → `TIM3->CR1.CEN = 1` → `CCR1` nằm trong khoảng `0 < CCR1 <= ARR`.
+- Thanh ghi đầu tiên trong chuỗi có giá trị sai là nguyên nhân gốc; các thanh ghi phía sau không cần sửa.
 
 ---
 

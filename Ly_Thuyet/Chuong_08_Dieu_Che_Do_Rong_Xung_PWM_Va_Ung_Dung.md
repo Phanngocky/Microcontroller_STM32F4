@@ -1,5 +1,5 @@
 > **ĐIỀU HƯỚNG GIÁO TRÌNH STM32F407**
-> [← Chương 7: Bộ định thời Timers (Cơ bản, Đa năng, Bộ đếm Counter)](Chuong_07_Bo_Dinh_Thoi_Timers_Co_Ban_Va_Da_Nang.md) | [🏠 Mục lục Giáo trình](README.md) | [Chương 9: Input Capture và Đo lường Tín hiệu →](Chuong_09_Khoi_Input_Capture_Va_Output_Compare.md)
+> [← Chương 7: Bộ định thời Timers (Cơ bản, Đa năng, Bộ đếm Counter)](Chuong_07_Bo_Dinh_Thoi_Timers_Co_Ban_Va_Da_Nang.md) | [🏠 Mục lục Giáo trình](README.md) | [Chương 9: Input Capture và Đo lường Tín hiệu →](Chuong_09_Input_Capture_Va_Do_Luong_Tin_Hieu.md)
 
 ---
 
@@ -338,7 +338,7 @@ Tổng số bước điều chỉnh Duty bằng `N = ARR + 1`, tương ứng đ�
 
 ## 8.4 PWM Mode 1, PWM Mode 2, Cực tính và PWM căn giữa
 
-### 8.4.1 & 8.3.2 Phân tách logic `OCxM` (PWM Mode 1 và Mode 2)
+### 8.4.1 Phân tách logic `OCxM` (PWM Mode 1 và Mode 2)
 
 Không nên đơn giản hóa PWM Mode 2 thành *"PWM ngược pha"*. Hãy tách bạch **hai tầng độc lập**: **(1) `OCxM[2:0]`** quyết định khi nào logic nội bộ ở trạng thái `Active` hay `Inactive` (Bảng 8.9); **(2) `CCxP`** mới quyết định trạng thái `Active` xuất ra điện áp `3,3 V` hay `0 V`.
 
@@ -349,7 +349,7 @@ Không nên đơn giản hóa PWM Mode 2 thành *"PWM ngược pha"*. Hãy tách
 
 *Bảng 8.9 – Logic nội bộ tầng 1 (`OCxM`) của PWM Mode 1 và PWM Mode 2 trong chế độ đếm lên.*
 
-### 8.4.3 Tác động của cực tính `CCxP` (Ví dụ thực tế với LED D1 trên Kit F4VE)
+### 8.4.2 Tác động của cực tính `CCxP` (Ví dụ thực tế với LED D1 trên Kit F4VE)
 
 Xét LED D1 (`PA6`, `TIM3_CH1`, đấu kiểu Sink — **sáng khi `PA6 = 0 V`**) với `PWM Mode 1`, `ARR = 999`, `CCR1 = 250`:
 - Nếu `CC1P = 0` (`Active High`): `CNT < 250` → `PA6 = 3,3 V` (LED tắt `25%`), `CNT ≥ 250` → `PA6 = 0 V` (LED sáng `75%`). Khi tăng `CCR1` lên `500`, LED lại tối đi!
@@ -357,7 +357,7 @@ Xét LED D1 (`PA6`, `TIM3_CH1`, đấu kiểu Sink — **sáng khi `PA6 = 0 V`**
 
 Do đó, đối với LED sink trên Kit F4VE, ta chọn **`PWM Mode 1` kết hợp `CCxP = 1` (`TIM_OCPOLARITY_LOW`)** (hoặc một tổ hợp Mode + cực tính khác tạo cùng mức điện áp vật lý; luôn xác định điện áp thực tế tại chân GPIO thay vì chỉ dựa vào tên Mode).
 
-### 8.4.4 Dạng sóng và bảng trạng thái 4 tổ hợp (Up-counting)
+### 8.4.3 Dạng sóng và bảng trạng thái 4 tổ hợp (Up-counting)
 
 Hình 8.6 và Bảng 8.10 đối chiếu đầy đủ cả 4 tổ hợp giữa `OCxM` và `CCxP` trên cùng trục thời gian `TIMx_CNT` *(chỉ áp dụng cho chế độ đếm lên chuẩn, chưa xét trạng thái Idle/Break trên Advanced Timer)*:
 
@@ -378,7 +378,7 @@ Hình 8.6 và Bảng 8.10 đối chiếu đầy đủ cả 4 tổ hợp giữa `
 
 *Bảng 8.10 – Bảng trạng thái điện áp vật lý của 4 tổ hợp Mode và Cực tính trong chế độ đếm lên.*
 
-### 8.4.5 Mở rộng: PWM căn giữa (`Center-aligned`) *(Nguyên lý và công thức)*
+### 8.4.4 Mở rộng: PWM căn giữa (`Center-aligned`) *(Nguyên lý và công thức)*
 
 Trong chế độ **Center-aligned** (hỗ trợ trên **`TIM1`, `TIM8`, `TIM2–TIM5`** — **không** có trên `TIM9–TIM14`), bộ đếm tăng từ `0` lên `ARR` rồi giảm ngược từ `ARR` về `0` (Hình 8.7). Do tín hiệu tạo ra từ cùng ngưỡng so sánh `CCR` ở cả hai chiều đếm, dạng sóng có **tính đối xứng theo chu kỳ** (vị trí vùng tích cực nằm quanh đáy `0` hay quanh đỉnh `ARR` tùy thuộc PWM Mode và cực tính `CCxP`).
 
@@ -673,7 +673,7 @@ __HAL_TIM_SET_COMPARE(&htim3, TIM_CHANNEL_4, 900U);  /* 90% @ 1 kHz */
 
 *(Câu hỏi kiểm tra nhanh: Nếu muốn `CH1` chạy `1 kHz` nhưng `CH2` chạy `2 kHz`, có làm được trên duy nhất `TIM3` bằng cách chỉ đổi `CCR` không? — **Không**, vì mọi kênh trên `TIM3` dùng chung `ARR`; phải tách sang một Timer thứ hai.)*
 
-### 8.7.3 Phối màu LED RGB trên `TIM2` *(Bắt buộc / Mở rộng)*
+### 8.7.3 Phối màu LED RGB trên `TIM2` *(Mở rộng)*
 
 Dùng `TIM2` (`PSC = 83`, `ARR = 999`, `1 kHz`) với `CH2–CH4` trên `PA1`, `PA2`, `PA3` (`AF1`) điều khiển ba nhánh Red, Green, Blue. **Kiểm tra an toàn mạch trước khi nối:** xác định module là **Common Cathode** (`TIM_OCPOLARITY_HIGH`) hay **Common Anode** (`TIM_OCPOLARITY_LOW`), bảo đảm mỗi nhánh màu có điện trở hạn dòng phù hợp (`220–330 Ω`) và **không nối LED RGB công suất trực tiếp vào chân GPIO** nếu dòng vượt khả năng chịu tải của chân (phải qua transistor/driver). Quy đổi tuyến tính từ thang màu `0..255` sang `0..1000`: `CCR = (Color × 1000) / 255` (ví dụ `255 → 1000`, `128 → 502`, `0 → 0`; thực hành tạo 6 màu cơ bản Đỏ, Xanh lá, Xanh dương, Vàng, Tím, Trắng và hiệu ứng chuyển vòng Đỏ → Xanh lá → Xanh dương).
 
@@ -917,7 +917,7 @@ A. `1 kHz` | B. `500 Hz` | C. `250 Hz` | D. `2 kHz`
 3. **Bài TK3 (Điều khiển Servo SG90 bằng nút nhấn):** Dùng `K1` (`+10°`), `K0` (`-10°`), `WK_UP` (`90°`) điều khiển Servo trên `PC7` (`TIM3_CH2`), áp dụng hàm `Servo_SetPulseUs()` có hiệu chỉnh giới hạn an toàn trên servo thực tế và kiểm chứng xung bằng Oscilloscope.
 4. **Bài TK4 *(Mở rộng / Tự chọn)* – Phát gam Đô trưởng trên Passive Buzzer (`PB9`):** Dùng hàm `Buzzer_PlayTone()` an toàn ở Mục 8.7.6 phát 8 nốt `C5..C6` (`300 ms`/nốt) khi nhấn `K1`, đồng thời đo lại tần số thực tế phát ra trên Oscilloscope.
 
-*(Bài toán đọc chiết áp qua ADC điều khiển độ sáng LED / góc Servo sẽ triển khai ở Chương 10 sau khi học ADC.)*
+*(Bài toán đọc chiết áp qua ADC điều khiển độ sáng LED / góc Servo thuộc học phần Ghép nối ngoại vi.)*
 
 ### 8.10.1 Đáp án và hướng dẫn giải ngắn gọn
 
@@ -956,7 +956,7 @@ A. `1 kHz` | B. `500 Hz` | C. `250 Hz` | D. `2 kHz`
 ---
 
 > **ĐIỀU HƯỚNG GIÁO TRÌNH STM32F407**
-> [← Chương 7: Bộ định thời Timers (Cơ bản, Đa năng, Bộ đếm Counter)](Chuong_07_Bo_Dinh_Thoi_Timers_Co_Ban_Va_Da_Nang.md) | [🏠 Mục lục Giáo trình](README.md) | [Chương 9: Input Capture và Đo lường Tín hiệu →](Chuong_09_Khoi_Input_Capture_Va_Output_Compare.md)
+> [← Chương 7: Bộ định thời Timers (Cơ bản, Đa năng, Bộ đếm Counter)](Chuong_07_Bo_Dinh_Thoi_Timers_Co_Ban_Va_Da_Nang.md) | [🏠 Mục lục Giáo trình](README.md) | [Chương 9: Input Capture và Đo lường Tín hiệu →](Chuong_09_Input_Capture_Va_Do_Luong_Tin_Hieu.md)
 
 ---
 

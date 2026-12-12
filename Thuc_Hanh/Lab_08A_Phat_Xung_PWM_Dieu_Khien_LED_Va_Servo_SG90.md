@@ -1,5 +1,5 @@
 > **HỆ THỐNG BÀI THỰC HÀNH STM32F407**
-> [📖 Lý thuyết Chương 8](../Ly_Thuyet/Chuong_08_Dieu_Che_Do_Rong_Xung_PWM_Va_Ung_Dung.md) | [← Lab 07B (Timer Counter Event)](Lab_07B_Dem_Su_Kien_Ngoai_Counter_Event_Dung_Timer.md) | [Bài tiếp: Lab 09A (Input Capture HC-SR04) →](Lab_09A_Input_Capture_Do_Tan_So_Va_Do_Rong_Xung_HC_SR04.md)
+> [📖 Lý thuyết Chương 8](../Ly_Thuyet/Chuong_08_Dieu_Che_Do_Rong_Xung_PWM_Va_Ung_Dung.md) | [← Lab 07B (Timer Counter Event)](Lab_07B_Dem_Su_Kien_Ngoai_Counter_Event_Dung_Timer.md) | [Bài tiếp: Lab 09A (Input Capture HC-SR04) →](Lab_09A_Input_Capture_Do_Tan_So_Chu_Ky_Va_Duty_Cycle.md)
 
 ---
 
@@ -487,7 +487,7 @@ Kết nối đầu đo que CH1 vào chân **PA6** (LED D1) và que CH2 vào châ
 ---
 
 > **HỆ THỐNG BÀI THỰC HÀNH STM32F407**
-> [📖 Lý thuyết Chương 8](../Ly_Thuyet/Chuong_08_Dieu_Che_Do_Rong_Xung_PWM_Va_Ung_Dung.md) | [← Lab 07B (Timer Counter Event)](Lab_07B_Dem_Su_Kien_Ngoai_Counter_Event_Dung_Timer.md) | [Bài tiếp: Lab 09A (Input Capture HC-SR04) →](Lab_09A_Input_Capture_Do_Tan_So_Va_Do_Rong_Xung_HC_SR04.md)
+> [📖 Lý thuyết Chương 8](../Ly_Thuyet/Chuong_08_Dieu_Che_Do_Rong_Xung_PWM_Va_Ung_Dung.md) | [← Lab 07B (Timer Counter Event)](Lab_07B_Dem_Su_Kien_Ngoai_Counter_Event_Dung_Timer.md) | [Bài tiếp: Lab 09A (Input Capture HC-SR04) →](Lab_09A_Input_Capture_Do_Tan_So_Chu_Ky_Va_Duty_Cycle.md)
 
 ---
 

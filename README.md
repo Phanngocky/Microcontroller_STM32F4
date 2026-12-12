@@ -19,7 +19,7 @@ Kho học liệu học phần **Cơ sở Vi điều khiển STM32F4 (STM32F407VE
 - [Chương 6 – Bộ quản lý ngắt NVIC và ngắt ngoại vi EXTI](Ly_Thuyet/Chuong_06_Bo_Quan_Ly_Ngat_NVIC_Va_Ngat_Ngoai_Vi_EXTI.md)
 - [Chương 7 – Bộ định thời Timers cơ bản và đa năng](Ly_Thuyet/Chuong_07_Bo_Dinh_Thoi_Timers_Co_Ban_Va_Da_Nang.md)
 - [Chương 8 – Output Compare và Điều chế độ rộng xung (PWM)](Ly_Thuyet/Chuong_08_Dieu_Che_Do_Rong_Xung_PWM_Va_Ung_Dung.md)
-- [Chương 9 – Input Capture và Đo lường Tín hiệu](Ly_Thuyet/Chuong_09_Khoi_Input_Capture_Va_Output_Compare.md)
+- [Chương 9 – Input Capture và Đo lường Tín hiệu](Ly_Thuyet/Chuong_09_Input_Capture_Va_Do_Luong_Tin_Hieu.md)
 - [Chương 10 – Tích hợp Kiến thức và Kỹ thuật Debugger trong Lập trình STM32F4](Ly_Thuyet/Chuong_10_Tich_Hop_Kien_Thuc_Va_Ky_Thuat_Debugger.md)
 - **Phụ lục tra cứu:**
   - [Phụ lục B – Ngân hàng Đáp án và Hướng dẫn Giải bài tập](Ly_Thuyet/Phu_Luc_B_Ngan_Hang_Dap_An_Va_Huong_Dan_Giai_Bai_Tap.md)
@@ -36,7 +36,7 @@ Kho học liệu học phần **Cơ sở Vi điều khiển STM32F4 (STM32F407VE
 - [Lab 07A – Định thời Timer tạo ngắt chu kỳ 1s Bare-metal và HAL](Thuc_Hanh/Lab_07A_Dinh_Thoi_Timer_Tao_Ngat_Chu_Ky_1s_Bare_Metal_Va_HAL.md)
 - [Lab 07B – Đếm sự kiện ngoài Counter Event dùng Timer](Thuc_Hanh/Lab_07B_Dem_Su_Kien_Ngoai_Counter_Event_Dung_Timer.md)
 - [Lab 08A – Phát xung PWM điều khiển LED và Servo SG90](Thuc_Hanh/Lab_08A_Phat_Xung_PWM_Dieu_Khien_LED_Va_Servo_SG90.md)
-- [Lab 09A – Input Capture đo tần số và độ rộng xung](Thuc_Hanh/Lab_09A_Input_Capture_Do_Tan_So_Va_Do_Rong_Xung_HC_SR04.md)
+- [Lab 09A – Input Capture đo tần số, chu kỳ và Duty Cycle](Thuc_Hanh/Lab_09A_Input_Capture_Do_Tan_So_Chu_Ky_Va_Duty_Cycle.md)
 
 ## 3. [skills/](skills/) — Bộ Skill chuẩn hóa biên soạn giáo trình & vẽ sơ đồ kỹ thuật
 

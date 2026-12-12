@@ -336,7 +336,7 @@ $$
 | **Số kênh Timer tiêu thụ** | `1` kênh (bất kỳ `CH1–CH4`) | **`2` kênh** (`CH1` và `CH2`, nhưng chỉ dùng `1` chân vật lý) |
 | **Can thiệp của CPU** | Phải vào ISR ở **cả hai sườn** và đảo bit `CCxP` | Chỉ cần đọc `CCR1`, `CCR2` một lần mỗi chu kỳ (tại sườn lên) |
 | **Khả năng đo xung hẹp** | Dễ bỏ lỡ sườn xuống nếu độ rộng xung ngắn hơn độ trễ ISR | **Tốt hơn nhiều** vì hai kênh chốt độc lập bằng phần cứng |
-| **Phạm vi học phần** | **Kiến thức bắt buộc** (Buổi 11) | **Kiến thức mở rộng** (tự đọc / Bài 9C) |
+| **Phạm vi học phần** | **Kiến thức bắt buộc** (Buổi 13) | **Kiến thức mở rộng** (tự đọc / Bài 9C) |
 
 *Bảng 9.6 – So sánh phương pháp đo PWM bằng đổi cực tính phần mềm và chế độ PWM Input Mode.*
 
@@ -767,9 +767,9 @@ Bảng 9.11 tổng kết mạch kiến thức thống nhất của toàn bộ c�
 
 | Chương | Câu hỏi trung tâm | Vai trò của `CNT` và `CCRx` | Bài toán xương sống (`TIM3`, `84 MHz`, `PSC = 83`) |
 | :--- | :--- | :--- | :--- |
-| **Chương 7** *(Buổi 7–8)* | Timer đếm thời gian như thế nào? | Tạo thước đo thời gian (`PSC`, `CNT`, `ARR`, `UEV`, `UIF`) | Tạo mốc định thời `1 ms` (`1 µs/tick`, `ARR = 999`) |
-| **Chương 8** *(Buổi 9–10)* | Timer tạo sự kiện và tín hiệu đầu ra như thế nào? | Phần mềm ghi `CCRx` → phần cứng so sánh `CNT = CCRx` → xuất chân | Tạo xung OC Toggle và PWM `1 kHz` (`PA6`, Duty `25/50/75%`) |
-| **Chương 9** *(Buổi 11)* | Timer ghi nhận thời điểm và đo tín hiệu đầu vào như thế nào? | Cạnh tín hiệu ngoài → phần cứng chốt `CNT → CCRx` → CPU đọc | Đo chu kỳ, tần số và Duty của chính xung PWM `1 kHz` (`PC6`) |
+| **Chương 7** *(Buổi 9–10)* | Timer đếm thời gian như thế nào? | Tạo thước đo thời gian (`PSC`, `CNT`, `ARR`, `UEV`, `UIF`) | Tạo mốc định thời `1 ms` (`1 µs/tick`, `ARR = 999`) |
+| **Chương 8** *(Buổi 11–12)* | Timer tạo sự kiện và tín hiệu đầu ra như thế nào? | Phần mềm ghi `CCRx` → phần cứng so sánh `CNT = CCRx` → xuất chân | Tạo xung OC Toggle và PWM `1 kHz` (`PA6`, Duty `25/50/75%`) |
+| **Chương 9** *(Buổi 13)* | Timer ghi nhận thời điểm và đo tín hiệu đầu vào như thế nào? | Cạnh tín hiệu ngoài → phần cứng chốt `CNT → CCRx` → CPU đọc | Đo chu kỳ, tần số và Duty của chính xung PWM `1 kHz` (`PC6`) |
 
 *Bảng 9.11 – Tổng kết liên kết xuyên suốt cụm Timer (Chương 7 – Chương 8 – Chương 9).*
 
@@ -883,7 +883,7 @@ Sinh viên thực hiện trọn vẹn 6 bài kiểm chứng phần cứng **`D9.
 ---
 
 > [!NOTE] **BÀI THỰC HÀNH TIÊU CHUẨN**
-> Xem **[Lab 09A: Thực hành Input Capture đo tần số và độ rộng xung](../Thuc_Hanh/Lab_09A_Input_Capture_Do_Tan_So_Va_Do_Rong_Xung_HC_SR04.md)** để triển khai đo kiểm tín hiệu loopback trên Kit F4VE *(phần ghép nối cảm biến siêu âm HC-SR04 trong tài liệu Lab dùng làm bài mở rộng chuyển tiếp sang học phần Ghép nối ngoại vi)*.
+> Xem **[Lab 09A: Input Capture đo tần số, chu kỳ, độ rộng xung và Duty Cycle](../Thuc_Hanh/Lab_09A_Input_Capture_Do_Tan_So_Chu_Ky_Va_Duty_Cycle.md)** để triển khai đo kiểm tín hiệu loopback trên Kit F4VE *(phần ghép nối cảm biến siêu âm HC-SR04 trong tài liệu Lab dùng làm bài mở rộng chuyển tiếp sang học phần Ghép nối ngoại vi)*.
 
 ---
 

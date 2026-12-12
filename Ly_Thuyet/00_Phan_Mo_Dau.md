@@ -33,7 +33,7 @@
 
 > [!NOTE]
 > **Tóm tắt nội dung chương:**
-> Giới thiệu mục đích biên soạn, lộ trình đào tạo 3 giai đoạn (Cơ sở vi điều khiển – Thực hành kiểm chứng – Ghép nối ngoại vi) và triết lý sư phạm đi từ phần cứng lên phần mềm (**Bare-metal / CMSIS-Core & CMSIS-Device → HAL / STM32CubeMX** kết hợp **Debugger**); chuẩn đầu ra học phần theo định hướng CDIO kèm ma trận liên kết CLO; đặc tả kỹ thuật phần cứng toàn diện của **Kit học tập STM32F407VET6 (F4VE, LQFP100)** (bảng chân Onboard, bảng xung đột chân, cây xung nhịp chuẩn `HSE 8 MHz / SYSCLK 168 MHz`, phân vùng Flash 512 KB); và khung đề cương chi tiết gồm **16 chương** (01 chương mở đầu `Chương 00` và 15 chương nội dung chuyên môn `Chương 01`–`Chương 15`, tích hợp DMA trực tiếp vào các bài ghép nối thay vì tách thành chương độc lập) cùng khung phân bổ 14 buổi học cơ sở, 4 phụ lục (`A–D`) và danh mục bài Lab tiêu chuẩn.
+> Giới thiệu mục đích biên soạn, lộ trình đào tạo 3 giai đoạn (Cơ sở vi điều khiển – Thực hành kiểm chứng – Ghép nối ngoại vi) và triết lý sư phạm đi từ phần cứng lên phần mềm (**Bare-metal / CMSIS-Core & CMSIS-Device → HAL / STM32CubeMX** kết hợp **Debugger**); chuẩn đầu ra học phần theo định hướng CDIO kèm ma trận liên kết CLO; đặc tả kỹ thuật phần cứng toàn diện của **Kit học tập STM32F407VET6 (F4VE, LQFP100)** (bảng chân Onboard, bảng xung đột chân, cây xung nhịp chuẩn `HSE 8 MHz / SYSCLK 168 MHz`, phân vùng Flash 512 KB); và khung đề cương chi tiết của **học phần Cơ sở vi điều khiển STM32F4** gồm **11 chương** (01 chương mở đầu `Chương 00` và 10 chương nội dung chuyên môn `Chương 01`–`Chương 10`), khung phân bổ 14 buổi học, 02 phụ lục (`B`, `C`) và danh mục bài Lab tương ứng. Các nội dung ghép nối ngoại vi (UART, ADC/DAC, DMA, Flash, I2C, SPI, 1-Wire, màn hình, cảm biến) thuộc học phần *Ghép nối ngoại vi và Ứng dụng hệ thống nhúng* có đề cương riêng, không thuộc giáo trình này.
 
 ---
 
@@ -44,9 +44,9 @@ Trong kỷ nguyên của cuộc Cách mạng Công nghiệp lần thứ tư, cá
 Sự ra đời của dòng lõi xử lý 32-bit **ARM® Cortex®-M**, đặc biệt là dòng vi kiến trúc hiệu năng cao **Cortex-M4** tích hợp phần cứng tính toán số thực (FPU - Floating Point Unit) và tập lệnh xử lý tín hiệu số (DSP - Digital Signal Processing), đã thiết lập một tiêu chuẩn công nghiệp mới. Trong số các nhà sản xuất bán dẫn thương mại hóa nền tảng này, tập đoàn **STMicroelectronics** với họ vi điều khiển **STM32F4**, tiêu biểu là dòng chip **STM32F407VET6**, đã chiếm lĩnh vị trí hàng đầu nhờ sự cân bằng xuất sắc giữa sức mạnh tính toán (xung nhịp 168 MHz, 210 DMIPS), tập ngoại vi phong phú và hệ sinh thái công cụ hỗ trợ hoàn thiện.
 
 Tại Khoa Điện – Điện tử, Trường Đại học Sư phạm Kỹ thuật – Đại học Đà Nẵng, bộ giáo trình này phục vụ lộ trình đào tạo vi điều khiển gồm **3 giai đoạn liên kết**:
-- **Giai đoạn 1 – Cơ sở vi điều khiển STM32F4 (`Chương 01` – `Chương 09`, 14 buổi lên lớp):** Xây dựng năng lực nền tảng về kiến trúc phần cứng Cortex-M4, ngôn ngữ C thao tác thanh ghi (`Chương 03`), GPIO, SysTick, NVIC/EXTI, Timer/Counter, PWM, Input Capture và Output Compare kết hợp kiểm chứng bằng **Debugger**.
+- **Giai đoạn 1 – Cơ sở vi điều khiển STM32F4 (giáo trình này: `Chương 01` – `Chương 10`, 14 buổi lên lớp):** Xây dựng năng lực nền tảng về kiến trúc phần cứng Cortex-M4 và Clock Tree, ngôn ngữ C thao tác thanh ghi (`Chương 03`), GPIO, SysTick, NVIC/EXTI, Timer/Counter, Output Compare/PWM và Input Capture; `Chương 10` hệ thống hóa kỹ thuật **Debugger** và tích hợp GPIO, EXTI/NVIC, Timer, PWM thành một ứng dụng hoàn chỉnh.
 - **Giai đoạn 2 – Thực hành vi điều khiển STM32F407 (Hệ thống Lab tương ứng):** Triển khai trên kit thực tế, nạp chương trình, sử dụng Debugger, đo kiểm bằng Oscilloscope / Logic Analyzer, phát hiện và phân tích lỗi.
-- **Giai đoạn 3 – Ghép nối ngoại vi và Ứng dụng hệ thống nhúng (`Chương 10` – `Chương 15` cùng Phụ lục A & D):** Mở rộng sang ADC/DAC, UART/USART, Flash nội vi, I2C, SPI, 1-Wire và ghép nối GPIO cơ bản. Trong giai đoạn này, **DMA không được bố trí thành một chương độc lập** mà được tích hợp trực tiếp vào từng bài ghép nối phù hợp (ADC thu thập chuỗi mẫu liên tục ở Chương 10, UART truyền nhận kèm ngắt `IDLE` ở Chương 11, truyền dữ liệu khối ở I2C/SPI) theo đúng **trình tự 6 bước**: *(1) Nguyên lý ngoại vi → (2) Thanh ghi & thông số → (3) Polling → (4) Ngắt → (5) Tích hợp DMA khi bài toán cần → (6) So sánh ưu, nhược điểm từng phương pháp*. Tài liệu tra cứu chuyên sâu về kiến trúc DMA được bố trí tại **Phụ lục D**.
+- **Giai đoạn 3 – Ghép nối ngoại vi và Ứng dụng hệ thống nhúng (học phần riêng, đề cương và giáo trình riêng):** UART/USART, ADC/DAC, I2C, SPI, 1-Wire, bộ nhớ Flash, màn hình (LED 7 đoạn, LCD), cảm biến (ví dụ HC-SR04) và cơ cấu chấp hành. DMA không là chương độc lập mà được tích hợp vào từng bài ghép nối khi bài toán cần (theo trình tự: nguyên lý → thanh ghi → Polling → ngắt → DMA → so sánh). Học phần này kế thừa trực tiếp năng lực GPIO, ngắt, Timer, thao tác thanh ghi và Debugger hình thành ở Giai đoạn 1, nên **không** dạy lại các nội dung đó.
 
 Giáo trình được biên soạn theo ba nguyên tắc cốt lõi:
 
@@ -70,8 +70,8 @@ Theo chuẩn kiểm định chất lượng giáo dục đại học và khung �
 | **CLO 1** | **Hiểu và giải thích được bản chất vi kiến trúc lõi ARM Cortex-M4**: Trình bày được kiến trúc Harvard, pipeline 3 giai đoạn, cấu trúc Bus Matrix đa tầng, bản đồ bộ nhớ 4GB, cơ chế phân bổ vùng nhớ linker script, và cơ chế bảo vệ truy xuất bộ nhớ. | Mức 2, 3 (Hiểu, Áp dụng) |
 | **CLO 2** | **Thiết lập hệ thống xung nhịp và lập trình Bare-metal/CMSIS**: Tính toán và cấu hình cây xung nhịp (Clock Tree) với bộ nhân tần PLL từ thạch anh ngoài HSE 8 MHz đạt 168 MHz; vận dụng thành thạo con trỏ cấu trúc CMSIS-Device, dịch bit, mặt nạ bit và từ khóa `volatile` để thao tác trực tiếp thanh ghi vi điều khiển. | Mức 3, 4 (Áp dụng, Phân tích) |
 | **CLO 3** | **Phân tích và lập trình các ngoại vi cơ sở**: Cấu hình và điều khiển khối vào/ra GPIO (Push-Pull, Open-Drain, BSRR nguyên tử), bộ định thời hệ thống SysTick (delay chính xác, Soft Timer không chặn), bộ quản lý ngắt NVIC và ngắt ngoại vi EXTI; phân tích được thứ tự ưu tiên ngắt và xử lý chống rung phím. | Mức 4 (Phân tích, Thiết kế) |
-| **CLO 4** | **Thiết kế và cấu hình các khối định thời và xử lý xung**: Thiết kế hệ thống tạo cơ sở thời gian định kỳ (Timer cơ bản TIM6/TIM7), đếm sự kiện ngoài (TIM2..5), điều chế độ rộng xung (PWM Mode 1/2 trên TIM3), Output Compare và đo tham số thời gian/tần số tín hiệu xung (Input Capture với cảm biến siêu âm HC-SR04). | Mức 4, 5 (Phân tích, Đánh giá) |
-| **CLO 5** | **Thiết kế ghép nối ngoại vi tương tự và truyền thông số** *(Giai đoạn 3)*: Lập trình DMA, ADC 12-bit, DAC phát tín hiệu analog; thiết kế giao tiếp truyền thông nối tiếp USART1 tốc độ 115200 bps kết hợp ngắt và hàng đợi vòng (Ring Buffer); thao tác đọc/ghi vùng nhớ Flash nội vi (Sector 7) và ghép nối I2C, SPI, 1-Wire an toàn. | Mức 5 (Thiết kế, Tích hợp) |
+| **CLO 4** | **Thiết kế và cấu hình các khối định thời và xử lý xung**: Thiết kế hệ thống tạo cơ sở thời gian định kỳ (Timer cơ bản TIM6/TIM7), đếm sự kiện ngoài (TIM2..5), điều chế độ rộng xung (PWM Mode 1/2 trên TIM3), Output Compare và đo chu kỳ, tần số, độ rộng xung và Duty Cycle của tín hiệu số bằng Input Capture (kiểm chứng bằng tín hiệu PWM do Timer khác tạo ra). | Mức 4, 5 (Phân tích, Đánh giá) |
+| **CLO 5** | **Tích hợp các ngoại vi cơ sở thành một ứng dụng hoàn chỉnh**: Phân tích yêu cầu, xây dựng máy trạng thái (FSM), tổ chức chương trình nhiều mô-đun theo mô hình *ISR ghi nhận sự kiện → `main()` xử lý*, phối hợp GPIO, EXTI/NVIC, Timer và PWM không dùng trễ chặn. | Mức 5 (Thiết kế, Tích hợp) |
 | **CLO 6** | **Năng lực đo kiểm, gỡ lỗi và giải quyết bài toán kỹ thuật thực tế**: Sử dụng Debugger (Breakpoint, Watch/Live Expressions, System Viewer/SFRs) để đối chiếu thanh ghi và luồng thực thi; vận hành Oscilloscope, Logic Analyzer để đo kiểm dạng sóng, phát hiện và xử lý lỗi; tuân thủ quy tắc an toàn điện. | Mức 4, 5 (Kỹ năng thực nghiệm) |
 
 ### 2.1 Ma trận liên kết Chuẩn đầu ra (CLO) – Chương – Hình thức đánh giá
@@ -82,8 +82,8 @@ Theo chuẩn kiểm định chất lượng giáo dục đại học và khung �
 | **CLO 2** | Chương 02, 03 | Giai đoạn 1 (Cơ sở) | Bài tập tính PLL, bài tập thao tác bit và ánh xạ thanh ghi CMSIS |
 | **CLO 3** | Chương 04, 05, 06 | Giai đoạn 1 & 2 | Bài khảo sát Debugger (`Q4.1–Q6.5`), Lab 04A/B, Lab 05A/B, Lab 06A |
 | **CLO 4** | Chương 07, 08, 09 | Giai đoạn 1 & 2 | Bài tập tính PSC/ARR/CCR, đo dạng sóng PWM/IC, Lab 07A/B, Lab 08A, Lab 09A |
-| **CLO 5** | Chương 10–15, Phụ lục A & D | Giai đoạn 3 (Ghép nối) | Lab 10A–16A, bài tập lớn / đồ án tích hợp hệ thống nhúng (tích hợp DMA) |
-| **CLO 6** | Toàn bộ (`Chương 01`–`15`) | Cả 3 giai đoạn | Chấm trực tiếp trên kit bằng Debugger, ảnh chụp đo kiểm và báo cáo thực hành |
+| **CLO 5** | Chương 10 (kế thừa Chương 04–09) | Giai đoạn 1 & 2 | Thực hành tích hợp TH 10 (FSM `K0/K1/TIM6/TIM3`), báo cáo thiết kế và vấn đáp |
+| **CLO 6** | Toàn bộ (`Chương 03`–`10`), hệ thống hóa ở Chương 10 | Giai đoạn 1 & 2 | Chấm trực tiếp trên kit bằng Debugger, bộ bài cài lỗi `DBG-01–DBG-08`, ảnh chụp đo kiểm và báo cáo phân tích lỗi |
 
 ---
 
@@ -117,8 +117,8 @@ Tất cả các bài ví dụ cơ bản và bài Lab ban đầu **bắt buộc p
 | **Thạch anh ngoài HSE**| `PH0/PH1` (`OSC_IN/OUT`) | Thạch anh kim loại có tần số cố định **8.000 MHz**. | Nguồn cấp xung gốc cho bộ Main PLL nhân tần lên 168 MHz. |
 | **Thạch anh ngoài LSE**| `PC14/PC15` (`OSC32_IN/OUT`) | Thạch anh dao động tần số **32.768 kHz**. | Cấp xung nhịp cho khối đồng hồ thời gian thực RTC. |
 | **Giao tiếp Debug SWD**| `PA13` (SWDIO)<br>`PA14` (SWCLK) | Kết nối ra hàng rào Header nạp ST-Link (GND, 3V3, SWDIO, SWCLK). | Nạp chương trình tốc độ cao và gỡ lỗi thời gian thực (Run, Step, Breakpoint, Live Watch). |
-| **Cổng truyền thông UART1**| `PA9` (TX)<br>`PA10` (RX) | Nối ra chân cắm Header UART (kết nối Module USB-TTL). | Xuất dữ liệu `printf` lên máy tính, truyền nhận chuỗi lệnh cấu hình. |
-| **Khối Tương tự ADC/DAC**| `PA1` (ADC1_IN1)<br>`PA4` (DAC_OUT1) | Chân vào/ra Analog chuyên dụng. | Lấy mẫu tín hiệu biến trở/cảm biến và phát dạng sóng điện áp tương tự. |
+| **Cổng truyền thông UART1**| `PA9` (TX)<br>`PA10` (RX) | Nối ra chân cắm Header UART (kết nối Module USB-TTL). | *Ngoài phạm vi học phần này* — chỉ cần biết để **không cấu hình nhầm** hai chân này; lập trình UART thuộc học phần Ghép nối ngoại vi. |
+| **Khối Tương tự ADC/DAC**| `PA1` (ADC1_IN1)<br>`PA4` (DAC_OUT1) | Chân vào/ra Analog chuyên dụng. | *Ngoài phạm vi học phần này* — dùng ở học phần Ghép nối ngoại vi. |
 
 ```
                        SƠ ĐỒ BỐ TRÍ LINH KIỆN TRÊN KIT STM32F407VET6
@@ -188,7 +188,7 @@ Toàn bộ các ví dụ và bài thực hành trong toàn bộ giáo trình đ�
 | **Timer APB1 (TIM2..7) chu kỳ 1s** | **84 MHz** | $f_ {\text{CNT}} = \frac{84\text{ MHz}}{8399 + 1} = 10\text{ kHz}$<br>$T = \frac{9999 + 1}{10\text{ kHz}} = 1.0\text{ s}$ | `TIMx->PSC = 8399UL`<br>`TIMx->ARR = 9999UL` |
 | **Timer APB1 phát PWM 1 kHz** | **84 MHz** | $f_ {\text{CNT}} = \frac{84\text{ MHz}}{83 + 1} = 1\text{ MHz}$<br>$f_ {\text{PWM}} = \frac{1\text{ MHz}}{999 + 1} = 1\text{ kHz}$ | `TIM3->PSC = 83UL`<br>`TIM3->ARR = 999UL`<br>`Duty 50%: CCR1 = 500UL` |
 | **Timer APB2 phát PWM Servo 50Hz** | **168 MHz** | $f_ {\text{CNT}} = \frac{168\text{ MHz}}{167 + 1} = 1\text{ MHz}$ ($1\ \mu\text{s}$)<br>$T = \frac{19999 + 1}{1\text{ MHz}} = 20\text{ ms}$ ($50\text{ Hz}$) | `TIM1->PSC = 167UL`<br>`TIM1->ARR = 19999UL`<br>`Góc 0° (1ms): CCR = 1000UL` |
-| **USART1 Baudrate 115200 bps** | **84 MHz** | $\text{USARTDIV} = \frac{84\times 10^6}{16 \times 115200} \approx 45.5729$<br>$\text{Mantissa} = 45\ (\text{0x2D})$, $\text{Fraction} = 0.5729 \times 16 \approx 9$ | `USART1->BRR = 0x02D9UL` |
+| **Input Capture đo tín hiệu (`TIM3`, APB1)** | **84 MHz** | $f_ {\text{CNT}} = \frac{84\text{ MHz}}{83 + 1} = 1\text{ MHz}$ ($1\ \mu\text{s}/\text{tick}$)<br>$f = \frac{f_ {\text{CNT}}}{\Delta N}$ | `TIM3->PSC = 83UL`<br>`TIM3->ARR = 0xFFFFUL` |
 
 > [!WARNING] **Kiểm tra hằng số `HSE_VALUE` trong mã nguồn dự án:**
 > Bộ thư viện CMSIS/HAL gốc của ST thường khai báo mặc định `#define HSE_VALUE 25000000U` (cho bo mạch có thạch anh 25 MHz). Trên Kit F4VE dùng thạch anh **8 MHz**, bắt buộc phải cấu hình `HSE_VALUE = 8000000U` trong STM32CubeMX hoặc `stm32f4xx_hal_conf.h` (và `system_stm32f4xx.c` khi chạy Bare-metal). Nếu quên đổi giá trị này, `SystemCoreClock`, SysTick `1 ms` và Baudrate UART sẽ bị tính sai hoàn toàn.
@@ -219,10 +219,8 @@ Chip STM32F407VET6 được tích hợp bộ nhớ Flash dung lượng **512 Kby
 └───────────┴────────────┴───────────────────────────┴─────────────────────────────┘
 ```
 
-> [!IMPORTANT] **Ba điều kiện an toàn bắt buộc khi dùng Sector 7 lưu dữ liệu (Chương 12 & Lab 13A):**
-> 1. **Giới hạn vùng chương trình trong Linker Script:** Giảm kích thước vùng `FLASH` dùng cho mã lệnh từ `512K` xuống `384K` (`0x0800 0000` – `0x0805 FFFF`) để trình liên kết tự báo lỗi nếu firmware có nguy cơ tràn sang Sector 7.
-> 2. **Kiểm tra kích thước ảnh biên dịch:** Trước khi chạy lệnh xóa/ghi Sector 7 (`0x0806 0000`), kiểm tra tệp `.map` hoặc báo cáo dung lượng build để bảo đảm tổng `.text + .rodata + .data` nằm gọn trong Sector 0–6; tuyệt đối không xóa/ghi Sector 0–4.
-> 3. **Kiểm tra toàn vẹn sau mất nguồn hoặc Reset:** Cấu trúc dữ liệu lưu ở Sector 7 phải kèm mã nhận diện (`Magic Number`) và mã kiểm tra (`Checksum`/`CRC32`) để phát hiện dữ liệu ghi dở dang khi mất nguồn đột ngột và khôi phục về giá trị mặc định an toàn.
+> [!NOTE] **Phạm vi sử dụng bản đồ Flash trong học phần này:**
+> Ở học phần Cơ sở, bản đồ sector chỉ dùng để đọc hiểu Memory Map (Chương 01), Linker Script và tệp `.map` sau khi biên dịch (kiểm tra dung lượng `.text`, `.rodata`, `.data`). Việc **xóa/ghi Flash nội vi** (ví dụ dùng Sector 7 lưu cấu hình kèm `Magic Number`/`CRC`) thuộc học phần Ghép nối ngoại vi; sinh viên **không** thực hiện thao tác xóa/ghi Flash trong các Lab của học phần này.
 
 ---
 
@@ -243,7 +241,7 @@ Bộ giáo trình học phần **Cơ sở Vi điều khiển STM32F4** gồm t�
 | **Chương 06** | **Bộ quản lý ngắt NVIC và ngắt ngoại vi EXTI** | Giai đoạn 1 | Từ một nguồn ngắt đến phân cấp ưu tiên (Preemption/Sub-priority, PRIGROUP) và lồng ngắt NVIC; sơ đồ 6 khối EXTI (RM0090 Fig. 41), ánh xạ SYSCFG, cơ chế W1C của `EXTI->PR`; xử lý nút nhấn PA0, PE3, PE4 và bài khảo sát `Q6.1–Q6.5`. | [Chương 06](Chuong_06_Bo_Quan_Ly_Ngat_NVIC_Va_Ngat_Ngoai_Vi_EXTI.md) |
 | **Chương 07** | **Bộ định thời Timers cơ bản và đa năng** | Giai đoạn 1 | Khối Time-Base (`TIMCLK`, `PSC`, `CNT`, `ARR`, `UEV`, `UIF`, `ARPE`); Timer cơ bản (`TIM6/TIM7`) và đa năng (`TIM2–TIM5`); ví dụ xương sống `TIM3` tạo mốc `1 ms`, ngắt định kỳ và đếm sự kiện ngoài. | [Chương 07](Chuong_07_Bo_Dinh_Thoi_Timers_Co_Ban_Va_Da_Nang.md) |
 | **Chương 08** | **Output Compare và Điều chế độ rộng xung (PWM)** | Giai đoạn 1 | Nhánh đầu ra CCU: `Compare Match`, 8 chế độ `OCxM` (gồm **OC Toggle** Duty `50%` và đa tần số), **PWM Mode 1/2**, cực tính `CCxP`, phân biệt `Active`/`HIGH`/`LED ON time`, `One-Pulse Mode` & `Center-aligned` *(mở rộng)*; Fade LED, PWM nhiều kênh, Servo SG90. | [Chương 08](Chuong_08_Dieu_Che_Do_Rong_Xung_PWM_Va_Ung_Dung.md) |
-| **Chương 09** | **Input Capture và Đo lường Tín hiệu** | Giai đoạn 1 | Nhánh đầu vào CCU: 4 tầng `ICxF`, `CCxP/CCxNP`, `ICxPSC`, chốt `CCRx` (`CCxIF`/`CCxOF`); đo chu kỳ, tần số, độ rộng xung, Duty Cycle; xử lý tràn (`ARR=65 535` vs tùy chỉnh), sai số đo; **PWM Input Mode** *(mở rộng)*; bài tích hợp `TIM4` phát PWM → `TIM3` đo lại. | [Chương 09](Chuong_09_Khoi_Input_Capture_Va_Output_Compare.md) |
+| **Chương 09** | **Input Capture và Đo lường Tín hiệu** | Giai đoạn 1 | Nhánh đầu vào CCU: 4 tầng `ICxF`, `CCxP/CCxNP`, `ICxPSC`, chốt `CCRx` (`CCxIF`/`CCxOF`); đo chu kỳ, tần số, độ rộng xung, Duty Cycle; xử lý tràn (`ARR=65 535` vs tùy chỉnh), sai số đo; **PWM Input Mode** *(mở rộng)*; bài tích hợp `TIM4` phát PWM → `TIM3` đo lại. | [Chương 09](Chuong_09_Input_Capture_Va_Do_Luong_Tin_Hieu.md) |
 | **Chương 10** | **Tích hợp Kiến thức và Kỹ thuật Debugger trong Lập trình STM32F4** | Tổng hợp | Hai trục song song: (1) thiết kế ứng dụng tích hợp đa ngoại vi (FSM, GPIO, EXTI/NVIC, Timer, PWM không chặn); (2) kỹ thuật Debugger 3 cấp độ (SWD, Breakpoint, Watch, SFRs, Memory, Call Stack), quy trình gỡ lỗi 6 bước, bộ 8 bài cài lỗi `DBG-01–DBG-08` và mẫu báo cáo. | [Chương 10](Chuong_10_Tich_Hop_Kien_Thuc_Va_Ky_Thuat_Debugger.md) |
 | **Phụ lục B & C** | **Ngân hàng đáp án & Sổ tay gỡ rối** | Toàn khóa | Đáp án chi tiết các câu hỏi/bài tập và sổ tay tra cứu xử lý lỗi phần cứng/phần mềm STM32F4. | [Phụ lục B](Phu_Luc_B_Ngan_Hang_Dap_An_Va_Huong_Dan_Giai_Bai_Tap.md) / [Phụ lục C](Phu_Luc_C_So_Tay_Tra_Cuu_Loi_Va_Go_Roi_Phan_Cung_STM32F4.md) |
 
@@ -264,7 +262,7 @@ Mỗi bài Lab được thiết kế với đầy đủ: Mục tiêu, Thiết b�
 | **Lab 07A** | **Định thời Timer tạo ngắt chu kỳ 1s** | Cấu hình bộ định thời TIM6 (APB1 - 84 MHz) tạo sự kiện ngắt tràn chu kỳ đúng 1.0 giây điều khiển nhấp nháy LED Onboard. | [Lab 07A](../Thuc_Hanh/Lab_07A_Dinh_Thoi_Timer_Tao_Ngat_Chu_Ky_1s_Bare_Metal_Va_HAL.md) |
 | **Lab 07B** | **Đếm sự kiện ngoài Counter Event dùng Timer** | Cấu hình TIM2 chế độ External Clock Mode 1 đếm xung nút bấm hoặc cảm biến, hiển thị mã nhị phân trên LED. | [Lab 07B](../Thuc_Hanh/Lab_07B_Dem_Su_Kien_Ngoai_Counter_Event_Dung_Timer.md) |
 | **Lab 08A** | **Phát xung PWM điều khiển LED và Servo SG90** | Tạo xung PWM trên PA6 (`TIM3_CH1`) thay đổi độ sáng LED và tạo xung $50\text{ Hz}$ trên chân mở rộng điều khiển Servo SG90 quay góc $0^\circ - 180^\circ$. | [Lab 08A](../Thuc_Hanh/Lab_08A_Phat_Xung_PWM_Dieu_Khien_LED_Va_Servo_SG90.md) |
-| **Lab 09A** | **Input Capture đo tần số, độ rộng xung và bài tích hợp 2 Timer** | Dùng `TIM3_CH1` (`PC6`) chế độ Input Capture đo tần số và Duty tín hiệu loopback từ `TIM4_CH1` (`PD12`) *(phần HC-SR04 làm bài mở rộng chuyển tiếp sang học phần Ghép nối ngoại vi)*. | [Lab 09A](../Thuc_Hanh/Lab_09A_Input_Capture_Do_Tan_So_Va_Do_Rong_Xung_HC_SR04.md) |
+| **Lab 09A** | **Input Capture đo tần số, chu kỳ, độ rộng xung và Duty Cycle** | `TIM4_CH1` (`PD12`) phát PWM chuẩn → nối dây loopback → `TIM3_CH1` (`PC6`) đo lại bằng Input Capture; so sánh giá trị đo với giá trị đặt, xử lý tràn và kiểm chứng bằng Debugger. | [Lab 09A](../Thuc_Hanh/Lab_09A_Input_Capture_Do_Tan_So_Chu_Ky_Va_Duty_Cycle.md) |
 | **TH 10** | **Tích hợp hệ thống & Phân tích lỗi Debugger (`DBG-01–DBG-08`)** | Triển khai ứng dụng FSM điều khiển LED PWM (`K0/K1/TIM6/TIM3`) và lập báo cáo phân tích lỗi Debugger theo mẫu 7 mục (Mục 10.7). | [Chương 10](Chuong_10_Tich_Hop_Kien_Thuc_Va_Ky_Thuat_Debugger.md) |
 
 ---
@@ -273,28 +271,27 @@ Mỗi bài Lab được thiết kế với đầy đủ: Mục tiêu, Thiết b�
 
 ### 5.1 Dành cho Giảng viên: Phân bổ thời lượng thống nhất và Tổ chức buổi học
 
-Bộ giáo trình hỗ trợ đồng thời hai phương án giảng dạy tùy theo chương trình đào tạo của từng khóa:
+Học phần **Cơ sở vi điều khiển STM32F4** được tổ chức trong **14 buổi × 3 giờ trên lớp** (kèm khoảng 6 giờ tự học mỗi buổi), gồm 10 chương nội dung `Chương 01`–`Chương 10`. Phân bổ thời lượng dưới đây là **phân bổ chính thức duy nhất**; mọi tham chiếu số buổi trong các chương phải thống nhất với bảng này. Mỗi buổi phân biệt rõ **kiến thức bắt buộc** (giảng trên lớp, kiểm tra đánh giá) và **nội dung mở rộng** (tự đọc, không bắt buộc kiểm tra).
 
-- **Phương án 1 – Học phần Cơ sở vi điều khiển STM32F4 (14 buổi × 3 giờ trên lớp + ~6 giờ tự học/buổi; tương đương 56 tiết dạy trực tiếp — hoặc 3 tín chỉ gồm 30 tiết lý thuyết + 30 tiết thực hành/bài tập tổ chức trong 14 buổi học + 1 buổi tổng kết/đánh giá):** Tập trung sâu vào **Chương 01 đến Chương 09** để tạo nền tảng vững chắc trước khi sinh viên chuyển sang học phần Thực hành và học phần Ghép nối ngoại vi (`Chương 10`–`Chương 15`).
-
-| Buổi | Chương / Nội dung trọng tâm | Kiến thức bắt buộc | Nội dung mở rộng / Tự học | Lab & Kiểm chứng Debugger |
+| Buổi | Chương / Phần | Kiến thức bắt buộc | Nội dung mở rộng / Tự học | Lab & Kiểm chứng Debugger |
 |:---:|---|---|---|---|
-| **01** | Chương 00 & Chương 01 | Kiến trúc Harvard cải tiến, Bus Matrix, Memory Map 4 GB, phân tầng Bare-metal / CMSIS / HAL | Toolchain, Linker Script (`.text/.data/.bss`), CCM RAM | Lab 00 (Cài IDE, ST-Link, nạp thử) |
-| **02** | Chương 02 | Clock Gating, nguồn HSI/HSE, Main PLL (`8 → 168 MHz`), `FLASH->ACR` Latency, quy trình khởi động | CSS & `NMI_Handler()`, đọc trước Chương 03 cho mục `2.7.2` | Quan sát `RCC->CR`, `PLLCFGR`, `CFGR` trên SFRs |
-| **03** | Chương 03 | Ôn tập C nhúng: `<stdint.h>`, phép toán bit, mặt nạ, `volatile`, con trỏ, ánh xạ `struct` CMSIS-Device | Kiểm tra căn chỉnh bộ nhớ `offsetof` / `_Static_assert` | Quan sát địa chỉ biến và thanh ghi trên Memory/Watch |
-| **04** | Chương 04 (Phần 1) | Kiến trúc 4 khối GPIO, Push-Pull/Open-Drain, `MODER/OTYPER/OSPEEDR/PUPDR/ODR/BSRR` | Tính nguyên tử của `BSRR` qua Disassembly | `Q4.1–Q4.3`, Lab 04A (LED1/LED2 Bare-metal & HAL) |
-| **05** | Chương 04 (Phần 2) | Ngõ vào `IDR`, Floating/Pull-up/Pull-down, chống dội phím, quy trình khởi tạo an toàn và `HAL_StatusTypeDef` | So sánh 3 cấp độ truy cập LED, Phụ lục ghép nối GPIO | `Q4.4–Q4.5`, Lab 04B (Nút nhấn `WK_UP`, `K0`, `K1`) |
-| **06** | Chương 05 | Kiến trúc 5 khối SysTick, `CTRL/LOAD/VAL`, Polling, ngắt `1 ms`, HAL Time-Base, Delay không chặn & **Soft Timer** | **Cooperative Task Scheduler**, lỗi tràn 32-bit, `Delay_us()` | `Q5.1–Q5.4`, Lab 05A, Lab 05B |
-| **07** | Chương 06 (Phần 1) | NVIC từ một nguồn ngắt → cùng mức → lồng ngắt, bảng vector, `PRIGROUP`, thanh ghi `ISER/ISPR/IABR/IPR` | Tail-Chaining, Late Arrival, độ trễ vào ngắt tối thiểu 12 chu kỳ | `Q6.1`, `Q6.2` trên System Viewer/SFRs |
-| **08** | Chương 06 (Phần 2) | Sơ đồ 6 khối EXTI (RM0090 Fig. 41), `SYSCFG_EXTICR`, `EXTI->PR` (W1C), 3 mô hình kiến trúc ISR và lỗi Deadlock `HAL_Delay()` | So sánh 4 kỹ thuật chống dội phím bằng ngắt | `Q6.3–Q6.5`, Lab 06A (Nút `PE3/PE4/PA0`) |
-| **09** | Chương 07 (Phần 1) | Kiến trúc Timer, `TIMCLK` (APB1 `84 MHz` / APB2 `168 MHz`), `PSC`, `CNT`, `ARR`, ví dụ xương sống `TIM3` tạo mốc `1 ms` | Công thức thiết kế ngược, Timer 16-bit vs 32-bit | `Q7.1–Q7.2`, chuỗi `T7.1–T7.3` |
-| **10** | Chương 07 (Phần 2) | `Update Event`, `UIF`, `UIE`, `ARPE` (Shadow), Polling vs Interrupt (`CMSIS` & `HAL`), đếm sự kiện ngoài (*External Clock Mode 1*) | Giới thiệu định hướng `TIM1/TIM8` | `Q7.3–Q7.7`, chuỗi `T7.4–T7.6`, Lab 07A & 07B |
-| **11** | Chương 08 (Phần 1) | Nhánh đầu ra CCU: **Output Compare**, `Compare Match`, 8 chế độ `OCxM` (`Frozen`, `Active`, `Inactive`, **OC Toggle** Duty `50%` & đa tần số) | **One-Pulse Mode (`OPM`)** cấp Timer | `T8.1` (OC Toggle trên `PA6/PA7`), Debugger `CCRx`/`SR` |
-| **12** | Chương 08 (Phần 2) | **PWM Mode 1/2**, cực tính `CCxP`, phân biệt `Active`/`HIGH`/`LED ON time`, `CCR Preload`, Fade LED, PWM nhiều kênh & Servo SG90 | **Center-aligned PWM**, Động cơ DC cầu H, Passive Buzzer | `T8.2–T8.5`, Lab 08A (`Lab 08A–08E`), đo Oscilloscope |
-| **13** | Chương 09 | **Input Capture**: 4 tầng (`ICxF`, `CCxP/CCxNP`, `ICxPSC`, chốt `CCRx` & `CCxIF`/`CCxOF`), đo `T`/`f`/Duty, xử lý tràn (`ARR=65 535` vs tùy chỉnh), sai số đo | **PWM Input Mode** *(mở rộng)*; Encoder & HC-SR04 chuyển Giai đoạn 3 | `D9.1–D9.6`, `T9.1–T9.6`, bài tích hợp `TIM4` PWM → `TIM3` IC, Lab 09A |
-| **14** | **Chương 10** *(Tích hợp & Debugger)* | Thiết kế ứng dụng FSM đa ngoại vi (`GPIO/EXTI/TIM6/PWM`), kỹ thuật Debugger 3 cấp độ (`SWD`, `Watch`, `SFRs`, `Memory`, `Call Stack`) & quy trình gỡ lỗi 6 bước | Phân tích lỗi phối hợp hệ thống, tối ưu hóa Debug vs Release | Bộ bài cài lỗi `DBG-01–DBG-08`, mẫu báo cáo 7 mục & đánh giá thực hành |
+| **01** | **Chương 01 + Chương 02** | Vai trò lõi Cortex-M4, Bus Matrix, AHB/APB, Memory Map và đường đi CPU → thanh ghi GPIO; HSI/HSE, Main PLL, `SYSCLK`, `HCLK`, `PCLK1`, `PCLK2`, Clock Gating, Timer Clock | Chi tiết Pipeline, Thumb-2, FPU/DSP, Linker Script, CCM RAM; CSS, MCO, quy trình Boot chi tiết | Lab 00 (cài IDE, ST-Link, nạp thử, xem `RCC->CFGR` trên SFRs) |
+| **02** | **Chương 03 (Phần 1: Mục 3.1–3.6)** | C trong Bare-metal; biến, toán tử, điều khiển, hàm, mảng; `<stdint.h>`, nhị phân/hex; phân vùng bộ nhớ; con trỏ trên biến thường; `volatile`, `const` | Little-Endian, Disassembly khi bật tối ưu | Bài `C3-01` đến `C3-14` (Watch, Memory) |
+| **03** | **Chương 03 (Phần 2: Mục 3.7–3.12)** | Con trỏ địa chỉ tuyệt đối, Base + Offset, ánh xạ `struct` CMSIS-Device, toán tử `->`, thao tác bit và trường bit, tổ chức `.h/.c` | `offsetof`, `_Static_assert`, padding | Bài `C3-15` đến `C3-24` |
+| **04** | **Chương 04 (Phần 1: Mục 4.1)** | Kiến trúc chân GPIO, 4 khối chức năng, Push-Pull/Open-Drain, ngõ vào và trở kéo, 10 thanh ghi GPIO, ví dụ cấu hình PA6 | Diode bảo vệ, chức năng thay thế (AF) | `Q4.1–Q4.3` |
+| **05** | **Chương 04 (Phần 2: Mục 4.2–4.3)** | Chương trình Bare-metal điều khiển LED, thư viện GPIO tự xây dựng trên CMSIS, CubeMX/HAL, `HAL_StatusTypeDef`, khởi tạo an toàn chống lóe LED | Truy ngược HAL xuống thanh ghi | Lab 04A |
+| **06** | **Chương 04 (Phần 3: Mục 4.4–4.6)** | Đọc nút nhấn, chống dội, ứng dụng nhiều LED/nút và FSM không chặn, đối chiếu 3 cấp độ lập trình | Bài mở rộng nhiều chân GPIO | Lab 04B, `Q4.4–Q4.5` |
+| **07** | **Chương 05** | SysTick 24-bit, `CTRL/LOAD/VAL/CALIB`, tính `LOAD`, Polling và Interrupt, HAL Time-Base, `HAL_GetTick()`, Non-Blocking, Soft Timer | Cooperative Scheduler | Lab 05A, Lab 05B, `Q5.1–Q5.4` |
+| **08** | **Chương 06** | Polling → Interrupt, Vector Table, NVIC (Enable/Pending/Active/Priority), PRIGROUP; EXTI + SYSCFG, `EXTI->PR` (W1C); ISR ghi nhận sự kiện, xử lý trong `main()`, chống dội bằng SysTick | Tail-Chaining, Late Arrival, Event Queue | Lab 06A, `Q6.1–Q6.5` |
+| **09** | **Chương 07 (Phần 1: Mục 7.1–7.3)** | Phân loại Timer, `TIMCLK`, `PSC`, `CNT`, `ARR`, Shadow/Preload, `UEV`, `UIF`, công thức Time-Base, Polling cờ `UIF` | Timer 32-bit, thiết kế ngược tham số | `Q7.1–Q7.2` |
+| **10** | **Chương 07 (Phần 2: Mục 7.4–7.8)** | Ngắt Timer (`UIE`, NVIC, Callback HAL), so sánh SysTick – Timer ngoại vi, đếm sự kiện ngoài, bộ lọc số | Advanced Timer `TIM1/TIM8` (đọc thêm) | Lab 07A, Lab 07B |
+| **11** | **Chương 08 (Phần 1: Mục 8.1–8.4)** | Kênh Capture/Compare, Output Compare (`CNT = CCR`), các chế độ `OCxM`, OC Toggle, nguyên lý PWM, PWM Mode 1/2, cực tính `CCxP` | One-Pulse Mode, PWM căn giữa | Bài `T8.1`, Debugger `CCRx`/`SR` |
+| **12** | **Chương 08 (Phần 2: Mục 8.5–8.8)** | Lập trình PWM bằng thanh ghi và HAL, CCR Preload; **hai ứng dụng cốt lõi: Fade LED và Servo SG90** | LED RGB, động cơ DC qua mạch cầu H, Buzzer | Lab 08A, đo Oscilloscope |
+| **13** | **Chương 09** | Input Capture: bộ lọc, chọn sườn, Input Prescaler, chốt `CCRx`, `CCxIF/CCxOF`; đo chu kỳ, tần số, độ rộng xung, Duty; xử lý tràn; sai số đo | PWM Input Mode | Lab 09A (`TIM4` phát PWM → `TIM3` đo) |
+| **14** | **Chương 10** | Phân tích yêu cầu, FSM, tổ chức ISR → sự kiện → `main()`, tích hợp GPIO, EXTI/NVIC, Timer, PWM; hệ thống hóa kỹ thuật Debugger và quy trình gỡ lỗi | Debug vs Release, tối ưu hóa | TH 10, bộ bài `DBG-01–DBG-08` |
 
-- **Phương án 2 – Học phần Ghép nối ngoại vi và Ứng dụng hệ thống nhúng (Giai đoạn 3):** Triển khai `Chương 10` đến `Chương 15` (ADC/DAC tích hợp DMA, UART/USART tích hợp DMA + IDLE, Flash nội vi, I2C, SPI, 1-Wire) cùng `Phụ lục A`, `Phụ lục D (DMA)` và `Lab 10A`–`Lab 16A`. Mỗi ngoại vi trong giai đoạn này tuân thủ trình tự 6 bước *(Nguyên lý → Thanh ghi → Polling → Ngắt → Tích hợp DMA khi cần → So sánh ưu, nhược điểm)*, kế thừa trực tiếp năng lực thao tác thanh ghi và Debugger đã hình thành ở Giai đoạn 1.
+> [!NOTE] **Về học phần Ghép nối ngoại vi:** UART/USART, ADC/DAC, DMA, Flash, I2C, SPI, 1-Wire, màn hình và cảm biến được tổ chức ở học phần *Ghép nối ngoại vi và Ứng dụng hệ thống nhúng* với đề cương và giáo trình riêng; giáo trình này không đánh số và không dạy các nội dung đó.
+
 
 - **Khung tham khảo tổ chức một buổi học 3 giờ trên lớp:**
   1. *Ôn kiến thức và đặt vấn đề (15 phút):* Kết nối bài trước, nêu rõ bài toán phần cứng.

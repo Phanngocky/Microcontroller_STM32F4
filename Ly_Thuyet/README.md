@@ -12,7 +12,7 @@
 | **6** | [Bộ quản lý ngắt NVIC và ngắt ngoại vi EXTI](Chuong_06_Bo_Quan_Ly_Ngat_NVIC_Va_Ngat_Ngoai_Vi_EXTI.md) | [Lab 06A](../Thuc_Hanh/Lab_06A_Ngat_Ngoai_EXTI_Va_NVIC_Bare_Metal_Va_HAL.md) |
 | **7** | [Bộ định thời Timers cơ bản và đa năng](Chuong_07_Bo_Dinh_Thoi_Timers_Co_Ban_Va_Da_Nang.md) | [Lab 07A](../Thuc_Hanh/Lab_07A_Dinh_Thoi_Timer_Tao_Ngat_Chu_Ky_1s_Bare_Metal_Va_HAL.md), [Lab 07B](../Thuc_Hanh/Lab_07B_Dem_Su_Kien_Ngoai_Counter_Event_Dung_Timer.md) |
 | **8** | [Output Compare và Điều chế độ rộng xung (PWM)](Chuong_08_Dieu_Che_Do_Rong_Xung_PWM_Va_Ung_Dung.md) | [Lab 08A](../Thuc_Hanh/Lab_08A_Phat_Xung_PWM_Dieu_Khien_LED_Va_Servo_SG90.md) |
-| **9** | [Input Capture và Đo lường Tín hiệu](Chuong_09_Khoi_Input_Capture_Va_Output_Compare.md) | [Lab 09A](../Thuc_Hanh/Lab_09A_Input_Capture_Do_Tan_So_Va_Do_Rong_Xung_HC_SR04.md) |
+| **9** | [Input Capture và Đo lường Tín hiệu](Chuong_09_Input_Capture_Va_Do_Luong_Tin_Hieu.md) | [Lab 09A](../Thuc_Hanh/Lab_09A_Input_Capture_Do_Tan_So_Chu_Ky_Va_Duty_Cycle.md) |
 | **10** | [Tích hợp Kiến thức và Kỹ thuật Debugger trong Lập trình STM32F4](Chuong_10_Tich_Hop_Kien_Thuc_Va_Ky_Thuat_Debugger.md) | Thực hành tổng hợp 10.1–10.4 & DBG-01–DBG-08 |
 
 - [Phụ lục B – Ngân hàng Đáp án và Hướng dẫn Giải bài tập](Phu_Luc_B_Ngan_Hang_Dap_An_Va_Huong_Dan_Giai_Bai_Tap.md)

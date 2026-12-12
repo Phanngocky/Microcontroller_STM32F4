@@ -1,5 +1,5 @@
 > **ĐIỀU HƯỚNG GIÁO TRÌNH STM32F407**
-> [← Chương 9: Input Capture và Đo lường Tín hiệu](Chuong_09_Khoi_Input_Capture_Va_Output_Compare.md) | [🏠 Mục lục Giáo trình](README.md) | [Phụ lục B: Ngân hàng Đáp án →](Phu_Luc_B_Ngan_Hang_Dap_An_Va_Huong_Dan_Giai_Bai_Tap.md)
+> [← Chương 9: Input Capture và Đo lường Tín hiệu](Chuong_09_Input_Capture_Va_Do_Luong_Tin_Hieu.md) | [🏠 Mục lục Giáo trình](README.md) | [Phụ lục B: Ngân hàng Đáp án →](Phu_Luc_B_Ngan_Hang_Dap_An_Va_Huong_Dan_Giai_Bai_Tap.md)
 
 ---
 
@@ -673,7 +673,7 @@ D. `SysTick->LOAD` và `SysTick->VAL`
 ---
 
 > **ĐIỀU HƯỚNG GIÁO TRÌNH STM32F407**
-> [← Chương 9: Input Capture và Đo lường Tín hiệu](Chuong_09_Khoi_Input_Capture_Va_Output_Compare.md) | [🏠 Mục lục Giáo trình](README.md) | [Phụ lục B: Ngân hàng Đáp án →](Phu_Luc_B_Ngan_Hang_Dap_An_Va_Huong_Dan_Giai_Bai_Tap.md)
+> [← Chương 9: Input Capture và Đo lường Tín hiệu](Chuong_09_Input_Capture_Va_Do_Luong_Tin_Hieu.md) | [🏠 Mục lục Giáo trình](README.md) | [Phụ lục B: Ngân hàng Đáp án →](Phu_Luc_B_Ngan_Hang_Dap_An_Va_Huong_Dan_Giai_Bai_Tap.md)
 
 ---
 

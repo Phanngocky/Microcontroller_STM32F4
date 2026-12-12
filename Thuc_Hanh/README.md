@@ -11,5 +11,5 @@
 | **Lab 07A** | [Định thời Timer tạo ngắt chu kỳ 1s Bare-metal và HAL](Lab_07A_Dinh_Thoi_Timer_Tao_Ngat_Chu_Ky_1s_Bare_Metal_Va_HAL.md) | [Chương 7](../Ly_Thuyet/Chuong_07_Bo_Dinh_Thoi_Timers_Co_Ban_Va_Da_Nang.md) |
 | **Lab 07B** | [Đếm sự kiện ngoài Counter Event dùng Timer](Lab_07B_Dem_Su_Kien_Ngoai_Counter_Event_Dung_Timer.md) | [Chương 7](../Ly_Thuyet/Chuong_07_Bo_Dinh_Thoi_Timers_Co_Ban_Va_Da_Nang.md) |
 | **Lab 08A** | [Phát xung PWM điều khiển LED và Servo SG90](Lab_08A_Phat_Xung_PWM_Dieu_Khien_LED_Va_Servo_SG90.md) | [Chương 8](../Ly_Thuyet/Chuong_08_Dieu_Che_Do_Rong_Xung_PWM_Va_Ung_Dung.md) |
-| **Lab 09A** | [Input Capture đo tần số và độ rộng xung](Lab_09A_Input_Capture_Do_Tan_So_Va_Do_Rong_Xung_HC_SR04.md) | [Chương 9](../Ly_Thuyet/Chuong_09_Khoi_Input_Capture_Va_Output_Compare.md) |
+| **Lab 09A** | [Input Capture đo tần số, chu kỳ và Duty Cycle](Lab_09A_Input_Capture_Do_Tan_So_Chu_Ky_Va_Duty_Cycle.md) | [Chương 9](../Ly_Thuyet/Chuong_09_Input_Capture_Va_Do_Luong_Tin_Hieu.md) |
 | **TH 10** | [Tích hợp hệ thống FSM & Bộ bài tập Debugger (DBG-01–DBG-08)](../Ly_Thuyet/Chuong_10_Tich_Hop_Kien_Thuc_Va_Ky_Thuat_Debugger.md) | [Chương 10](../Ly_Thuyet/Chuong_10_Tich_Hop_Kien_Thuc_Va_Ky_Thuat_Debugger.md) |

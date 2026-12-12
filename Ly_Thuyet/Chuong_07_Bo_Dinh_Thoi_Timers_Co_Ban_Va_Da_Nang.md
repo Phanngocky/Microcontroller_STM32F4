@@ -1143,9 +1143,9 @@ Chương 7 đã hoàn thiện trọn vẹn **Vùng A và Vùng B** trên Bản �
 
 | Chương | Trọng tâm kỹ thuật (Khung 5 buổi cụm Timer) | Nền tảng phần cứng sử dụng |
 | :--- | :--- | :--- |
-| **Chương 7** *(Buổi 7–8)* | **Timer cơ bản & đa năng:** `TIMCLK`, `PSC`, `CNT`, `ARR`, `UEV/UIF`, `ARPE` & External Counter | Vùng A & Vùng B (tạo thước đo thời gian / đếm sự kiện) |
-| **Chương 8** *(Buổi 9–10)* | **Output Compare & PWM:** `Compare Match`, các chế độ `OCxM` (`Toggle`, `PWM1/2`), `CCxP`, `CCR Preload` | Vùng C — nhánh đầu ra (`CPU → CCRx` so sánh với `CNT`) |
-| **Chương 9** *(Buổi 11)* | **Input Capture & Đo lường tín hiệu:** `ICxF`, `CCxP/CCxNP`, `ICxPSC`, `CCxIF/CCxOF`, đo `T`/`f`/Duty & xử lý tràn | Vùng D — nhánh đầu vào (sự kiện ngoài chốt `CNT → CCRx`) |
+| **Chương 7** *(Buổi 9–10)* | **Timer cơ bản & đa năng:** `TIMCLK`, `PSC`, `CNT`, `ARR`, `UEV/UIF`, `ARPE` & External Counter | Vùng A & Vùng B (tạo thước đo thời gian / đếm sự kiện) |
+| **Chương 8** *(Buổi 11–12)* | **Output Compare & PWM:** `Compare Match`, các chế độ `OCxM` (`Toggle`, `PWM1/2`), `CCxP`, `CCR Preload` | Vùng C — nhánh đầu ra (`CPU → CCRx` so sánh với `CNT`) |
+| **Chương 9** *(Buổi 13)* | **Input Capture & Đo lường tín hiệu:** `ICxF`, `CCxP/CCxNP`, `ICxPSC`, `CCxIF/CCxOF`, đo `T`/`f`/Duty & xử lý tràn | Vùng D — nhánh đầu vào (sự kiện ngoài chốt `CNT → CCRx`) |
 
 *Bảng 7.28 – Mạch liên kết kiến thức giữa Chương 7, Chương 8 và Chương 9.*
 

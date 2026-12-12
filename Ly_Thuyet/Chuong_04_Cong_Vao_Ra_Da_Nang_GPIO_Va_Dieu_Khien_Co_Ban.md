@@ -68,7 +68,7 @@ Bốn khối chức năng trên Hình 4.2 không hoạt động tách rời mà 
 - **Khối ③ – Tầng đệm ngõ vào (*Input driver – Schmitt trigger*):** Chuyển điện áp tại chân thành mức logic `0`/`1` qua mạch Schmitt Trigger chống nhiễu ngưỡng rồi chốt vào `IDR`. Nhờ đấu song song với **Khối ②**, ngay cả khi chân ở chế độ Output (đặc biệt Open-Drain), Khối ③ vẫn đọc ngược được mức điện áp thực tế tại chân.
 - **Khối ④ – Điện trở kéo nội (*Pull-up / Pull-down*):** Đóng/ngắt điện trở kéo lên $V_{DD}$ hoặc kéo xuống $V_{SS}$ qua `PUPDR` để cố định mức áp nền trên chân. Khối này phối hợp trực tiếp với **Khối ③** nhằm chống thả nổi (*Floating*) khi làm Input, và có thể hỗ trợ kéo lên nhẹ cho chế độ Open-Drain của **Khối ②** (tự ngắt khi chọn Analog).
 
-*(Các nhánh ngoài phạm vi Chương 4 trên Hình 4.1: **diode bảo vệ ESD** xem Datasheet STM32F407xx. **Bộ ghép kênh AF** cho Timer/UART xem Chương 7–11; **đường Analog** nối ADC/DAC xem Chương 10.)*
+*(Các nhánh ngoài phạm vi Chương 4 trên Hình 4.1: **diode bảo vệ ESD** xem Datasheet STM32F407xx. **Bộ ghép kênh AF** cho Timer xem Chương 7–9; nhánh UART/I2C/SPI và **đường Analog** nối ADC/DAC thuộc học phần Ghép nối ngoại vi.)*
 
 | Khối | Tên trong RM0090 Rev 21 | Thanh ghi / bit liên quan | Trường / Hàm HAL tương ứng |
 | :-: | :--- | :--- | :--- |
@@ -575,7 +575,7 @@ Bản chất phần cứng bên dưới ba hàm vận hành lõi của HAL khớ
 - **`HAL_GPIO_TogglePin(GPIOx, GPIO_Pin)`:** Trên STM32CubeF4 hiện hành, hàm đọc `odr = GPIOx->ODR` rồi ghi `GPIOx->BSRR = ((odr & pin) << 16U) | (~odr & pin)`. Do vẫn có bước đọc `ODR` trước khi ghi `BSRR`, thao tác này không bảo đảm nguyên tử nếu nhiều ngữ cảnh cùng đảo **một** chân.
 - **`HAL_GPIO_ReadPin(GPIOx, GPIO_Pin)`:** Kiểm tra `(GPIOx->IDR & GPIO_Pin) != 0` để trả về `GPIO_PIN_SET` hoặc `GPIO_PIN_RESET` (chỉ đọc **một** chân mỗi lần gọi).
 
-**Hai cơ chế đặc trưng dùng xuyên suốt thư viện STM32Cube HAL (từ Chương 4 đến Chương 15):**
+**Hai cơ chế đặc trưng dùng xuyên suốt thư viện STM32Cube HAL (từ Chương 4 đến Chương 10):**
 
 1. **Nhóm Macro thao tác mặt nạ bit (Bitmask Macros trong `stm32f4xx.h`):** Bên dưới mọi hàm HAL là bộ macro chuẩn hóa truy cập thanh ghi: `SET_BIT(REG, BIT)` (đặt bit), `CLEAR_BIT(REG, BIT)` (xóa bit), `READ_BIT(REG, BIT)` (đọc bit) và **`MODIFY_REG(REG, CLEARMASK, SETMASK)`**. Macro `MODIFY_REG` xóa các bit cũ theo `CLEARMASK` rồi nạp giá trị mới `SETMASK` trong một biểu thức, kết hợp hằng mặt nạ CMSIS (`_Pos`, `_Msk` và `GPIO_PIN_x = 1U << x`).
 2. **Cơ chế trả về trạng thái `HAL_StatusTypeDef` (`HAL_OK`) và kiểm tra tham số `assert_param()`:**
@@ -896,7 +896,7 @@ void App_UpdateDisplay(void) {
  */
 ```
 
-### 4.5.3 Mở rộng hiển thị bộ đếm lên LED 7 đoạn hoặc LCD 16×2
+### 4.5.3 Hướng mở rộng *(Chuyển tiếp sang học phần Ghép nối ngoại vi)*
 
 Ứng dụng bộ đếm ở Mục 4.5.2 có hai mức triển khai rõ ràng:
 - **Mức cốt lõi (chỉ cần Kit F4VE):** Lưu bộ đếm `g_counter` trên RAM, hiển thị nhị phân 2 bit thấp lên LED `D1`/`D3` và kiểm chứng trực tiếp trên cửa sổ *Watch / Live Expressions* của Debugger.
@@ -904,10 +904,10 @@ void App_UpdateDisplay(void) {
 
 | Thiết bị hiển thị mở rộng | Các thông số phần cứng bắt buộc xác định trước khi lập trình | Tài liệu triển khai chi tiết |
 |:---|:---|:---|
-| **LED 7 đoạn đa chữ số** | Loại LED (Anode chung hay Cathode chung), 7 chân đoạn `a–g`, các chân chọn `digit`, giá trị điện trở hạn dòng, số chữ số và tần số quét làm tươi (tránh nhấp nháy). | Mục quét đa LED 7 thanh (Phụ lục A) |
-| **Màn hình LCD 16×2 (4-bit)** | IC điều khiển tương thích HD44780, chân `RS`, `E`, `D4–D7`, nối `RW` xuống `GND` (chỉ ghi), nguồn cấp `5 V`, biến trở chỉnh tương phản `VO` và kiểm tra ngưỡng nhận mức logic `3,3 V`. | Mục LCD HD44780 4-bit (Phụ lục A) |
+| **LED 7 đoạn đa chữ số** | Loại LED (Anode chung hay Cathode chung), 7 chân đoạn `a–g`, các chân chọn `digit`, giá trị điện trở hạn dòng, số chữ số và tần số quét làm tươi (tránh nhấp nháy). | Học phần Ghép nối ngoại vi *(không bắt buộc ở Chương 4)* |
+| **Màn hình LCD 16×2 (4-bit)** | IC điều khiển tương thích HD44780, chân `RS`, `E`, `D4–D7`, nối `RW` xuống `GND` (chỉ ghi), nguồn cấp `5 V`, biến trở chỉnh tương phản `VO` và kiểm tra ngưỡng nhận mức logic `3,3 V`. | Học phần Ghép nối ngoại vi *(không bắt buộc ở Chương 4)* |
 
-*Bảng 4.14 – Bảng yêu cầu xác định thông số phần cứng khi mở rộng hiển thị bộ đếm GPIO (xem mã nguồn và sơ đồ ghép nối chi tiết tại *Phụ lục A: Ghép nối ngoại vi cơ bản bằng GPIO (học ở học phần Ghép nối ngoại vi)*).*
+*Bảng 4.14 – Bảng yêu cầu xác định thông số phần cứng khi mở rộng hiển thị bộ đếm GPIO *(không bắt buộc trong Chương 4; mã nguồn và sơ đồ ghép nối chi tiết thuộc học phần Ghép nối ngoại vi).**
 
 ### 4.5.4 Đối chiếu ba cấp độ lập trình điều khiển LED (`PA6`)
 
@@ -988,7 +988,7 @@ void App_UpdateDisplay(void) {
 | **Q4.11** | Cài đặt thuật toán chống dội **hai cạnh** phi khóa (Mục 4.3.2) cho `WK_UP`, đo kiểm dạng sóng nút nhấn và chứng minh không phát sự kiện giả khi nhả nút. | Chống dội hai cạnh |
 | **Q4.12** | Lập trình điều khiển tuần tự 4 bước trên 2 LED `D1`/`D3` (bảng trạng thái + lưu đồ) không dùng vòng lặp `delay` chặn CPU. | Điều khiển tuần tự |
 | **Q4.13** | Triển khai đầy đủ ứng dụng FSM 4 chế độ + bộ đếm tăng/giảm (`0..99`) bằng `WK_UP`, `K0`, `K1` (Mục 4.5.2) tổ chức theo đa mô-đun `.h/.c`. | FSM, bộ đếm, mô-đun |
-| **Q4.14** | *(Mở rộng có phần cứng ngoài)* Lập bảng gán chân theo Mục 4.5.3 và ghép hiển thị `g_counter` lên **LED 7 đoạn** hoặc **LCD 16×2 chế độ 4-bit** (tham khảo Phụ lục A). | Hiển thị GPIO mở rộng |
+| **Q4.14** | *(Mở rộng có phần cứng ngoài)* Lập bảng gán chân theo Mục 4.5.3 và ghép hiển thị `g_counter` lên **LED 7 đoạn** hoặc **LCD 16×2 chế độ 4-bit** *(bài tự chọn chuyển tiếp sang học phần Ghép nối ngoại vi, không bắt buộc trong đánh giá Chương 4).* | Hiển thị GPIO mở rộng |
 
 *Bảng 4.17 – Chín bài thực hành mở rộng kỹ năng đo kiểm, phân tích lỗi và xây dựng ứng dụng GPIO (`Q4.6–Q4.14`).*
 
