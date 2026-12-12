@@ -108,7 +108,7 @@ Tất cả các bài ví dụ cơ bản và bài Lab ban đầu **bắt buộc p
 
 | Linh kiện Onboard | Chân MCU | Sơ đồ nguyên lý & Mức tích cực | Chức năng quy chuẩn trong Giáo trình & Lab |
 |---|:---:|---|---|
-| **LED1 (D1)** | **`PA6`** | Nối Anode lên `3,3 V` qua trở `1 kΩ`, Cathode vào `PA6`.<br>**Mức tích cực: LOW (Mức 0: Sáng, Mức 1: Tắt)** | Đèn báo trạng thái GPIO, chớp tắt nhịp hệ thống, kênh phát xung PWM 1 (`TIM3_CH1`), ngõ vào Input Capture (`TIM3_CH1`). |
+| **LED1 (D1)** | **`PA6`** | Nối Anode lên `3,3 V` qua trở `1 kΩ`, Cathode vào `PA6`.<br>**Mức tích cực: LOW (Mức 0: Sáng, Mức 1: Tắt)** | Đèn báo trạng thái GPIO, chớp tắt nhịp hệ thống, kênh phát xung OC Toggle và PWM 1 (`TIM3_CH1`, `AF2`). |
 | **LED2 (D3)** | **`PA7`** | Nối Anode lên `3,3 V` qua trở `1 kΩ`, Cathode vào `PA7`.<br>**Mức tích cực: LOW (Mức 0: Sáng, Mức 1: Tắt)** | Đèn báo sự kiện phụ, chỉ thị cờ ngắt, kênh phát xung PWM 2 (`TIM3_CH2`). *(Ký hiệu silkscreen trên bo mạch F4VE là `D3`, còn `D2` là LED báo nguồn).* |
 | **Nút nhấn WK_UP** | **`PA0`** | Chân nút bấm nối `3,3 V`, có trở kéo xuống `10 kΩ` về GND.<br>**Mức tích cực: HIGH (Nhấn: 1, Nhả: 0)** | Đọc nút bấm cơ bản, chân đánh thức (Wakeup pin), kích hoạt ngắt ngoài `EXTI0`. |
 | **Nút nhấn K0** | **`PE4`** | Chân nút bấm nối GND, có trở kéo lên nội/ngoại `10 kΩ` lên `3,3 V`.<br>**Mức tích cực: LOW (Nhấn: 0, Nhả: 1)** | Phím bấm chức năng 1, kích hoạt ngắt ngoài `EXTI4`. |
@@ -150,9 +150,10 @@ Một chân vi điều khiển có thể đảm nhiệm nhiều chức năng tha
 | **`PA6`** | LED1 (`D1`, Active-Low qua `1 kΩ`) | `TIM3_CH1`, `SPI1_MISO`, `ADC1_IN6` | Dùng làm PWM hoặc Input Capture sẽ làm LED1 nhấp nháy theo tín hiệu; khi cần SPI độc lập chuyển sang `SPI2` (`PB12–PB15`). |
 | **`PA7`** | LED2 (`D3`, Active-Low qua `1 kΩ`) | `TIM3_CH2`, `SPI1_MOSI`, `ADC1_IN7` | Tương tự `PA6`; tránh dùng chung `SPI1` khi đang tận dụng LED onboard hoặc đo tải nhạy dòng kéo lên. |
 | **`PA9`, `PA10`** | Header Serial J6 (`USART1_TX/RX`) | `TIM1_CH2/CH3`, GPIO thường | Không cấu hình sang GPIO/Timer khi đang nối mạch USB-TTL xuất `printf()`. |
-| **`PC6`, `PC7`** | Header mở rộng (kiểm tra jumper kit) | `TIM3_CH1/CH2`, `TIM8_CH1/CH2`, `USART6` | Phù hợp làm kênh PWM/Input Capture thay thế `PA6/PA7` khi muốn tách khỏi tải LED onboard. |
-| **`PA13`, `PA14`** | Header nạp SWD (`SWDIO`, `SWCLK`) | GPIO thường (mặc định AF0 sau Reset) | **Không** cấu hình đè sang GPIO thường để tránh mất kết nối nạp và gỡ lỗi ST-Link. |
-| **`PD4`** | Bus màn hình TFT (`FSMC_NOE`) | GPIO thường | Không dùng làm chân điều khiển ngoài (ví dụ `DE/RE` của RS-485) nếu có gắn màn hình LCD TFT trên kit. |
+| **`PC6`, `PC7`** | Header mở rộng (chân trống trên kit) | `TIM3_CH1/CH2` (`AF2`), `TIM8_CH1/CH2` | Quy chuẩn cho **Input Capture (`PC6`)** và **Servo SG90 (`PC7`)** để tách khỏi tải LED onboard `PA6/PA7`. |
+| **`PD12`** | Bus mở rộng Port D (tránh khi cắm màn hình TFT) | `TIM4_CH1` (`AF2`) | Dùng phát PWM loopback sang `PC6` trong bài tích hợp 2 Timer Chương 9 (khi không cắm TFT). |
+| **`PB0`, `PB1`, `PB3–PB8`** | Flash W25Q16 (`PB0` `/CS`, `PB3–PB5`), đèn nền TFT (`PB1`), header nRF24L01 (`PB6–PB8`) | `TIM3_CH3/4`, `TIM4_CH1–3`, `SPI1` | Không xem là chân trống mặc định; kiểm tra sơ đồ bo mạch thực tế trước khi đấu nối ngoại vi ngoài. |
+| **`PA13`, `PA14`** | Header nạp SWD (`SWDIO`, `SWCLK`) | GPIO thường (mặc định AF0 sau Reset) | **Tuyệt đối không** cấu hình đè sang GPIO thường để tránh mất kết nối nạp và gỡ lỗi ST-Link. |
 
 ---
 

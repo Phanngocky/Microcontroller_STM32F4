@@ -25,6 +25,23 @@
 > - **Chương 4–6:** Cấu hình chân GPIO (`MODER`, `PUPDR`, `AFR`, `ODR`/`BSRR`), cực tính Kit F4VE (`LED D1 = PA6`, `LED D3 = PA7` Active-Low; `K0 = PE4`, `K1 = PE3` Active-Low), `SysTick`, `NVIC` và ngắt ngoài `EXTI`.
 > - **Chương 7–9:** Khối Time-Base (`TIM6`, `TIM3`), Output Compare, PWM Mode 1/2, cực tính `CCxP`, Preload `OCxPE` và kiểm chứng tín hiệu thực tế.
 
+
+> [!IMPORTANT] **Quy ước phần cứng và gán chân chuẩn của Board Kit STM32F407VET6 (F4VE)**
+> Toàn bộ mã nguồn, ví dụ minh họa, bài thực hành tổng hợp (`10.1–10.4`) và bộ bài tập cài lỗi Debugger (`DBG-01` đến `DBG-08`) trong Chương 10 sử dụng thống nhất cấu hình phần cứng của **Kit F4VE (`STM32F407VET6`, LQFP100)**:
+> - **Nguồn xung nhịp chuẩn:** Thạch anh ngoài `HSE = 8 MHz`, xung hệ thống `SYSCLK = HCLK = 168 MHz`, `PCLK1 = 42 MHz` → **`TIMCLK (APB1) = 84 MHz`** (`TIM3`, `TIM6`); `PCLK2 = 84 MHz` → **`TIMCLK (APB2) = 168 MHz`**.
+> - **Lưu ý chân ngoại vi onboard cần tránh xung đột khi mở rộng:** `PB0`, `PB3–PB5` (Flash W25Q16); `PB1` (đèn nền TFT); `PB6–PB8` (header nRF24L01); nhóm Port D/E (bus FSMC khi cắm màn hình TFT). Luôn kiểm tra sơ đồ phiên bản bo mạch thực tế trước khi đấu nối ngoại vi ngoài.
+
+| Chân MCU | Linh kiện / Giao tiếp trên Kit F4VE | Cấu hình điện & Chế độ | Vai trò trong ứng dụng & Debug Chương 10 |
+| :-: | :--- | :--- | :--- |
+| **`PA6`** | **LED D1** (Onboard) | Active-Low (Sink, `0 V` sáng), `AF2` (`TIM3_CH1`) | Ngõ ra **PWM `1 kHz`** điều khiển độ sáng (`CC1P = 1`) |
+| **`PA7`** | **LED D3** (Onboard) | Active-Low (Sink, `0 V` sáng), GPIO Output | Đèn báo trạng thái hệ thống (`RUN`: sáng, `STOP`: tắt) |
+| **`PE4`** | **Nút nhấn `K0`** (Onboard) | Active-Low (`Pull-up`), `EXTI4` sườn xuống | Chuyển đổi trạng thái **`RUN ↔ STOP`** |
+| **`PE3`** | **Nút nhấn `K1`** (Onboard) | Active-Low (`Pull-up`), `EXTI3` sườn xuống | Chuyển đổi chế độ **`MODE 1 ↔ MODE 2`** |
+| **`PA0`** | **Nút nhấn `WK_UP`** (Onboard) | Active-High (`Pull-down`), `EXTI0` sườn lên | Dùng cho bài tập mở rộng (`Bài 10.2`: đổi tốc độ Fade) |
+| **`PA13`, `PA14`** | **Cổng Debug SWD** (`SWDIO`, `SWCLK`) | Mặc định `AF0` kết nối **ST-LINK V2** | **Tuyệt đối không cấu hình đè làm GPIO thường** khi Debug |
+
+*Bảng 10.1 – Quy ước gán chân chuẩn của Board Kit STM32F407VET6 (F4VE) áp dụng xuyên suốt Chương 10.*
+
 ---
 
 ## 10.1 Tổng quan về tích hợp hệ thống nhúng
@@ -37,7 +54,7 @@ Tuy nhiên, một sản phẩm nhúng thực tế hiếm khi chỉ sử dụng m
 
 ### 10.1.2 Các thành phần tham gia trong ứng dụng tích hợp
 
-Bảng 10.1 tóm tắt vai trò phối hợp của bảy thành phần cốt lõi trong phạm vi học phần cơ sở STM32F4:
+Bảng 10.2 tóm tắt vai trò phối hợp của bảy thành phần cốt lõi trong phạm vi học phần cơ sở STM32F4:
 
 | Thành phần | Vai trò trong hệ thống tích hợp |
 | :--- | :--- |
@@ -49,7 +66,7 @@ Bảng 10.1 tóm tắt vai trò phối hợp của bảy thành phần cốt lõ
 | **PWM** | Tự động phát chuỗi xung điều khiển có tần số cố định và độ rộng thay đổi (`TIM3_CH1`) |
 | **CPU & chương trình chính** | Quản lý máy trạng thái (`FSM`), tiếp nhận cờ sự kiện và điều phối cập nhật đầu ra |
 
-*Bảng 10.1 – Vai trò phối hợp của các thành phần phần cứng và phần mềm trong ứng dụng tích hợp STM32F4.*
+*Bảng 10.2 – Vai trò phối hợp của các thành phần phần cứng và phần mềm trong ứng dụng tích hợp STM32F4.*
 
 Cần phân biệt rạch ròi giữa **hoạt động phần cứng của ngoại vi** và **vai trò điều phối của phần mềm**: Timer tự đếm và phát sự kiện định kỳ mà CPU không phải liên tục đọc `CNT`; PWM tự tạo từng cạnh xung trên chân vật lý mà phần mềm không phải đảo mức GPIO ở mỗi chu kỳ. Chương trình chính giữ vai trò quyết định *khi nào đổi trạng thái* và *nạp thông số mới gì* cho ngoại vi.
 
@@ -87,7 +104,7 @@ Xét bài toán tích hợp tiêu chuẩn trên **Kit F4VE (`STM32F407VET6`)** s
 
 ### 10.2.2 Phân rã chức năng
 
-Trước khi viết dòng mã đầu tiên, yêu cầu tổng thể được phân rã thành 5 mô-đun chức năng độc lập (Bảng 10.2) giúp dễ kiểm thử và cô lập lỗi:
+Trước khi viết dòng mã đầu tiên, yêu cầu tổng thể được phân rã thành 5 mô-đun chức năng độc lập (Bảng 10.3) giúp dễ kiểm thử và cô lập lỗi:
 
 | Chức năng | Đầu vào | Xử lý cốt lõi | Đầu ra |
 | :--- | :--- | :--- | :--- |
@@ -97,11 +114,11 @@ Trước khi viết dòng mã đầu tiên, yêu cầu tổng thể được ph�
 | **4. Điều khiển LED PWM** | `g_state` và `g_duty` | Quy đổi an toàn sang giá trị `CCR1` rồi ghi `TIM3->CCR1` | Tín hiệu PWM trên `PA6` |
 | **5. Hiển thị trạng thái** | `g_state` | Ghi nguyên tử `GPIOA->BSRR` bật/tắt LED D3 (Active-Low) | Mức logic chân `PA7` |
 
-*Bảng 10.2 – Phân rã năm chức năng của ứng dụng điều khiển LED theo trạng thái.*
+*Bảng 10.3 – Phân rã năm chức năng của ứng dụng điều khiển LED theo trạng thái.*
 
 ### 10.2.3 Xây dựng sơ đồ máy trạng thái hữu hạn (FSM)
 
-Hệ thống được mô hình hóa bằng **máy trạng thái hữu hạn (Finite State Machine – FSM)** gồm 3 trạng thái: `STOP`, `RUN_MODE1` và `RUN_MODE2` (Bảng 10.3 và Hình 10.2):
+Hệ thống được mô hình hóa bằng **máy trạng thái hữu hạn (Finite State Machine – FSM)** gồm 3 trạng thái: `STOP`, `RUN_MODE1` và `RUN_MODE2` (Bảng 10.4 và Hình 10.2):
 
 | Trạng thái hiện tại | Sự kiện đầu vào | Trạng thái kế tiếp | Hành động kèm theo |
 | :--- | :--- | :--- | :--- |
@@ -112,7 +129,7 @@ Hệ thống được mô hình hóa bằng **máy trạng thái hữu hạn (Fi
 | **`RUN_MODE2`** | Nhấn `K0` (`PE4`) | **`STOP`** | Đặt `g_duty = 0%`, tắt LED D3 |
 | **`RUN_MODE2`** | Sự kiện `TIM6` (`20 ms`) | **`RUN_MODE2`** *(giữ nguyên)* | Cập nhật `g_duty ± 2%` (đảo chiều tại `0%` và `100%`) |
 
-*Bảng 10.3 – Bảng chuyển trạng thái FSM của ứng dụng điều khiển LED.*
+*Bảng 10.4 – Bảng chuyển trạng thái FSM của ứng dụng điều khiển LED.*
 
 <div align="center">
 
@@ -228,7 +245,7 @@ Trên Kit F4VE, LED D1 gắn tại `PA6` (`TIM3_CH1`, `AF2`) theo kiểu **Activ
 
 ### 10.4.2 Điều khiển PWM theo trạng thái và mã mẫu chạy chuẩn trên Kit F4VE
 
-Bảng 10.4 và hàm `Set_PWM_Duty()` thể hiện cách quy đổi an toàn dùng trung gian `uint64_t` (chống tràn phép nhân khi `ARR` lớn và bảo đảm mốc `100%` ứng với `CCR1 = ARR + 1` khi `ARR < 65 535`):
+Bảng 10.5 và hàm `Set_PWM_Duty()` thể hiện cách quy đổi an toàn dùng trung gian `uint64_t` (chống tràn phép nhân khi `ARR` lớn và bảo đảm mốc `100%` ứng với `CCR1 = ARR + 1` khi `ARR < 65 535`):
 
 | Trạng thái FSM | Duty mục tiêu LED D1 (`PA6`) | Trạng thái LED D3 (`PA7`) |
 | :--- | :--- | :--- |
@@ -236,7 +253,7 @@ Bảng 10.4 và hàm `Set_PWM_Duty()` thể hiện cách quy đổi an toàn dù
 | **`RUN_MODE1`** | Cố định `50%` (`CCR1 = 500`) | Sáng (`BSRR = 1 << (7 + 16)` → `LOW`) |
 | **`RUN_MODE2`** | Biến thiên tuần hoàn `0% → 100% → 0%` (bước `2%` mỗi `20 ms`) | Sáng (`BSRR = 1 << (7 + 16)` → `LOW`) |
 
-*Bảng 10.4 – Bảng ánh xạ đầu ra LED D1 (PWM) và LED D3 (GPIO) theo trạng thái FSM.*
+*Bảng 10.5 – Bảng ánh xạ đầu ra LED D1 (PWM) và LED D3 (GPIO) theo trạng thái FSM.*
 
 ```c
 typedef enum {
@@ -306,7 +323,7 @@ Khi `TIM3` đang chạy và `OC1PE = 1`, giá trị mới ghi vào `TIM3->CCR1` 
 
 ### 10.5.1 Khái niệm và phân biệt Build – Download/Flash – Debug
 
-**Debugger** là công cụ kiểm soát luồng thực thi và quan sát trạng thái bên trong vi điều khiển theo thời gian thực hoặc tại điểm dừng. Trong hệ thống nhúng, nhiều lỗi cấu hình phần cứng (quên cấp clock, sai mã `AF`, sai cực tính, thiếu bật NVIC) hoàn toàn không báo lỗi khi biên dịch. Sinh viên cần phân biệt rõ ba giai đoạn độc lập (Bảng 10.5):
+**Debugger** là công cụ kiểm soát luồng thực thi và quan sát trạng thái bên trong vi điều khiển theo thời gian thực hoặc tại điểm dừng. Trong hệ thống nhúng, nhiều lỗi cấu hình phần cứng (quên cấp clock, sai mã `AF`, sai cực tính, thiếu bật NVIC) hoàn toàn không báo lỗi khi biên dịch. Sinh viên cần phân biệt rõ ba giai đoạn độc lập (Bảng 10.6):
 
 | Hoạt động | Mục đích | Điều hoạt động này CHƯA chứng minh được |
 | :--- | :--- | :--- |
@@ -314,7 +331,7 @@ Khi `TIM3` đang chạy và `OC1PE = 1`, giá trị mới ghi vào `TIM3->CCR1` 
 | **Download / Flash** | Nạp mã máy vào bộ nhớ Flash của STM32F407 qua ST-LINK | Chưa chứng minh ngoại vi hoạt động hay tín hiệu đầu ra đúng |
 | **Debug** | Kiểm soát CPU (Halt/Step/BP), đọc biến, thanh ghi và bộ nhớ | Cần kết hợp đo kiểm thực tế với các lỗi thời gian thực |
 
-*Bảng 10.5 – Phân biệt ba hoạt động Build, Download/Flash và Debug.*
+*Bảng 10.6 – Phân biệt ba hoạt động Build, Download/Flash và Debug.*
 
 ### 10.5.2 Cấu trúc hệ thống Debug (SWD) và Ba cấp độ kỹ thuật Debugger
 
@@ -365,7 +382,7 @@ Quy trình 10 bước chuẩn hóa khi khởi chạy một phiên Debug:
 | **Step Return / Out (`F7`)** | Chạy tiếp đến khi thoát khỏi hàm hiện tại | Khi đã kiểm tra xong bên trong hàm con và muốn quay nhanh về hàm gọi |
 | **Reset** | Đưa MCU về trạng thái khởi động lại từ đầu | Tái hiện lại chuỗi khởi tạo từ sau Reset |
 
-*Bảng 10.6 – Các thao tác điều khiển luồng thực thi cơ bản trong Debugger.*
+*Bảng 10.7 – Các thao tác điều khiển luồng thực thi cơ bản trong Debugger.*
 
 ### 10.5.6 Quan sát biến và biểu thức bằng Watch (*Expressions / Live Expressions*)
 
@@ -383,11 +400,11 @@ Quy trình 10 bước chuẩn hóa khi khởi chạy một phiên Debug:
 | **`PC` (`R15`)** | Bộ đếm chương trình — chỉ thẳng địa chỉ lệnh máy đang chuẩn bị thực thi |
 | **`xPSR`** | Thanh ghi trạng thái chương trình (cờ toán học `N/Z/C/V` và số hiệu ngoại lệ đang chạy trong `IPSR`) |
 
-*Bảng 10.7 – Năm nhóm thanh ghi lõi ARM Cortex-M4 thường quan sát trên cửa sổ Registers.*
+*Bảng 10.8 – Năm nhóm thanh ghi lõi ARM Cortex-M4 thường quan sát trên cửa sổ Registers.*
 
 ### 10.5.8 Quan sát thanh ghi ngoại vi (*SFRs / Peripheral View*)
 
-Đây là kỹ năng nền tảng phân biệt người hiểu phần cứng với người chỉ gọi hàm thư viện. Bảng 10.8 hệ thống hóa các thanh ghi mục tiêu cần kiểm tra cho 3 nhóm ngoại vi cốt lõi của học phần:
+Đây là kỹ năng nền tảng phân biệt người hiểu phần cứng với người chỉ gọi hàm thư viện. Bảng 10.9 hệ thống hóa các thanh ghi mục tiêu cần kiểm tra cho 3 nhóm ngoại vi cốt lõi của học phần:
 
 | Nhóm ngoại vi | Các thanh ghi cần quan sát trong *SFRs / System Viewer* | Nội dung kiểm chứng |
 | :--- | :--- | :--- |
@@ -395,7 +412,7 @@ Quy trình 10 bước chuẩn hóa khi khởi chạy một phiên Debug:
 | **Timer & PWM** | `RCC_APB1ENR/2ENR`, `TIMx_CR1`, `PSC`, `CNT`, `ARR`, `SR`, `DIER`, `CCMR1/2`, `CCER`, `CCRx`, `BDTR` | Clock bật chưa? `CEN = 1` và `CNT` đang tăng? Đúng `OCxM`, `OCxPE`, `CCxE`, `CCxP` (và `MOE` nếu `TIM1`/`TIM8`)? |
 | **EXTI & NVIC** | `RCC_APB2ENR` (`SYSCFGEN`), `SYSCFG_EXTICR1..4`, `EXTI_IMR`, `RTSR`, `FTSR`, `PR`; `NVIC_ISER`, `ISPR`, `IABR`, `IPR` | Đúng cổng ánh xạ `PE3/PE4` chưa? Đúng sườn xuống chưa? Đã mở mặt nạ `IMR` và bật kênh trên `NVIC_ISER` chưa? |
 
-*Bảng 10.8 – Các thanh ghi ngoại vi cốt lõi cần kiểm tra ở Cấp độ 2 (Debug phần cứng).*
+*Bảng 10.9 – Các thanh ghi ngoại vi cốt lõi cần kiểm tra ở Cấp độ 2 (Debug phần cứng).*
 
 ### 10.5.9 Quan sát bộ nhớ bằng Memory Browser
 
@@ -429,7 +446,7 @@ Gỡ lỗi chương trình có ngắt đòi hỏi lưu ý khác hẳn chương t
 
 ### 10.5.13 Bảng tra cứu kỹ thuật Debugger xuyên suốt
 
-Bảng 10.9 đóng vai trò sổ tay tra cứu nhanh để sinh viên chọn đúng công cụ tương ứng với từng câu hỏi kiểm chứng:
+Bảng 10.10 đóng vai trò sổ tay tra cứu nhanh để sinh viên chọn đúng công cụ tương ứng với từng câu hỏi kiểm chứng:
 
 | Khi cần kiểm tra | Công cụ Debugger phù hợp | Dữ liệu mục tiêu cần quan sát |
 | :--- | :--- | :--- |
@@ -444,7 +461,7 @@ Bảng 10.9 đóng vai trò sổ tay tra cứu nhanh để sinh viên chọn đ�
 | Nội dung tại địa chỉ bộ nhớ cụ thể có đúng không? | **Memory Browser** | Giá trị 32-bit tại địa chỉ `Base + Offset` |
 | Lỗi chỉ xảy ra khi dữ liệu vượt một ngưỡng cụ thể? | **Conditional Breakpoint** | Điều kiện dừng (ví dụ `g_duty > 80`) |
 
-*Bảng 10.9 – Bảng tra cứu kỹ thuật Debugger xuyên suốt học phần STM32F4.*
+*Bảng 10.10 – Bảng tra cứu kỹ thuật Debugger xuyên suốt học phần STM32F4.*
 
 ---
 
@@ -461,7 +478,7 @@ Bảng 10.9 đóng vai trò sổ tay tra cứu nhanh để sinh viên chọn đ�
 | **Lỗi thời gian** | Tần số, chu kỳ hoặc độ rộng xung sai lệch (ví dụ sai gấp `2` lần) | Debugger + **Oscilloscope / Logic Analyzer** |
 | **Lỗi đồng bộ** | Mất sự kiện nút nhấn, ghi đè cờ, biến bị sửa giữa chừng bởi ISR | Debugger + phân tích **ISR và biến dùng chung** |
 
-*Bảng 10.10 – Phân loại sáu nhóm lỗi thường gặp khi phát triển phần mềm nhúng.*
+*Bảng 10.11 – Phân loại sáu nhóm lỗi thường gặp khi phát triển phần mềm nhúng.*
 
 ### 10.6.2 Quy trình phân tích lỗi sáu bước theo giả thuyết
 
@@ -509,7 +526,7 @@ Thay vì sửa mò từng dòng mã một cách ngẫu nhiên, sinh viên tuân 
 
 ### 10.7.5 Bộ tám bài tập Debugger có lỗi cài đặt trước (`DBG-01` – `DBG-08`)
 
-Để đánh giá thực chất năng lực phân tích phần cứng và hệ thống, giảng viên giao sinh viên bộ 8 bài tập cài lỗi có chủ đích (Bảng 10.11). Với mỗi bài, bộ học liệu giảng dạy gồm **ba tài liệu tách biệt**: *(1) Mã nguồn có lỗi dành cho sinh viên; (2) Phiếu yêu cầu phân tích và báo cáo; (3) Đáp án thanh ghi & hướng dẫn chấm riêng cho giảng viên (không công khai cùng mã nguồn ban đầu)*:
+Để đánh giá thực chất năng lực phân tích phần cứng và hệ thống, giảng viên giao sinh viên bộ 8 bài tập cài lỗi có chủ đích (Bảng 10.12). Với mỗi bài, bộ học liệu giảng dạy gồm **ba tài liệu tách biệt**: *(1) Mã nguồn có lỗi dành cho sinh viên; (2) Phiếu yêu cầu phân tích và báo cáo; (3) Đáp án thanh ghi & hướng dẫn chấm riêng cho giảng viên (không công khai cùng mã nguồn ban đầu)*:
 
 | Mã bài | Nhóm lỗi được cài đặt chủ đích | Cấp độ Debug | Năng lực cốt lõi được đánh giá |
 | :-: | :--- | :-: | :--- |
@@ -522,11 +539,11 @@ Thay vì sửa mò từng dòng mã một cách ngẫu nhiên, sinh viên tuân 
 | **`DBG-07`** | ISR xử lý quá nhiều việc (gọi trễ chặn trong ISR gây treo/trễ hệ thống) | Cấp 3 | Phân tích *Call Stack*, độ trễ ngắt và tách việc khỏi ISR |
 | **`DBG-08`** | Cờ sự kiện bị mất hoặc xóa sai cơ chế (`\|=` lên `TIMx->SR` / mất sự kiện khi `main()` bận) | Cấp 3 | Phân tích đồng bộ `ISR ↔ main()` và cơ chế `W0C`/`W1C` |
 
-*Bảng 10.11 – Danh mục 8 bài tập Debugger cài lỗi chủ đích (`DBG-01` đến `DBG-08`).*
+*Bảng 10.12 – Danh mục 8 bài tập Debugger cài lỗi chủ đích (`DBG-01` đến `DBG-08`).*
 
 ### 10.7.6 Mẫu báo cáo phân tích Debugger bắt buộc
 
-Sinh viên không chỉ nộp mã nguồn đã sửa mà bắt buộc hoàn thành **Mẫu báo cáo 7 mục** ở Bảng 10.12 (kèm ảnh chụp *Watch / SFRs / Oscilloscope*):
+Sinh viên không chỉ nộp mã nguồn đã sửa mà bắt buộc hoàn thành **Mẫu báo cáo 7 mục** ở Bảng 10.13 (kèm ảnh chụp *Watch / SFRs / Oscilloscope*):
 
 | Mục báo cáo | Yêu cầu minh chứng bắt buộc |
 | :--- | :--- |
@@ -538,7 +555,7 @@ Sinh viên không chỉ nộp mã nguồn đã sửa mà bắt buộc hoàn thà
 | **6. Sửa lỗi** | Nêu chính xác dòng mã / mặt nạ bit đã thay đổi |
 | **7. Kiểm chứng** | Bằng chứng sau khi sửa: giá trị thanh ghi mới, hành vi trạng thái FSM và kết quả đo dạng sóng |
 
-*Bảng 10.12 – Mẫu báo cáo phân tích lỗi Debugger bắt buộc cho Chương 10.*
+*Bảng 10.13 – Mẫu báo cáo phân tích lỗi Debugger bắt buộc cho Chương 10.*
 
 ---
 
@@ -566,7 +583,7 @@ Sinh viên không chỉ nộp mã nguồn đã sửa mà bắt buộc hoàn thà
 | **45 phút** | Sinh viên thực hành phân tích lỗi trên bộ bài `DBG-01`–`DBG-08` | Thực hành tại lớp theo nhóm |
 | **15 phút** | Báo cáo bằng chứng Debugger, tổng kết & giao nhiệm vụ tự học | Đánh giá năng lực thực tế |
 
-*Bảng 10.13 – Phân bổ thời lượng tham khảo cho buổi học tổng hợp Chương 10.*
+*Bảng 10.14 – Phân bổ thời lượng tham khảo cho buổi học tổng hợp Chương 10.*
 
 ---
 
@@ -638,7 +655,7 @@ D. `SysTick->LOAD` và `SysTick->VAL`
 4. **Bài 10.4:** Phân tích lỗi cấu hình EXTI/NVIC (mã `DBG-02` và `DBG-03`) khiến nhấn `K1` không vào `EXTI3_IRQHandler()`; chứng minh bằng ảnh chụp `SYSCFG->EXTICR1`, `EXTI->IMR`, `EXTI->PR` và `NVIC->ISER`.
 5. **Bài 10.5:** Phân tích lỗi xung nhịp Timer (mã `DBG-04`) khiến chu kỳ Fade thực tế sai gấp `2` lần so với tính toán; kiểm chứng `RCC->CFGR`, `TIM6->PSC`, `TIM6->ARR` và đo lại bằng Oscilloscope.
 6. **Bài 10.6:** Phân tích lỗi cấu hình PWM (mã `DBG-05`) khiến LED D1 sáng ngược hoặc không xuất xung trên `PA6`; kiểm tra đầy đủ 10 điểm ở Mục 10.6.6.
-7. **Bài 10.7 *(Bài tập tổng hợp đánh giá)*:** Xây dựng ứng dụng tích hợp hoàn chỉnh và lập **Báo cáo phân tích Debugger** đúng theo **Mẫu Bảng 10.12** cho ít nhất **hai lỗi** (một lỗi phần cứng Cấp độ 2 và một lỗi phối hợp/đồng bộ Cấp độ 3), nêu đầy đủ 7 mục: hiện tượng, giả thuyết, điểm kiểm tra, dữ liệu quan sát, phân tích, sửa lỗi và bằng chứng kiểm chứng sau sửa.
+7. **Bài 10.7 *(Bài tập tổng hợp đánh giá)*:** Xây dựng ứng dụng tích hợp hoàn chỉnh và lập **Báo cáo phân tích Debugger** đúng theo **Mẫu Bảng 10.13** cho ít nhất **hai lỗi** (một lỗi phần cứng Cấp độ 2 và một lỗi phối hợp/đồng bộ Cấp độ 3), nêu đầy đủ 7 mục: hiện tượng, giả thuyết, điểm kiểm tra, dữ liệu quan sát, phân tích, sửa lỗi và bằng chứng kiểm chứng sau sửa.
 
 ### 10.9.1 Đáp án trắc nghiệm nhanh
 
