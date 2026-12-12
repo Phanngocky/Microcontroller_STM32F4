@@ -1,5 +1,5 @@
 > **ĐIỀU HƯỚNG GIÁO TRÌNH STM32F407**
-> [← Chương 6: Bộ quản lý ngắt NVIC và ngắt ngoại vi EXTI](Chuong_06_Bo_Quan_Ly_Ngat_NVIC_Va_Ngat_Ngoai_Vi_EXTI.md) | [🏠 Mục lục Giáo trình](README.md) | [Chương 8: Điều chế độ rộng xung (PWM) và Ứng dụng →](Chuong_08_Dieu_Che_Do_Rong_Xung_PWM_Va_Ung_Dung.md)
+> [← Chương 6: Bộ quản lý ngắt NVIC và ngắt ngoại vi EXTI](Chuong_06_Bo_Quan_Ly_Ngat_NVIC_Va_Ngat_Ngoai_Vi_EXTI.md) | [🏠 Mục lục Giáo trình](README.md) | [Chương 8: Output Compare và Điều chế độ rộng xung (PWM) →](Chuong_08_Dieu_Che_Do_Rong_Xung_PWM_Va_Ung_Dung.md)
 
 ---
 
@@ -111,7 +111,7 @@ $$
 *Bảng 7.4 – Minh họa quy tắc xác định `TIMCLK` theo hệ số chia APB trên một bus có `HCLK = 84 MHz` (giá trị chỉ để minh họa quy tắc, không cố định cho mọi cấu hình).*
 
 > [!WARNING] **Không mặc định `TIMCLK` luôn bằng `84 MHz` hoặc `168 MHz`:**
-> Các giá trị `84 MHz` (APB1) và `168 MHz` (APB2) chỉ đúng khi hệ thống đã cấu hình PLL lên `168 MHz` với `PPRE1 = /4` và `PPRE2 = /2`. Nếu dự án đang chạy `HSI = 16 MHz` mặc định sau Reset hoặc dùng cấu hình clock khác, `TIMCLK` sẽ khác hoàn toàn. Trước khi tính `PSC`/`ARR`, sinh viên **bắt buộc kiểm tra `RCC->CFGR`**, giao diện *Clock Configuration* trên CubeMX hoặc hàm `HAL_RCC_GetPCLK1Freq()` / `HAL_RCC_GetPCLK2Freq()`.
+> Quy tắc nhân đôi trên áp dụng cho cấu hình hệ số chia APB tương ứng trên **STM32F407**, **không phải quy tắc phổ quát cho mọi dòng STM32 hay mọi cấu hình clock**. Các giá trị `84 MHz` (APB1) và `168 MHz` (APB2) chỉ đúng khi hệ thống đã cấu hình PLL lên `168 MHz` với `PPRE1 = /4` và `PPRE2 = /2`. Nếu dự án đang chạy `HSI = 16 MHz` mặc định sau Reset hoặc dùng cấu hình clock khác, `TIMCLK` sẽ khác hoàn toàn. Trước khi tính `PSC`/`ARR`, sinh viên **bắt buộc kiểm tra `RCC->CFGR`**, giao diện *Clock Configuration* trên CubeMX hoặc hàm `HAL_RCC_GetPCLK1Freq()` / `HAL_RCC_GetPCLK2Freq()`.
 
 ### 7.1.3 Độ rộng thanh ghi đếm (`CNT`) và thanh ghi nạp lại (`ARR`)
 
@@ -334,6 +334,14 @@ $$
 $$
 T_{\text{UEV}} = (\text{ARR} + 1) \times T_{\text{tick}} = \frac{(\text{PSC} + 1)(\text{ARR} + 1)}{\text{TIMCLK}}, \qquad f_{\text{UEV}} = \frac{\text{TIMCLK}}{(\text{PSC} + 1)(\text{ARR} + 1)}
 $$
+
+#### Bộ thông số nền tảng xuyên suốt cụm Chương 7 – Chương 8 – Chương 9 (`TIM3`, mốc thời gian `1 ms`)
+
+Ngoài `TIM6`, sinh viên cần ghi nhớ một **bộ thông số mẫu xuyên suốt cho cả ba chương Timer** với `TIM3` (bus APB1, `TIMCLK = 84 MHz`): chọn `PSC = 83` và `ARR = 999`. Khi đó:
+- Tần số đếm `f_CNT = 84 MHz / (83 + 1) = 1 MHz` → mỗi bước tăng của `CNT` ứng với đúng **`1 µs`**.
+- Tổng số bước mỗi chu kỳ là `ARR + 1 = 1 000` bước → chu kỳ sự kiện cập nhật **`T_UEV = 1 000 × 1 µs = 1 ms`** (`f_UEV = 1 kHz`).
+- **Quy trình 6 bước kiểm chứng trên Kit F4VE:** (1) Tính `PSC`/`ARR` → (2) Cấu hình `TIM3` bằng CMSIS → (3) Quan sát `TIM3->CNT` tăng trên Debugger → (4) Quan sát cờ `TIM3->SR.UIF` → (5) Bật `UIE` kiểm tra ISR → (6) Nếu đảo một chân GPIO trong ISR để đo bằng Oscilloscope, luôn phân biệt **thời điểm Timer phát sinh `UEV` bằng phần cứng** với **thời điểm CPU thực thi lệnh đảo chân** (vốn chịu thêm độ trễ vào ngắt, lệnh phần mềm và các ngắt mức ưu tiên cao hơn).
+- Chính cặp thông số `TIM3` (`84 MHz`, `PSC = 83` → `1 µs/tick`, `ARR = 999` → `1 ms`) sẽ được kế thừa trực tiếp trong **Chương 8** (phát PWM `1 kHz`) và **Chương 9** (đo tín hiệu bằng Input Capture độ phân giải `1 µs`) mà không cần giảng lại cách tính Time-Base từ đầu.
 
 #### Quy trình giải bài toán thiết kế ngược (mẫu bắt buộc trước khi lập trình)
 
@@ -1133,11 +1141,11 @@ Chương 7 đã hoàn thiện trọn vẹn **Vùng A và Vùng B** trên Bản �
 > [!IMPORTANT] **Liên kết xuyên suốt Chương 7 – Chương 8 – Chương 9:**
 > **PWM và Input Capture không phải là hai bộ Timer riêng biệt** — chúng là các chức năng xây dựng trực tiếp trên 4 kênh Capture/Compare của cùng một General-Purpose Timer sau khi đã nắm vững khối Time-Base ở Chương 7 (Bảng 7.28):
 
-| Chương | Trọng tâm kỹ thuật | Nền tảng phần cứng sử dụng |
+| Chương | Trọng tâm kỹ thuật (Khung 5 buổi cụm Timer) | Nền tảng phần cứng sử dụng |
 | :--- | :--- | :--- |
-| **Chương 7** | Time-Base (`TIMCLK`, `PSC`, `CNT`, `ARR`, `UEV`, `UIF`) & External Counter | Vùng A & Vùng B (dùng `CNT` làm cơ sở thời gian / đếm sự kiện) |
-| **Chương 8** | Điều chế độ rộng xung **PWM** (Mode 1/2, Duty Cycle, tần số PWM) | Vùng C — nhánh Output Compare so sánh `CNT` với `CCRx` |
-| **Chương 9** | **Input Capture** & Output Compare (đo chu kỳ, tần số, độ rộng xung, Encoder) | Vùng D — bắt cạnh tín hiệu và chốt `CNT` vào `CCRx` |
+| **Chương 7** *(Buổi 7–8)* | **Timer cơ bản & đa năng:** `TIMCLK`, `PSC`, `CNT`, `ARR`, `UEV/UIF`, `ARPE` & External Counter | Vùng A & Vùng B (tạo thước đo thời gian / đếm sự kiện) |
+| **Chương 8** *(Buổi 9–10)* | **Output Compare & PWM:** `Compare Match`, các chế độ `OCxM` (`Toggle`, `PWM1/2`), `CCxP`, `CCR Preload` | Vùng C — nhánh đầu ra (`CPU → CCRx` so sánh với `CNT`) |
+| **Chương 9** *(Buổi 11)* | **Input Capture & Đo lường tín hiệu:** `ICxF`, `CCxP/CCxNP`, `ICxPSC`, `CCxIF/CCxOF`, đo `T`/`f`/Duty & xử lý tràn | Vùng D — nhánh đầu vào (sự kiện ngoài chốt `CNT → CCRx`) |
 
 *Bảng 7.28 – Mạch liên kết kiến thức giữa Chương 7, Chương 8 và Chương 9.*
 
@@ -1214,15 +1222,15 @@ Chương 7 đã hoàn thiện trọn vẹn **Vùng A và Vùng B** trên Bản �
 
 Sinh viên thực hiện tuần tự 7 bài thực hành cốt lõi (Bảng 7.30) trên **Kit F4VE**, kết hợp hoàn thành đủ **`Q7.1–Q7.7`**:
 
-| Mã bài | Yêu cầu thực hành | Kết quả & Kiểm chứng bắt buộc |
+| Mã bài *(Chuỗi `T7`)* | Yêu cầu thực hành | Kết quả & Kiểm chứng bắt buộc |
 | :-: | :--- | :--- |
-| **TH1** | Dùng CMSIS cấu hình `TIM6` chạy `1 MHz` (`1 tick = 1 µs`) và tạo hàm `Delay_ms()` Polling | Hoàn thành `Q7.1–Q7.2`; nhấp nháy luân phiên LED1 (`PA6`) và LED2 (`PA7`) mỗi `500 ms` |
-| **TH2** | Dùng CMSIS cấu hình `TIM6` tạo ngắt định kỳ `10 ms` (đếm `100` lần đảo LED1 mỗi `1 s`) | Quan sát `UIF`, `DIER.UIE` và `NVIC->ISER` trên Debugger |
-| **TH3** | Dùng STM32CubeMX + HAL cấu hình `TIM6` ngắt `1 s` đảo LED1 (cờ sự kiện xử lý ở `main()`) | Hoàn thành `Q7.4`; đối chiếu thanh ghi giữa HAL và CMSIS |
+| **TH1** *(T7.1–T7.2)* | Tính `PSC`/`ARR` cho `1 ms`, `10 ms`, `100 ms`; dùng CMSIS cấu hình `TIM3` (`1 ms`) và `TIM6` (`1 MHz`) tạo `Delay_ms()` Polling | Hoàn thành `Q7.1–Q7.2`; giải thích rõ vì sao chọn `PSC`, `ARR` và nhấp nháy LED1 (`PA6`) / LED2 (`PA7`) mỗi `500 ms` |
+| **TH2** *(T7.3–T7.5)* | Dùng CMSIS cấu hình `TIM6` tạo ngắt định kỳ `10 ms` (đếm `100` lần đảo LED1 mỗi `1 s`) | Quan sát `CNT` tăng, cờ `UIF`, bit `DIER.UIE` và `NVIC->ISER` trên Debugger |
+| **TH3** *(T7.6)* | Dùng STM32CubeMX + HAL cấu hình `TIM6` ngắt `1 s` đảo LED1 (cờ sự kiện xử lý ở `main()`); so sánh Polling và Interrupt | Hoàn thành `Q7.4`; đối chiếu thanh ghi giữa HAL và CMSIS và đánh giá cách lấy sự kiện |
 | **TH4** | Khi `TIM6` đang chạy với `ARR = 9999`, đổi `ARR = 4999` tại `CNT ≈ 7000` | Hoàn thành `Q7.3`; nộp bảng so sánh `ARPE = 0` và `ARPE = 1` |
 | **TH5** | Dùng `TIM2` (32-bit, `1 µs/tick`) làm Stopwatch đo thời gian thực thi một đoạn mã tính toán | Ghi `CNT_start`, `CNT_end`, `Δt` và giải thích ảnh hưởng của mức tối ưu biên dịch |
 | **TH6** | Cấu hình `TIM2` đếm xung ngoài trên `PA0` (`ARR = 9`, đủ 10 xung đảo LED2 `PA7`) | Hoàn thành `Q7.5` (bộ phát xung + nút `WK_UP`) và `Q7.6` (kiểm tra `CC1S`, `SMCR`) |
-| **TH7** | Cấu hình `TIM6` ngắt `1 ms` đảo một chân GPIO trên hàng header | Hoàn thành `Q7.7`: đo sóng trên Oscilloscope/Logic Analyzer xác nhận `T = 2 ms` (`500 Hz`) |
+| **TH7** | Cấu hình `TIM6` / `TIM3` ngắt `1 ms` đảo một chân GPIO trên hàng header | Hoàn thành `Q7.7`: đo sóng trên Oscilloscope/Logic Analyzer xác nhận `T = 2 ms` (`500 Hz`) và nhận xét độ trễ ISR |
 
 *Bảng 7.30 – Bảy bài thực hành lập trình và kiểm chứng Debugger trọng tâm Chương 7 (`TH1–TH7`).*
 
@@ -1257,7 +1265,7 @@ Sinh viên thực hiện tuần tự 7 bài thực hành cốt lõi (Bảng 7.30
 ---
 
 > **ĐIỀU HƯỚNG GIÁO TRÌNH STM32F407**
-> [← Chương 6: Bộ quản lý ngắt NVIC và ngắt ngoại vi EXTI](Chuong_06_Bo_Quan_Ly_Ngat_NVIC_Va_Ngat_Ngoai_Vi_EXTI.md) | [🏠 Mục lục Giáo trình](README.md) | [Chương 8: Điều chế độ rộng xung (PWM) và Ứng dụng →](Chuong_08_Dieu_Che_Do_Rong_Xung_PWM_Va_Ung_Dung.md)
+> [← Chương 6: Bộ quản lý ngắt NVIC và ngắt ngoại vi EXTI](Chuong_06_Bo_Quan_Ly_Ngat_NVIC_Va_Ngat_Ngoai_Vi_EXTI.md) | [🏠 Mục lục Giáo trình](README.md) | [Chương 8: Output Compare và Điều chế độ rộng xung (PWM) →](Chuong_08_Dieu_Che_Do_Rong_Xung_PWM_Va_Ung_Dung.md)
 
 ---
 

@@ -1,676 +1,530 @@
 > **ĐIỀU HƯỚNG GIÁO TRÌNH STM32F407**
-> [← Chương 8: Điều chế độ rộng xung (PWM) và Ứng dụng](Chuong_08_Dieu_Che_Do_Rong_Xung_PWM_Va_Ung_Dung.md) | [🏠 Mục lục Giáo trình](README.md) | [Chương 10: Bộ chuyển đổi tương tự - số (ADC) và DAC →](Chuong_10_Bo_Chuyen_Doi_Tuong_Tu_So_ADC_Va_DAC.md)
+> [← Chương 8: Output Compare và Điều chế độ rộng xung (PWM)](Chuong_08_Dieu_Che_Do_Rong_Xung_PWM_Va_Ung_Dung.md) | [🏠 Mục lục Giáo trình](README.md) | [Chương 10: Bộ chuyển đổi tương tự - số (ADC) và DAC →](Chuong_10_Bo_Chuyen_Doi_Tuong_Tu_So_ADC_Va_DAC.md)
 
 ---
 
-# Chương 9: Khối Input Capture và Output Compare
+# Chương 9: Input Capture và Đo lường Tín hiệu
 
 
 > [!NOTE]
 > **Tóm tắt nội dung chương:**
-> - Khối Capture/Compare (CCU) hai chiều: thanh ghi `TIMx_CCRx` làm mốc so sánh (Output Compare) hoặc chốt thời điểm (Input Capture).
-> - Tám chế độ ngõ ra `OCxM`, trong đó PWM Mode 1 và Mode 2 đã học ở Chương 8; tạo xung vuông 50% bằng OC Toggle; One-Pulse Mode (OPM).
-> - Input Capture: bốn tầng xử lý ngõ vào (bộ lọc số, chọn sườn, bộ chia, chốt dữ liệu); đo chu kỳ, tần số và độ rộng xung; sai số và phạm vi đo.
-> - PWM Input Mode đo đồng thời chu kỳ và độ rộng xung bằng phần cứng; Encoder Interface Mode đo vị trí và vận tốc.
-> - Lập trình bằng thanh ghi CMSIS và bằng HAL; bốn bài ứng dụng trên kit F4VE: đo tần số và duty, đo khoảng cách HC-SR04, đọc encoder, phát hai tần số bằng OC Toggle.
+> Hoàn thiện mảnh ghép cuối cùng của cụm mô-đun **Timer (Chương 7 – Chương 8 – Chương 9)**, chương này tập trung trọn vẹn vào nhánh đầu vào **Vùng D (Input Capture)** của khối Capture/Compare trên STM32F407VET6. Nội dung trả lời một câu hỏi xuyên suốt: *vi điều khiển xác định chính xác thời điểm xuất hiện cạnh tín hiệu bên ngoài như thế nào và sử dụng các giá trị bộ đếm chốt được để đo chu kỳ, tần số, độ rộng xung và hệ số đầy (`Duty Cycle`) ra sao?* Chương bao gồm cấu trúc 4 tầng xử lý ngõ vào (`ICxF`, `CCxP/CCxNP`, `ICxPSC`, chốt `CCRx` và cờ `CCxIF`/`CCxOF`), thuật toán đo và xử lý tràn bộ đếm (phân biệt `ARR = 65 535` với `ARR` tùy chỉnh), đánh giá sai số lượng tử hóa và giới hạn đo thực tế, chế độ mở rộng **PWM Input Mode**, lập trình thống nhất bằng **CMSIS** và **HAL** trên cùng bài toán đo `TIM3_CH1` (`PC6`), quy trình kiểm chứng **Debugger (`D9.1–D9.6`)** và **bài tập tích hợp cuối cụm Timer (`TIM4` phát PWM → `TIM3` đo lại)**.
 
 > [!NOTE] **Mục tiêu học tập**
-> Sau khi học xong chương này, người học có thể:
-> 1. Phân biệt hai chức năng của một kênh Timer: phát xung đúng thời điểm (Output Compare) và ghi lại thời điểm có xung (Input Capture).
-> 2. Tạo xung vuông 50% và nhiều tần số độc lập bằng OC Toggle.
-> 3. Đo tần số và độ rộng xung bằng Input Capture, xử lý được khi bộ đếm tràn.
-> 4. Dùng các hàm API và macro HAL cho Input Capture, Output Compare, PWM Input và Encoder; nhận biết các lỗi thường gặp.
-> 5. Dùng PWM Input Mode để đo tần số và duty bằng phần cứng.
-> 6. Đọc encoder bằng Encoder Mode, tính được góc và tốc độ quay.
-> 7. Đo khoảng cách bằng cảm biến HC-SR04 và xác định nguyên nhân khi không có ngắt Capture.
+> Sau khi hoàn thành chương này, sinh viên có thể:
+> 1. Giải thích bản chất **Input Capture** (ghi nhận thời điểm cạnh tín hiệu bằng phần cứng) và phân biệt rõ chiều dòng dữ liệu của `TIMx_CCRx` giữa **Output Compare** (Chương 8) và **Input Capture** (Chương 9).
+> 2. Trình bày vai trò 4 tầng xử lý ngõ vào (`ICxF`, `CCxP/CCxNP`, `ICxPSC`, chốt `CCRx`), phân biệt rõ **`PSC` – `ICxPSC` – `ICxF`** và phân biệt **Timer Overflow (`UIF`)** với **Input Overcapture (`CCxOF`)**.
+> 3. Tính đúng chu kỳ, tần số, độ rộng xung (`T_HIGH`) và `Duty Cycle` từ các mốc chụp `CCRx`, xử lý đúng tràn bộ đếm cho cả trường hợp `ARR = 65 535`, `ARR` tùy chỉnh và tràn nhiều lần; đánh giá được độ phân giải, độ chính xác và phạm vi đo.
+> 4. Tự cấu hình Input Capture bằng thanh ghi **CMSIS** và thư viện **STM32Cube HAL** (cả Polling và Interrupt), kiểm chứng `CNT`, `CCR1`, `SR` (`CC1IF`, `CC1OF`) trên **Debugger**.
+> 5. Thực hiện bài tích hợp **hai Timer (`TIM4` phát PWM → `TIM3` đo bằng Input Capture)** trên Kit F4VE và hiểu nguyên lý **PWM Input Mode** ở mức mở rộng.
 
-> [!NOTE] **Kiến thức cần có**
-> - Chương 1: Bản đồ bộ nhớ ngoại vi và các bus APB1 ($42\text{ MHz}$ / Timer $84\text{ MHz}$), APB2 ($84\text{ MHz}$ / Timer $168\text{ MHz}$).
-> - Chương 4: Cấu hình chân GPIO chức năng thay thế Alternate Function (AF).
-> - Chương 6: Bộ quản lý ngắt NVIC và quy trình phục vụ ngắt ngõ vào/ngõ ra.
-> - Chương 7: Khối cơ sở thời gian Time-Base Unit (CNT, PSC, ARR, sự kiện UEV) và bộ lọc số ngõ vào (mục 7.8.3).
-> - Chương 8: Khái niệm về xung PWM và thanh ghi so sánh CCR.
+> [!NOTE] **Nhắc lại kiến thức nền (Chương 7 & Chương 8 – không giảng lại)**
+> - **Chương 7 (Thước đo thời gian – Time-Base):** Với cấu hình chuẩn `TIM3` trên bus APB1 (`TIMCLK = 84 MHz`), đặt `PSC = 83` tạo nhịp đếm `f_CNT = 1 MHz` (`1 tick = 1 µs`); sự kiện tràn tạo `Update Event (UEV)` và cờ `UIF`. Xem chi tiết quy tắc `TIMCLK`, `PSC`, `ARR` tại Chương 7 (Mục 7.1.2 & 7.3.6).
+> - **Chương 8 (Tạo tín hiệu đầu ra – Output Compare & PWM):** Phần mềm nạp mốc vào `CCRx`, bộ so sánh đối chiếu `CNT` với `CCRx` để phát xung ra chân GPIO. Trong Chương 9, ta không dạy lại lý thuyết tạo PWM mà sử dụng trực tiếp tín hiệu PWM từ Chương 8 làm nguồn chuẩn để kiểm chứng phép đo.
+> - **Chương 4 & 6:** Cấu hình chân GPIO ở chế độ **Alternate Function (`AF`)** và quy trình xử lý ngắt NVIC (giữ ISR ngắn gọn, đẩy tính toán/hiển thị về `main()`).
 
 ---
 
-## 9.1 Tổng quan: một kênh, hai việc
+## 9.1 Tổng quan về Input Capture
 
-Mỗi kênh Capture/Compare của bộ định thời đảm nhiệm hai chức năng đối ngẫu: Chức năng thứ nhất là phát tín hiệu điều khiển ra chân ngoại vi tại các mốc thời gian chính xác định trước (chế độ So sánh ngõ ra - Output Compare). Chức năng thứ hai là giám sát chân ngoại vi và ghi nhận chính xác thời điểm xuất hiện sườn xung tín hiệu (chế độ Bắt giữ ngõ vào - Input Capture). Cả hai chế độ đều vận hành trên cùng bộ đếm số `TIMx_CNT` và thanh ghi dữ liệu `TIMx_CCRx`; điểm khác biệt nằm ở chiều chuyển giao dữ liệu: trong chế độ Output Compare, phần mềm ghi giá trị mốc so sánh vào CCRx; trong chế độ Input Capture, phần cứng tự động chép giá trị tức thời của bộ đếm vào CCRx và phần mềm thực hiện đọc dữ liệu ra.
+### 9.1.1 Nguyên lý Input Capture
 
-### 9.1.1 Bảng so sánh đặc tính kỹ thuật 4 chế độ hoạt động của Timer
+Trong nhiều bài toán kỹ thuật điện tử — như đo tốc độ quay, đo tần số nguồn xung, giải mã độ rộng xung điều khiển hay kiểm tra dạng sóng PWM — vi điều khiển cần biết **khoảng thời gian giữa các lần chuyển trạng thái của một tín hiệu số đưa vào từ bên ngoài**.
 
-| Tiêu chí so sánh | Định thời cơ sở (Time-Base) | So sánh ngõ ra (Output Compare) | Băm xung (PWM Generation) | Bắt giữ ngõ vào (Input Capture) |
-|:---|:---|:---|:---|:---|
-| **Hướng dòng tín hiệu** | Nội bộ (Không xuất/nhập) | Đầu ra (CPU $\rightarrow$ Chân I/O) | Đầu ra (CPU $\rightarrow$ Chân I/O) | Đầu vào (Chân I/O $\rightarrow$ CPU) |
-| **Vai trò thanh ghi CCRx** | Không sử dụng | Chứa ngưỡng so sánh thời gian | Chứa thời điểm lật trạng thái Duty | Chứa mốc thời gian (Timestamp) phần cứng vừa chụp |
-| **Thao tác CPU với CCRx** | Không can thiệp | Ghi (Write) mốc so sánh | Ghi (Write) độ rộng xung | Đọc (Read) mốc chụp (phần mềm chỉ đọc dữ liệu do phần cứng tự động chốt ghi) |
-| **Tính chất hoạt động** | Tăng/giảm đếm tuần tự | Kích hoạt hành vi tại mốc $CNT = CCR$ | Tuần hoàn liên tục theo chu kỳ $ARR$ | Lưu vết tức thời khi gặp sườn xung ngoại vi |
-| **Tải xử lý của CPU** | Trung bình (ngắt tràn UEV) | Rất thấp (phần cứng tự lái chân I/O) | Bằng 0 (phần cứng chạy tự động hoàn toàn) | Rất thấp (chỉ đọc kết quả khi có ngắt bắt sườn) |
-| **Ứng dụng tiêu biểu** | Delay, System Tick, ngắt 1s | Xung nhịp Toggle, phát trễ phần cứng | Điều tốc động cơ, dimmer LED, Servo | Đo tần số xung, đo siêu âm, đọc Encoder |
+Nếu dùng CPU chạy vòng lặp phần mềm liên tục đọc chân GPIO để ghi nhận thời điểm tín hiệu đổi mức, kết quả đo sẽ chịu sai lệch lớn do thời gian thực thi lệnh, mức tối ưu trình biên dịch và các ngắt khác chen ngang. **Input Capture** giải quyết triệt để vấn đề này bằng phần cứng: bộ đếm `TIMx_CNT` chạy đều như một đồng hồ bấm giờ chuẩn, và ngay khi xuất hiện cạnh tín hiệu hợp lệ trên chân ngõ vào `TIx`, mạch phần cứng tự động chốt giá trị tức thời của `TIMx_CNT` vào thanh ghi `TIMx_CCRx`.
 
-### 9.1.2 Vai trò kép của thanh ghi TIMx_CCRx (Capture/Compare Register)
+> [!IMPORTANT] **Input Capture đo thời gian sự kiện, không đo điện áp:**
+> Input Capture chỉ tiếp nhận **tín hiệu số logic (`0 V` / `3,3 V`)** qua bộ đệm Schmitt Trigger của chân GPIO để ghi nhận **thời điểm xuất hiện cạnh chuyển mức**. Khối này không đo trực tiếp biên độ điện áp tương tự (việc đo điện áp thuộc về bộ chuyển đổi ADC ở Chương 10).
 
-Mỗi kênh Capture/Compare đều tích hợp một thanh ghi dữ liệu chuyên dụng ký hiệu là `TIMx_CCRx` (với $x \in \{1, 2, 3, 4\}$ tương ứng Kênh 1 đến Kênh 4). Điểm đặc biệt trong thiết kế của STMicroelectronics là chỉ có duy nhất một địa chỉ vùng nhớ vật lý cho CCRx trên mỗi kênh, nhưng chức năng của nó đảo chiều hoàn toàn dựa vào cấu hình của các bit `CCxS[1:0]` trong thanh ghi `TIMx_CCMRx`:
+### 9.1.2 Vai trò của `TIMx_CNT` và `TIMx_CCRx`
 
-```text
-1. KHI CẤU HÌNH Ở CHẾ ĐỘ XUẤT (OUTPUT COMPARE / PWM - CCxS = 00):
-   CPU ──► [Thao tác GHI] ──► TIMx_CCRx ──► Digital Comparator ◄── TIMx_CNT
-                                                   │
-                                            (Khi CNT == CCRx)
-                                                   ▼
-                                         Lật trạng thái chân I/O
+Trên General-Purpose Timer (`TIM2–TIM5`), mỗi kênh đều có duy nhất một thanh ghi vật lý `TIMx_CCRx`, nhưng chiều chuyển giao dữ liệu đảo ngược hoàn toàn tùy theo cấu hình 2 bit `CCxS[1:0]` trong `TIMx_CCMRx`:
+- Khi kênh cấu hình làm ngõ ra (`CCxS = 00b`, **Chương 8**): CPU ghi mốc so sánh vào `CCRx`; mạch so sánh liên tục đối chiếu `CNT` với `CCRx` để điều khiển chân I/O.
+- Khi kênh cấu hình làm ngõ vào (`CCxS ≠ 00b`, **Chương 9**): phần cứng **tự động chốt giá trị `TIMx_CNT` vào `TIMx_CCRx`** khi sự kiện Capture hợp lệ được nhận diện sau chuỗi đồng bộ, lọc số và phát hiện cạnh. Lưu ý hai điểm kỹ thuật quan trọng:
+  1. **Không khẳng định độ trễ vật lý luôn đúng 1 chu kỳ clock:** Do tín hiệu từ chân vật lý phải đi qua tầng đồng bộ hóa với xung clock Timer, bộ lọc số `ICxF` và mạch phát hiện cạnh trước khi kích hoạt chốt dữ liệu, độ trễ từ cạnh vật lý tới thời điểm chốt phụ thuộc vào cấu hình lọc và tần số lấy mẫu.
+  2. **Không gọi `CCRx` là thanh ghi chỉ đọc một cách tuyệt đối:** Ở chế độ Input Capture, phần mềm thông thường chỉ đọc giá trị phần cứng đã chốt ra RAM; ý nghĩa và quyền thao tác trên `TIMx_CCRx` phụ thuộc hoàn toàn vào cấu hình hướng kênh (`CCxS`).
 
-2. KHI CẤU HÌNH Ở CHẾ ĐỘ NHẬN (INPUT CAPTURE - CCxS != 00):
-   Chân I/O ──► Edge Detector ──► [Phần cứng chép tự động]
-                                             │
-                                TIMx_CNT ─┘──► TIMx_CCRx ──► [Thao tác ĐỌC] ──► CPU
-```
+### 9.1.3 So sánh Input Capture và Output Compare
 
-- **Trong chế độ Output Compare / PWM (`CCxS = 00`):** CCRx hoạt động như một thanh ghi tham chiếu đích (Comparator Target Register). Phần mềm nạp giá trị mốc thời gian cần lật chân vào CCRx. Bộ so sánh số học phần cứng liên tục đối chiếu `TIMx_CNT` với CCRx để kích hoạt tín hiệu logic ra ngoài chân chip.
-- **Trong chế độ Input Capture (`CCxS = 01, 10, 11`):** CCRx hoạt động như một thanh ghi đệm chốt dữ liệu (Capture Buffer Register). Phần mềm chỉ thực hiện thao tác đọc CCRx do phần cứng tự động chốt ghi dữ liệu. Khi phát hiện sườn xung hợp lệ trên chân I/O, mạch logic phần cứng lập tức chốt giữ giá trị hiện tại của bộ đếm `TIMx_CNT` và chép tự động vào CCRx trong đúng $1$ chu kỳ clock, đồng thời bật cờ ngắt `CCxIF`. CPU chỉ việc đọc giá trị này ra RAM để tính toán.
+Chương 8 và Chương 9 cùng khai thác `TIMx_CNT` và `TIMx_CCRx`, nhưng là **hai hướng hoạt động ngược nhau** của khối Capture/Compare (Bảng 9.1 và Hình 9.1 – phần 1):
+
+| Thành phần / Tiêu chí | Output Compare – Chương 8 (`CCxS = 00b`) | Input Capture – Chương 9 (`CCxS ≠ 00b`) |
+| :--- | :--- | :--- |
+| **Nguồn gây sự kiện** | Bộ đếm `TIMx_CNT` tăng đạt mốc so khớp `CCRx` | Cạnh chuyển mức hợp lệ của tín hiệu đầu vào `TIx` |
+| **Vai trò của `CCRx`** | Chứa ngưỡng so sánh thời gian (do phần mềm đặt) | Chứa dấu thời gian (*timestamp*) thời điểm bắt giữ cạnh |
+| **Thao tác chính lên `CCRx`** | Phần mềm (CPU) **ghi** vào `CCRx` | Phần cứng **ghi** `CNT → CCRx`; CPU **đọc** ra để tính |
+| **Hướng dòng tín hiệu** | Nội bộ MCU → chân vật lý I/O | Chân vật lý I/O → thanh ghi `CCRx` → CPU |
+| **Mục đích ứng dụng** | Phát tín hiệu (OC Toggle, tạo xung trễ, PWM) | Đo tín hiệu (chu kỳ, tần số, độ rộng xung, Duty Cycle) |
+
+*Bảng 9.1 – Đối chiếu hai hướng hoạt động của kênh Capture/Compare giữa Chương 8 và Chương 9.*
+
+---
+
+## 9.2 Cấu trúc và nguyên lý hoạt động của Input Capture
+
+### 9.2.1 Sơ đồ khối Input Capture
+
+Tín hiệu số từ chân vật lý `TIx` (cấu hình GPIO ở chế độ Alternate Function) không kích hoạt chốt bộ đếm ngay lập tức mà đi qua **4 tầng xử lý phần cứng tuần tự** (Hình 9.1 – phần 2):
 
 <div align="center">
 
-![fig_159_cc_input_stage.png](assets/ch09/fig_159_cc_input_stage.png)
+![Đối chiếu hai hướng thanh ghi CCRx và chuỗi 4 tầng xử lý phần cứng của Input Capture](assets/ch09/fig_09_ic_4stage_pipeline.png)
 
-*Hình 9.1 – Sơ đồ tầng tiền xử lý ngõ vào Kênh 1 của khối Capture/Compare [RM0090, Figure 159].*
+*Hình 9.1 – Hai hướng hoạt động ngược nhau của thanh ghi `TIMx_CCRx` giữa Chương 8 và Chương 9 (trên) và chuỗi 4 tầng tiền xử lý phần cứng của nhánh Input Capture từ chân `TIx` đến `TIMx_CCRx` (dưới).*
+
+</div>
+
+Để đối chiếu chính xác với tài liệu phần cứng gốc **RM0090 Rev 21**, Hình 9.2 và Hình 9.3 trình bày tầng ngõ vào và mạch chính của Kênh 1. Khi đọc hai sơ đồ phức tạp này, sinh viên **chỉ cần lần theo đúng nhánh Input Capture**:
+- Trên **Hình 9.2**: đi từ trái sang phải `TI1` → *Input Filter & Edge Detector* (`IC1F`, `CC1P/CC1NP`) → `TI1FP1` / `TI1FP2` → *Input Mux* (`CC1S`) → *Prescaler* (`IC1PSC`) → tín hiệu kích chốt `IC1PS`.
+- Trên **Hình 9.3**: theo nhánh tín hiệu `IC1PS` đi vào khối *Capture/Compare 1 Register* để chép giá trị từ bus `Counter` (`TIMx_CNT`) vào `CCR1`, đồng thời dựng cờ `CC1IF` (hoặc `CC1OF` nếu xảy ra mất mẫu) và bỏ qua nhánh *Output Control* (đã học ở Chương 8).
+
+<div align="center">
+
+![Tầng tiền xử lý ngõ vào Kênh 1 khối Capture/Compare theo RM0090 Figure 159](assets/ch09/fig_159_cc_input_stage.png)
+
+*Hình 9.2 – Sơ đồ tầng tiền xử lý ngõ vào Kênh 1 (`TI1 → IC1F → Edge Detector → CC1S → IC1PSC → IC1PS`) (Nguồn: RM0090 Rev 21, Figure 159).*
 
 </div>
 
 <div align="center">
 
-![fig_160_cc_main_circuit.png](assets/ch09/fig_160_cc_main_circuit.png)
+![Mạch chính Kênh 1 khối Capture/Compare theo RM0090 Figure 160](assets/ch09/fig_160_cc_main_circuit.png)
 
-*Hình 9.2 – Sơ đồ mạch chính Kênh 1 của khối Capture/Compare với bộ so sánh và thanh ghi đệm CCR1 [RM0090, Figure 160].*
+*Hình 9.3 – Sơ đồ mạch chính Kênh 1: tập trung vào nhánh Input Capture chốt `CNT → CCR1` khi có xung `IC1PS` và quản lý cờ `CC1IF`/`CC1OF` (Nguồn: RM0090 Rev 21, Figure 160).*
 
 </div>
 
-#### Nguyên lý hoạt động và chức năng các khối bên trong kênh Capture/Compare:
+### 9.2.2 Tầng 1 – Bộ lọc số ngõ vào (`ICxF[3:0]`)
 
-Dựa trên sơ đồ kiến trúc chuẩn trong tài liệu kỹ thuật Reference Manual RM0090 (Hình 9.1 và Hình 9.2), kênh Capture/Compare tích hợp hai tầng mạch chức năng phối hợp chặt chẽ:
+Tín hiệu từ dây dẫn hoặc cảm biến ngoài thường lẫn các gai nhiễu điện rất hẹp. Bộ lọc số lấy mẫu chân đầu vào theo tần số `f_sampling` (dẫn xuất từ xung nhịp nội `f_CK_INT` hoặc từ xung `f_DTS = f_CK_INT / CKD` trong `TIMx_CR1`) và chỉ công nhận sự chuyển trạng thái khi mức logic mới **duy trì ổn định liên tục qua `N` lần lấy mẫu**:
 
-**Tầng tiền xử lý tín hiệu ngõ vào (Input Stage - Hình 9.1):**
-- **Chân ngõ vào vật lý TI1 (Timer Input 1):** Tiếp nhận tín hiệu điện áp từ chân GPIO tương ứng ở chế độ chức năng thay thế (Alternate Function).
-- **Bộ lọc số (Digital Filter, `IC1F[3:0]` trong `TIMx_CCMR1`):** Lấy mẫu tín hiệu ở tần số $f_{\text{SAMPLING}}$ (lấy từ xung nhịp $f_{\text{DTS}}$ hoặc xung nhịp nội bộ `CK_INT`). Mức logic mới chỉ được công nhận khi giữ nguyên qua $N$ lần lấy mẫu liên tiếp. Bộ lọc loại các gai nhiễu rất hẹp (cỡ micro giây). Bảng giá trị đầy đủ ở mục 7.8.3 (Chương 7).
-- **Mạch chọn cực tính và phát hiện sườn (Polarity Selection):** Điều khiển bởi bit `CC1P` (và `CC1NP`). Cho phép cấu hình bắt sườn lên (Rising Edge khi CC1P = 0), bắt sườn xuống (Falling Edge khi CC1P = 1), hoặc bắt cả hai sườn (Both Edges phục vụ các giao thức một dây).
-- **Bộ chia tần số bắt giữ (Input Prescaler):** Cấu hình qua `IC1PSC[1:0]`, cho phép chia tần số sườn kích (bắt mỗi sườn, chia 2, chia 4 hoặc chia 8 sườn) nhằm giảm tần số ngắt cho CPU khi đo tín hiệu tần số cao.
-- **Bộ chọn ngõ vào (Input Mapping Multiplexer):** Điều khiển bởi trường `CC1S[1:0]`. Kênh 1 nhận tín hiệu từ chân của nó (TI1FP1 khi CC1S = 01b) hoặc từ chân của kênh 2 (TI2FP1 khi CC1S = 10b). Đây là cơ sở phần cứng của chế độ PWM Input Mode.
+$$
+T_{\text{filter}} \approx \frac{N}{f_{\text{sampling}}}
+$$
 
-**Mạch chính kênh Capture/Compare (Main Circuit - Hình 9.2):**
-- **Thanh ghi dữ liệu `TIMx_CCR1` (Preload và Shadow):** Trong chế độ Output Compare, thanh ghi Preload nhận giá trị so sánh từ CPU/DMA; khi có bit `OC1PE = 1`, giá trị được nạp vào thanh ghi Shadow tại sự kiện UEV.
-- **Trong chế độ Input Capture:** Giá trị tức thời của bộ đếm `TIMx_CNT` được chốt (latched) vào thanh ghi `TIMx_CCR1` ngay khi có sườn xung hợp lệ.
-- **Mạch so sánh số học (Digital Comparator):** Liên tục đối chiếu theo thời gian thực giá trị đếm tức thời `TIMx_CNT` với giá trị mốc trong `TIMx_CCR1` Shadow để điều khiển trạng thái ngõ ra (Set, Clear, Toggle, hoặc PWM).
-- **Mạch điều khiển cờ trạng thái và ngắt/DMA:** Khi có sự kiện bắt giữ sườn xung hoặc so sánh trùng khớp, phần cứng tự động thiết lập cờ `CC1IF` lên mức 1 trong thanh ghi `TIMx_SR`. Nếu cờ `CC1IF` đã ở mức 1 mà tiếp tục có một sườn xung mới xuất hiện trước khi phần mềm kịp đọc, phần cứng sẽ bật cờ báo tràn dữ liệu bắt giữ `CC1OF` (Overcapture Flag) để cảnh báo mất dữ liệu.
+Trong đó `N` là số mẫu liên tiếp yêu cầu và `f_sampling` là tần số lấy mẫu do mã 4 bit `ICxF[3:0]` (trong `TIMx_CCMRx`) cùng `CKD[1:0]` (trong `TIMx_CR1`) quy định theo bảng trong **RM0090 Rev 21 (Mục 18.4.7)** (xem bảng tra cứu ở Chương 7, Mục 7.8.3). Không đưa ra một con số thời gian lọc tối đa cố định khi chưa nêu rõ đồng thời `f_TIMCLK`, `CKD` và mã `ICxF`; sinh viên không cần học thuộc toàn bộ 16 tổ hợp `ICxF` mà cần biết tra bảng để chọn cấu hình phù hợp (ví dụ: `IC1F = 0011b` ứng với `f_sampling = f_CK_INT`, `N = 8` mẫu liên tiếp; tại `84 MHz` khoảng `8 / 84 MHz ≈ 95 ns`).
+
+Cần phân biệt rạch ròi giữa **bộ lọc số Input Capture** và **chống dội phím cơ khí** (Bảng 9.2):
+
+| Đặc điểm | Bộ lọc số Input Capture (`ICxF`) | Chống dội phím (*Debounce*) |
+| :--- | :--- | :--- |
+| **Mục đích** | Loại bỏ các biến động / gai nhiễu điện ngắn trên đường tín hiệu | Xác nhận trạng thái ổn định của tiếp điểm cơ khí |
+| **Cách thực hiện** | Phần cứng lấy mẫu số và kiểm tra chuỗi `N` mẫu liên tiếp | Thường dùng phần mềm (trì hoãn/máy trạng thái) hoặc mạch RC ngoài |
+| **Khoảng thời gian** | Rất ngắn, phụ thuộc `ICxF`, `CKD` và `TIMCLK` (thường từ chục ns đến vài chục µs) | Dài hơn nhiều (thường `10–50 ms` tùy thiết kế nút nhấn) |
+| **Ứng dụng phù hợp** | Tín hiệu xung số, cảm biến, đường truyền dây dẫn | Nút nhấn cơ khí (`WK_UP`, `K0`, `K1`) |
+
+*Bảng 9.2 – Phân biệt bộ lọc số Input Capture (`ICxF`) và kỹ thuật chống dội nút nhấn cơ khí.*
+
+### 9.2.3 Tầng 2 – Mạch chọn sườn kích hoạt (`CCxP`, `CCxNP`) và Ánh xạ ngõ vào (`CCxS`)
+
+Sau bộ lọc số, tín hiệu đi vào mạch chọn cực tính cạnh và bộ ghép kênh ánh xạ ngõ vào:
+- **Ánh xạ ngõ vào (`CCxS[1:0]` trong `TIMx_CCMRx`):**
+  - `01b` (**Direct**): Kênh 1 nhận trực tiếp từ chân `TI1` (`TI1FP1`), Kênh 2 nhận từ `TI2` (`TI2FP2`).
+  - `10b` (**Indirect**): Kênh 1 nhận chéo từ chân `TI2` (`TI2FP1`), Kênh 2 nhận chéo từ chân `TI1` (`TI1FP2`) — đây là cơ sở phần cứng cho **PWM Input Mode** (Mục 9.4).
+- **Chọn sườn kích hoạt (`CCxP`, `CCxNP` trong `TIMx_CCER`):** Bảng 9.3 áp dụng cho nhóm General-Purpose Timer `TIM2–TIM5` theo **RM0090 Rev 21 (Mục 18.4.9)** *(cần tra lại đúng bảng thanh ghi `CCER` nếu chuyển sang dòng Timer khác như `TIM9–TIM14`)*:
+
+| `CCxNP` | `CCxP` | Sườn tín hiệu được chọn | Ý nghĩa chuyển mức điện áp |
+| :-: | :-: | :--- | :--- |
+| `0` | `0` | **Rising Edge** (Sườn lên) | Chuyển từ `LOW` (`0 V`) → `HIGH` (`3,3 V`) |
+| `0` | `1` | **Falling Edge** (Sườn xuống) | Chuyển từ `HIGH` (`3,3 V`) → `LOW` (`0 V`) |
+| `1` | `1` | **Both Edges** (Cả hai sườn) | Kích hoạt tại cả sườn lên và sườn xuống |
+
+*Bảng 9.3 – Cấu hình chọn sườn Input Capture trên `TIM2–TIM5` (Nguồn: RM0090 Rev 21, Mục 18.4.9).*
+
+> [!NOTE] **Liên hệ Chương 8 – Phân biệt cực tính điện áp và trạng thái thiết bị:**
+> Sườn lên luôn là chuyển mức điện áp `LOW → HIGH` và sườn xuống luôn là `HIGH → LOW`. Tuy nhiên, cực tính điện áp này **không đồng nghĩa với trạng thái bật/tắt của thiết bị**. Ví dụ với LED D1 Active-Low trên Kit F4VE (Chương 8): thời gian LED sáng tương ứng khoảng điện áp ở mức **`LOW`** (từ sườn xuống tới sườn lên kế tiếp), không phải mức `HIGH`.
+
+### 9.2.4 Tầng 3 – Bộ chia sự kiện đầu vào (`ICxPSC[1:0]`)
+
+Trường `ICxPSC[1:0]` trong `TIMx_CCMRx` cho phép bỏ qua một số cạnh tín hiệu hợp lệ trước khi chốt `CNT` vào `CCRx`:
+- `00b` (`DIV1`): Bắt giữ ở **mỗi** sườn hợp lệ (mặc định).
+- `01b` (`DIV2`): Bắt giữ `1` lần sau mỗi **`2`** sườn hợp lệ.
+- `10b` (`DIV4`): Bắt giữ `1` lần sau mỗi **`4`** sườn hợp lệ.
+- `11b` (`DIV8`): Bắt giữ `1` lần sau mỗi **`8`** sườn hợp lệ.
+
+Tuyệt đối không đánh đồng ba bộ phận dễ nhầm lẫn là **`PSC`**, **`ICxPSC`** và **`ICxF`** (Bảng 9.4):
+
+| Thông số | Thanh ghi | Tác động thực tế trong phần cứng | Ví dụ minh họa (`TIMCLK = 84 MHz`, `f_in = 10 kHz`) |
+| :-: | :-: | :--- | :--- |
+| **`PSC`** | `TIMx_PSC` | Chia xung nhịp cấp cho **bộ đếm `TIMx_CNT`** (đổi độ phân giải `Δt`) | `PSC = 83` → `f_CNT = 1 MHz` (`1 tick = 1 µs`) |
+| **`ICxPSC`** | `TIMx_CCMRx` | Chỉ định **số sự kiện đầu vào cần bỏ qua** trước mỗi lần Capture | `ICxPSC = DIV4` → chỉ chốt sau mỗi `4` chu kỳ vào (`ΔN` gấp `4` lần) |
+| **`ICxF`** | `TIMx_CCMRx` | **Lọc nhiễu** các biến động ngắn để quyết định cạnh hợp lệ | `ICxF = 0011b` → cạnh phải ổn định qua `8` lần lấy mẫu mới hợp lệ |
+
+*Bảng 9.4 – Phân biệt ba thông số `PSC`, `ICxPSC` và `ICxF` trong Input Capture.*
+
+> [!WARNING] **Quy đổi chu kỳ khi dùng `ICxPSC > DIV1`:**
+> Việc chọn `ICxPSC` (`DIV2`/`DIV4`/`DIV8`) phụ thuộc vào mục đích đo và năng lực xử lý ISR của hệ thống (không áp đặt cứng một ngưỡng tần số cố định nào). Khi dùng hệ số chia đầu vào `K ∈ {1, 2, 4, 8}`, hiệu số đếm `ΔN` giữa hai lần Capture liên tiếp tương ứng với **`K` chu kỳ** của tín hiệu vào, do đó tần số thực là `f_x = (K · f_CNT) / ΔN`.
+
+### 9.2.5 Tầng 4 – Thanh ghi Capture (`TIMx_CCRx`) và các cờ trạng thái (`CCxIF`, `CCxOF`)
+
+Khi có sườn kích hoạt hợp lệ sau `ICxPSC` (và bit cho phép kênh `CCxE = 1`):
+1. Phần cứng tự động chép giá trị hiện tại của `TIMx_CNT` sang `TIMx_CCRx`.
+2. Cờ **`CCxIF`** trong `TIMx_SR` được kéo lên `1` (và yêu cầu ngắt gửi tới NVIC nếu `CCxIE = 1`). Khi CPU **đọc thanh ghi `TIMx_CCRx`**, phần cứng tự động xóa cờ `CCxIF` về `0` (hoặc phần mềm xóa bằng cách ghi `0` vào bit `CCxIF`).
+3. Nếu cờ **`CCxIF` vẫn đang bằng `1`** (CPU chưa kịp đọc dữ liệu mẫu trước) mà lại xuất hiện một sự kiện Capture mới, phần cứng ghi đè giá trị mới vào `TIMx_CCRx` và đồng thời dựng cờ báo mất mẫu **`CCxOF` (Capture/Compare Overcapture Flag)** trong `TIMx_SR` (`CCxOF` chỉ được xóa bằng phần mềm ghi `0` vào bit tương ứng).
+
+> [!CAUTION] **Phân biệt hai hiện tượng hoàn toàn khác nhau: Timer Overflow (`UIF`) và Input Overcapture (`CCxOF`):**
+> - **Timer Overflow (`TIMx_SR.UIF = 1`):** Bộ đếm `TIMx_CNT` đếm chạm giới hạn `ARR` rồi quay về `0` (thường xảy ra khi chu kỳ tín hiệu đo dài hơn một chu kỳ tràn của Timer).
+> - **Input Overcapture (`TIMx_SR.CCxOF = 1`):** Phần mềm xử lý chậm hơn tốc độ xuất hiện cạnh tín hiệu đầu vào khiến mẫu `CCRx` cũ chưa kịp đọc đã bị sự kiện Capture mới ghi đè.
 
 ---
 
-## 9.2 Chế độ So sánh ngõ ra (Output Compare - OC)
+## 9.3 Phương pháp đo lường tín hiệu
 
-Mục này trình bày nguyên lý và phương pháp vận hành của Timer ở chế độ Output Compare để điều khiển mức logic chân ngoại vi đúng theo từng nhịp đếm.
+Timer không trực tiếp đo "giây" hay "Hz" mà chỉ đếm **số bước xung nhịp (`ticks`)** của `TIMx_CNT`. Để chuyển các con số chốt được từ `TIMx_CCRx` thành thông số vật lý chính xác, ta đi theo 6 bước từ độ phân giải đến phân tích sai số.
 
-### 9.2.1 Nguyên lý vận hành của bộ so sánh số học (Digital Comparator)
+### 9.3.1 Độ phân giải thời gian
 
-Trong chế độ Output Compare, bộ đếm `TIMx_CNT` tăng dần theo nhịp đếm của Timer. Mạch so sánh số học liên tục thực hiện phép đối chiếu bit để xác định điều kiện so khớp (Compare Match):
+Từ công thức Time-Base (Chương 7), tần số đếm và khoảng thời gian ứng với `1` bước đếm (`Δt`) là:
 
-$$\mathrm{TIMx\_CNT} = \mathrm{TIMx\_CCRx}$$
+$$
+f_{\text{CNT}} = \frac{F_{\text{TIMCLK}}}{\text{PSC} + 1}, \qquad \Delta t = \frac{1}{f_{\text{CNT}}} = \frac{\text{PSC} + 1}{F_{\text{TIMCLK}}}
+$$
 
-Khi điều kiện khớp xảy ra (Compare Match Event):
-1. Tín hiệu nội bộ `OCxREF` (Output Compare Reference) thay đổi trạng thái logic theo chế độ đã chọn.
-2. Tín hiệu `OCxREF` được đưa qua khối Output Control để điều khiển chân vật lý `TIMx_CHx`.
-3. Cờ trạng thái `CCxIF` (Capture/Compare x Interrupt Flag) trong thanh ghi `TIMx_SR` tự động được kéo lên $1$.
-4. Nếu bit cho phép ngắt tương ứng `CCxIE` trong thanh ghi `TIMx_DIER` được bật, một yêu cầu ngắt phần cứng (Interrupt Request) sẽ được gửi đến bộ quản lý ngắt NVIC.
+Với bộ thông số chuẩn xuyên suốt cụm Timer (`TIM3` trên APB1, `F_TIMCLK = 84 MHz`, `PSC = 83`):
+- `f_CNT = 84 MHz / 84 = 1 MHz` → độ phân giải thời gian **`Δt = 1 µs`**.
+- Với bộ đếm 16-bit chạy tự do (`ARR = 65 535 = 0xFFFF`), một chu kỳ tràn của Timer dài `T_overflow = 65 536 × 1 µs = 65,536 ms` (tần số thấp nhất đo trực tiếp trong tối đa 1 lần tràn vào khoảng `15,26 Hz`).
+
+### 9.3.2 Đo chu kỳ và tần số
+
+Cấu hình kênh bắt **sườn lên** (`Rising Edge`). Gọi `t₁` và `t₂` là hai giá trị đọc được từ `TIMx_CCRx` ở hai sườn lên liên tiếp (khi `ICxPSC = DIV1`). Số bước đếm `ΔN` giữa hai mốc chụp trong điều kiện bộ đếm tràn tối đa 1 lần là:
+
+$$
+\Delta N = (t_2 - t_1) \bmod (\text{ARR} + 1) = \begin{cases} t_2 - t_1, & t_2 \ge t_1 \\ (\text{ARR} + 1 - t_1) + t_2, & t_2 < t_1 \end{cases}
+$$
+
+Từ `ΔN`, tính trực tiếp chu kỳ `T_x` và tần số `f_x` của tín hiệu vào:
+
+$$
+T_x = \Delta N \times \Delta t = \frac{\Delta N \times (\text{PSC} + 1)}{F_{\text{TIMCLK}}}, \qquad f_x = \frac{1}{T_x} = \frac{F_{\text{TIMCLK}}}{\Delta N \times (\text{PSC} + 1)}
+$$
+
+### 9.3.3 Xử lý tràn bộ đếm (Phân biệt `ARR = 65 535` với `ARR` tùy chỉnh)
+
+Đây là điểm rất hay nhầm lẫn khi viết mã C (Hình 9.4):
 
 <div align="center">
 
-![fig_161_cc_output_stage.png](assets/ch09/fig_161_cc_output_stage.png)
+![Đo chu kỳ, độ rộng xung, phân biệt tràn ARR 65535 với ARR tùy chỉnh và phân biệt Timer Overflow với Input Overcapture](assets/ch09/fig_09_ic_overflow_vs_overcapture.png)
 
-*Hình 9.3 – Sơ đồ tầng điều khiển ngõ ra Output Stage của kênh Capture/Compare [RM0090, Figure 161].*
+*Hình 9.4 – Đo chu kỳ, độ rộng xung và quy tắc tính hiệu `ΔN` khi tràn `CNT` theo `ARR = 65 535` hay `ARR` tùy chỉnh (trên); phân biệt **Timer Overflow (`UIF`)** và **Input Overcapture (`CCxOF`)** (dưới).*
 
 </div>
 
-```text
-       CNT
-        ▲
-        │                                  ARR (Tràn bộ đếm)
-        │                             ┌───┐
-        │                        ┌────┘   │
-        │                   ┌────┘        │
-CCR ────┼───────────────────* Compare     │
-        │              ┌────┘ Match       │
-        │         ┌────┘                  │
-        │    ┌────┘                       │
-        │┌───┘                            │
-      0 └───┴─────────────────────────────┴──────────► Thời gian
-        ◄───────────────►
-          Khoảng trễ t_delay
-```
+1. **Trường hợp 1 – Timer 16-bit chạy tự do hết tầm (`ARR = 65 535 = 0xFFFF`) và tràn tối đa 1 lần:** Vì `ARR + 1 = 65 536 = 2¹⁶`, phép trừ số nguyên không dấu 16-bit trong C **tự động thực hiện phép chia lấy dư modulo `65 536`**:
+   ```c
+   uint16_t delta = (uint16_t)(capture2 - capture1);
+   ```
+   *Ví dụ:* `capture1 = 65 000`, `capture2 = 100` → `(uint16_t)(100U - 65000U) = 636` ticks (đúng bằng `(65 536 − 65 000) + 100`).
+2. **Trường hợp 2 – `ARR` tùy chỉnh (ví dụ `ARR = 9 999`, tràn tối đa 1 lần):** Phép trừ `uint16_t` **KHÔNG còn tự modulo `10 000`** — dùng ép kiểu `(uint16_t)(capture2 - capture1)` sẽ ra kết quả sai hoàn toàn! Bắt buộc viết rõ theo giá trị `ARR`:
+   ```c
+   uint32_t delta;
+   if (capture2 >= capture1) {
+       delta = capture2 - capture1;
+   } else {
+       delta = (arr_value + 1U - capture1) + capture2;
+   }
+   ```
+3. **Trường hợp 3 – Khoảng đo dài hơn một chu kỳ tràn (tràn `≥ 2` lần):** Công thức modulo ở trên không còn đủ vì không biết bộ đếm đã quay vòng bao nhiêu lần. Khi đó phải bật thêm ngắt cập nhật (`UIE`) để tích lũy biến đếm số lần tràn `N_ovf` giữa hai cạnh (`ΔN_total = N_ovf × (ARR + 1) + t₂ − t₁`, cần xử lý cẩn thận trường hợp cạnh trùng gần thời điểm tràn) — hoặc đơn giản hơn là **tăng `PSC`** (hay chuyển sang Timer 32-bit `TIM2`/`TIM5`) để chu kỳ đo nằm gọn trong một chu kỳ tràn.
 
-### 9.2.2 Tám chế độ cấu hình ngõ ra (OCxM[2:0])
+### 9.3.4 Đo độ rộng xung (`T_HIGH`)
 
-Hành vi của tín hiệu ngõ ra `OCxREF` tại thời điểm xảy ra sự kiện so sánh được quy định bởi 3 bit `OCxM[2:0]` (Output Compare x Mode) trong thanh ghi chế độ `TIMx_CCMR1` (cho Kênh 1, 2) hoặc `TIMx_CCMR2` (cho Kênh 3, 4):
+Để đo thời gian mức cao của một xung bằng một kênh Capture duy nhất (kỹ thuật đổi cực tính trong phần mềm):
+1. Khởi đầu kênh bắt **sườn lên**: khi bắt được sườn lên, lưu `t_rise = CCRx` rồi đổi ngay cực tính kênh sang bắt **sườn xuống** (`CCxP = 1`).
+2. Khi bắt được **sườn xuống**, lưu `t_fall = CCRx`, tính `ΔN_HIGH` (áp dụng đúng quy tắc tràn Mục 9.3.3) rồi đổi lại bắt **sườn lên** (`CCxP = 0`) cho chu kỳ kế tiếp:
 
-| Mã bit OCxM[2:0] | Tên chế độ chuẩn RM0090 | Hành vi chân ngõ ra khi $CNT = CCRx$ | Ứng dụng tiêu biểu |
-|:---|:---|:---|:---|
-| `000` | Frozen | Ngõ ra OCxREF giữ nguyên trạng thái cũ, không thay đổi. Sự kiện so sánh chỉ bật cờ CCxIF và sinh ngắt. | Tạo đồng hồ bấm giờ phần mềm, bộ định thời đa mốc thời gian không cần xuất chân I/O. |
-| `001` | Set Channel to Active | Ép OCxREF lên mức tích cực (High nếu cực tính chuẩn). | Tạo sườn lên xung kích sau một khoảng trễ phần cứng chính xác. |
-| `010` | Set Channel to Inactive | Ép OCxREF về mức không tích cực (Low nếu cực tính chuẩn). | Tạo sườn xuống xung kích, ngắt khóa van bán dẫn. |
-| `011` | Toggle | Đảo trạng thái ngõ ra (High $\rightarrow$ Low hoặc Low $\rightarrow$ High). | Tạo xung vuông đối xứng (Duty = 50%), bộ chia tần số. |
-| `100` | Forced Inactive | Ép OCxREF về mức Low ngay lập tức bằng phần mềm, bỏ qua bộ so sánh $CNT = CCRx$. | Chế độ ngắt nguồn khẩn cấp, khóa an toàn thiết bị ngoại vi. |
-| `101` | Forced Active | Ép OCxREF lên mức High ngay lập tức bằng phần mềm, bỏ qua bộ so sánh $CNT = CCRx$. | Khởi tạo trạng thái ban đầu, kiểm tra đường truyền tín hiệu. |
-| `110` / `111` | PWM Mode 1 / Mode 2 | So sánh tuần hoàn liên tục theo vùng đếm ($CNT < CCRx$ vs $CNT \ge CCRx$). | Điều chế độ rộng xung (đã phân tích chi tiết tại Chương 08). |
+$$
+T_{\text{HIGH}} = \Delta N_{\text{HIGH}} \times \Delta t
+$$
 
-### 9.2.3 Tạo xung vuông Duty 50% bằng chế độ OC Toggle
+*(Tương tự, nếu muốn đo thời gian mức thấp `T_LOW` — ví dụ đo thời gian sáng của LED Active-Low — ta bắt sườn xuống trước rồi đổi sang bắt sườn lên.)*
 
-Chế độ OC Toggle (`OCxM = 011`) tạo sóng vuông có hệ số đầy $50\%$ và không phụ thuộc vào độ trễ ngắt của CPU:
+### 9.3.5 Tính Duty Cycle (Liên kết trực tiếp Chương 8 → Chương 9)
 
-```text
-            ◄────── Chu kỳ T ─────►
-             Chu kỳ ngắt   Chu kỳ ngắt
-               Match 1       Match 2
-     CNT:      0 ──► CCR      0 ──► CCR
-               ▲              ▲
-               │              │
-OCxREF:  ──────┘              └──────────────  (Lật trạng thái liên tục mỗi lần Match)
-         ◄──── Ton ───►◄──── Toff ───►
-             (Ton == Toff -> Duty = 50.0%)
-```
+Cần phân biệt rõ ba đại lượng khi đo xung vuông:
+- **Chu kỳ tín hiệu (`T_period`):** Khoảng thời gian giữa hai sườn lên liên tiếp.
+- **Độ rộng xung mức cao (`T_HIGH`):** Khoảng thời gian từ sườn lên đến sườn xuống kế tiếp.
+- **Hệ số đầy mức cao (`Duty Cycle`):** Tỷ lệ thời gian mức cao trên tổng chu kỳ:
 
-- Mỗi lần xảy ra sự kiện $CNT = CCRx$, chân ngõ ra đảo trạng thái 1 lần.
-- Cần 2 lần so sánh khớp để hoàn thành một chu kỳ sóng vuông đầy đủ ($T = 2 \times T_{\text{match}}$).
-- Tần số ngõ ra:
+$$
+D\ (\%) = \frac{T_{\text{HIGH}}}{T_{\text{period}}} \times 100\% = \frac{\Delta N_{\text{HIGH}}}{\Delta N_{\text{period}}} \times 100\%
+$$
 
-$$f_{\text{Toggle}} = \frac{F_{\text{TIMCLK}}}{2 \times (PSC + 1) \times (ARR + 1)}$$
+**Ví dụ nối mạch từ Chương 8:** Dùng `TIM4` (Chương 8) phát xung PWM `1 kHz`, Duty `25%` (`Active High`), tức `T_period = 1 ms`, `T_HIGH = 250 µs`, `T_LOW = 750 µs`. Dùng `TIM3` đếm `1 MHz` (`1 µs/tick`) đo lại tín hiệu đó:
+- `ΔN_period = 1 000` ticks, `ΔN_HIGH = 250` ticks → `f = 1 000 000 / 1 000 = 1 000 Hz`, `D = (250 / 1 000) × 100% = 25%`.
 
-*(Với điều kiện bộ đếm reset tại mốc $ARR$).*
+### 9.3.6 Sai số và phạm vi đo
 
-**Kỹ thuật thay đổi tần số linh hoạt không đổi pha:** Nếu giữ Timer chạy tự do ở chế độ liên tục ($ARR = 0xFFFF$), trong trình phục vụ ngắt của kênh, chương trình cộng dồn giá trị CCRx thêm một khoảng $\Delta_{\text{ticks}}$:
+Vì bộ đếm rời rạc theo từng nhịp `Δt`, hai mốc chốt liên tiếp có thể sai lệch lượng tử hóa cỡ `±1` tick, dẫn đến mô hình **ước lượng sai số lượng tử hóa tương đối**:
 
-$$\mathrm{TIMx\_CCR1} \leftarrow \mathrm{TIMx\_CCR1} + \Delta_{\text{ticks}}$$
+$$
+\varepsilon_{\text{quantization}} \approx \frac{1}{\Delta N}
+$$
 
-Cách này cho phép mỗi kênh trên cùng một Timer phát ra một tần số riêng biệt. Khi chạy tự do ($ARR = 0xFFFF$) và cộng dồn $\Delta_{\text{ticks}}$ sau mỗi lần so sánh khớp, ngõ ra đảo trạng thái mỗi $\Delta_{\text{ticks}}$ bước đếm nên chu kỳ sóng vuông bằng $2 \times \Delta_{\text{ticks}}$ bước:
+| Tần số tín hiệu vào (`f_CNT = 1 MHz`, `PSC = 83`) | Số bước đếm `ΔN` | Ước lượng sai số lượng tử hóa `≈ 1 / ΔN` | Nhận xét thiết kế |
+| :-: | :-: | :-: | :--- |
+| `100 Hz` | `10 000` | `≈ 0,01%` | Rất mịn, nằm gọn trong 16-bit (`< 65 536`) |
+| `1 kHz` | `1 000` | `≈ 0,1%` | Tốt cho hầu hết bài thí nghiệm PWM |
+| `10 kHz` | `100` | `≈ 1%` | Giảm `PSC` (tăng `f_CNT`) nếu cần mịn hơn |
+| `100 kHz` | `10` | `≈ 10%` | Quá thô với `1 MHz` → cần giảm `PSC` (ví dụ `PSC = 0` → `84 MHz`) hoặc đo bằng phương pháp đếm xung trong cửa sổ thời gian (Chương 7) |
 
-$$f_{\text{Toggle}} = \frac{F_{\text{TIMCLK}}}{2 \times (PSC + 1) \times \Delta_{\text{ticks}}}$$
+*Bảng 9.5 – Ước lượng sai số lượng tử hóa khi đo tần số ở nhịp đếm `f_CNT = 1 MHz`.*
 
-Phép cộng trên thanh ghi CCRx 16-bit tự quay vòng khi vượt $65535$ nên không cần xử lý tràn.
-
-### 9.2.4 Chế độ phát một xung (One-Pulse Mode - OPM)
-
-Chế độ One-Pulse Mode (OPM) được bật bằng bit `OPM = 1` trong `TIMx_CR1`. Chế độ này kết hợp Slave Mode (chế độ Trigger) với Output Compare. Cấu hình thường dùng: kênh ở PWM Mode 2 (`OCxM = 111`), nguồn kích chọn bằng TS (ví dụ TI2FP2) và `SMS = 110` (Trigger Mode):
-
-```text
-Tín hiệu Trigger (TIx / ETR):
- ──────────┐
-           └─────────────────────────────────────────────────── (Phát xung kích từ ngoài)
-
-Bộ đếm CNT:
-           0 ──► ──► CCR ──► ──► ARR (Dừng đếm tự động)
-                     ▲           ▲
-                     │           │
-Ngõ ra OCx:          │           │
- ────────────────────┌───────────┐──────────────────────────── (Phát đúng 1 xung duy nhất)
-                     │◄─ t_pulse─►│
-           ◄─t_delay─►
-```
-
-**Nguyên lý hoạt động:**
-1. Ban đầu, bộ đếm dừng (`CEN = 0`), chân ngõ ra ở mức tĩnh.
-2. Khi có một sườn kích hoạt xuất hiện trên ngõ vào Trigger (TI1FP1, TI2FP2 hoặc chân ngoài ETR), Slave Mode Controller tự động đặt `CEN = 1`, bộ đếm bắt đầu tăng từ $0$.
-3. Khi $CNT < CCRx$: Ngõ ra duy trì mức không tích cực $\rightarrow$ Tạo khoảng trễ $t_{\text{delay}}$.
-4. Khi $CNT = CCRx$: Ngõ ra lật sang mức tích cực $\rightarrow$ Bắt đầu xung.
-5. Khi $CNT$ đạt $ARR$ và tràn, xảy ra Update Event. Do `OPM = 1`, phần cứng tự xóa CEN, bộ đếm dừng và ngõ ra quay về mức tĩnh.
-
-**Công thức tính tham số xung OPM:**
-- Thời gian trễ phát xung:
-
-$$t_{\text{delay}} = CCRx \times T_{\text{tick}} = \frac{CCRx \times (PSC + 1)}{F_{\text{TIMCLK}}}$$
-
-- Độ rộng xung phát ra:
-
-$$t_{\text{pulse}} = (ARR - CCRx + 1) \times T_{\text{tick}} = \frac{(ARR - CCRx + 1) \times (PSC + 1)}{F_{\text{TIMCLK}}}$$
+> [!WARNING] **Độ phân giải `1 µs` KHÔNG đồng nghĩa độ chính xác tuyệt đối `1 µs`!**
+> Công thức `1 / ΔN` chỉ mô tả **riêng sai số lượng tử hóa**, không phải giới hạn sai số tổng thể của phép đo. Sinh viên cần phân biệt **độ phân giải** (bước đếm nhỏ nhất `Δt`), **phạm vi đo** (dải chu kỳ đo được từ `PSC` và độ rộng `ARR`) và **độ chính xác thực tế**, vốn còn phụ thuộc 7 yếu tố:
+> 1. Độ chính xác tần số thạch anh **HSE** (`±20–50 ppm`) và bộ tạo xung **PLL**.
+> 2. Độ phân giải bước đếm `Δt` của Timer.
+> 3. Độ trễ tầng đồng bộ và **bộ lọc số `ICxF`** ở ngõ vào.
+> 4. Tần số và độ sạch (nhiễu, độ dốc sườn) của tín hiệu đầu vào.
+> 5. Hiện tượng **Overcapture (`CCxOF`)** khi tốc độ cạnh vượt khả năng đáp ứng ISR.
+> 6. Số lần tràn bộ đếm `CNT` trong khoảng đo.
+> 7. Cách phần mềm thu thập, chia nguyên (làm tròn) và xử lý dữ liệu đo.
 
 ---
 
-## 9.3 Chế độ Bắt giữ ngõ vào (Input Capture - IC)
+## 9.4 Chế độ PWM Input Mode *(Nội dung mở rộng — Tầng nâng cao)*
 
-Nếu Output Compare xuất tín hiệu ra chân chip thì Input Capture lắng nghe tín hiệu từ bên ngoài đưa vào. Khi phát hiện sườn xung hợp lệ, Timer chốt ngay giá trị bộ đếm CNT vào thanh ghi CCRx. Dưới đây là cấu tạo tầng tiền xử lý và nguyên lý bắt xung.
+Phương pháp đổi cực tính `CCxP` trong ngắt (Mục 9.3.4) rất dễ hiểu ở mức nền tảng, nhưng nếu xung quá hẹp hoặc tần số cao, CPU có thể vào ISR trễ hơn độ rộng xung và bỏ lỡ cạnh xuống. **PWM Input Mode** là một cấu hình đặc biệt của Input Capture dùng **đúng 1 chân vật lý** nhưng kết hợp **2 kênh Capture nội bộ** và **Slave Reset Mode** để phần cứng tự động đo đồng thời cả chu kỳ lẫn độ rộng xung.
 
-### 9.3.1 Kiến trúc tầng tiền xử lý tín hiệu ngõ vào (Input Stage)
+### 9.4.1 Nguyên lý Direct và Indirect Input
 
-Tín hiệu vật lý từ chân chip không đi thẳng vào thanh ghi mà trải qua bốn bước xử lý phần cứng nhằm đảm bảo độ tin cậy và chống nhiễu:
-
-```text
- Chân I/O      TẦNG 1: LỌC SỐ        TẦNG 2: CHỌN SƯỜN      TẦNG 3: CHIA TẦN     TẦNG 4: CHỐT DỮ LIỆU
-TIMx_CH1 ──►┌─────────────────┐──►┌───────────────────┐──►┌────────────────┐──► Latch Signal
-            │  Input Filter   │   │   Edge Detector   │   │ Input Prescaler│         │
-            │   (Bit IC1F)    │   │(Bit CC1P, CC1NP)  │   │  (Bit IC1PSC)  │         ▼
-            └─────────────────┘   └───────────────────┘   └────────────────┘   ┌──────────────┐
-                     ▲                                                         │  TIMx_CCR1   │
-                     │ Tần số lấy mẫu f_DTS                                    └──────────────┘
-                     │ (Khử nhiễu gai)                                                ▲
-                                                                                      │
-                                                          TIMx_CNT ───────────────────┘
-```
-
-#### Tầng 1: Bộ lọc số ngõ vào (Digital Input Filter - `ICxF[3:0]`)
-- Tín hiệu từ môi trường ngoài có thể mang gai nhiễu điện rất hẹp. Bộ lọc số lấy mẫu mức logic chân tín hiệu với tần số $f_{\text{SAMPLING}}$ (từ xung nhịp $f_{\text{DTS}}$, chia bởi `TIMx_CR1->CKD`).
-- Mức logic mới phải duy trì liên tục qua $N$ chu kỳ lấy mẫu liên tiếp, với $N \in \{2, 4, 5, 6, 8\}$ tùy giá trị ICxF (bảng 7.3, Chương 7).
-- Tín hiệu thay đổi ngắn hơn $N$ chu kỳ lấy mẫu bị loại. Thời gian lọc tối đa chỉ khoảng $12\ \mu\text{s}$ ở $84\text{ MHz}$ nên bộ lọc phù hợp với gai nhiễu điện, không thay thế debounce (chống dội phím) cho nút nhấn cơ khí.
-
-#### Tầng 2: Mạch chọn sườn kích hoạt (Edge Detector - `CCxP`, `CCxNP`)
-Quy định loại sự kiện điện áp nào sẽ kích hoạt hành vi chốt giá trị bộ đếm:
-- **Rising Edge (`CCxP = 0`, `CCxNP = 0`):** Bắt khi tín hiệu chuyển từ $0\text{ V} \rightarrow 3.3\text{ V}$.
-- **Falling Edge (`CCxP = 1`, `CCxNP = 0`):** Bắt khi tín hiệu chuyển từ $3.3\text{ V} \rightarrow 0\text{ V}$.
-- **Both Edges (`CCxP = 1`, `CCxNP = 1`):** Bắt tại cả sườn lên và sườn xuống (hỗ trợ trên STM32F4).
-
-#### Tầng 3: Bộ chia tần số ngõ vào (Input Prescaler - `ICxPSC[1:0]`)
-Cho phép chia tần số của tín hiệu kích hoạt trước khi đưa vào bộ chốt dữ liệu:
-- `00` (`TIM_ICPSC_DIV1`): Bắt tại mỗi sườn tín hiệu hợp lệ (Mặc định).
-- `01` (`TIM_ICPSC_DIV2`): Bắt $1$ lần sau mỗi 2 sườn tín hiệu hợp lệ.
-- `10` (`TIM_ICPSC_DIV4`): Bắt $1$ lần sau mỗi 4 sườn tín hiệu hợp lệ.
-- `11` (`TIM_ICPSC_DIV8`): Bắt $1$ lần sau mỗi 8 sườn tín hiệu hợp lệ.
-
-> [!TIP] **Mẹo giảm tải ngắt**
-> Khi đo các nguồn xung ngoại vi tần số rất cao (ví dụ $> 500\text{ kHz}$), việc chia tần $\text{DIV4}$ hoặc $\text{DIV8}$ giúp giảm tần số ngắt gửi tới CPU xuống $4$ hoặc $8$ lần, ngăn chặn hiện tượng CPU bị treo do quá tải ngắt (Interrupt Starvation).
-
-#### Tầng 4: Bộ chốt dữ liệu và Báo hiệu (Data Latch & Flags)
-Ngay khi xuất hiện sườn kích hoạt sau bộ chia tần:
-1. Giá trị tức thời của bộ đếm `TIMx_CNT` lập tức được chép sang thanh ghi `TIMx_CCRx`.
-2. Cờ ngắt `CCxIF` được đặt lên $1$.
-3. Nếu cờ `CCxIF` vốn đã đang bằng $1$ mà một sự kiện Capture tiếp theo lại xuất hiện trước khi CPU kịp đọc dữ liệu cũ ra, phần cứng sẽ bật cờ cảnh báo mất mẫu `CCxOF` (Capture/Compare Overcapture Flag) trong thanh ghi `TIMx_SR`.
-
-> [!TIP] **Ghi nhớ khi dùng Input Capture**
-> - **Thanh ghi CCRx:** Ở chiều Input Capture, CCRx là thanh ghi chỉ đọc đối với CPU vì phần cứng tự động chép giá trị CNT vào CCRx ngay khi phát hiện sườn xung.
-> - **Xóa cờ ngắt:** Việc đọc thanh ghi `TIMx_CCRx` sẽ tự động xóa cờ báo ngắt `CCxIF` trong thanh ghi trạng thái `TIMx_SR`.
-> - **Bộ lọc số:** Cấu hình ICxF khi đo tín hiệu từ cảm biến hoặc đường dây dài để loại gai nhiễu điện. Không dùng bộ lọc này để chống dội phím.
-
----
-
-## 9.4 Phương pháp toán học và Đo lường tham số xung
-
-Để quy đổi các giá trị bước đếm ghi nhận được từ thanh ghi CCRx thành tần số, chu kỳ và độ rộng xung thực tế, hệ thống áp dụng các công thức toán học và kỹ thuật xử lý tràn bộ đếm dưới đây.
-
-### 9.4.1 Độ phân giải và Giới hạn đo của Timer
-
-Độ phân giải thời gian của phép đo ($\Delta t$) là khoảng thời gian tương ứng với $1$ bước đếm của thanh ghi CNT:
-
-$$\Delta t = \frac{1}{f_{\text{CNT}}} = \frac{PSC + 1}{F_{\text{TIMCLK}}}$$
-
-Ví dụ với TIM3 trên bus APB1 ($F_{\text{TIMCLK}} = 84\text{ MHz}$): Nếu cấu hình $PSC = 83$: Tần số đếm $f_{\text{CNT}} = \frac{84\text{ MHz}}{83 + 1} = 1\text{ MHz} \rightarrow \Delta t = 1\ \mu\text{s}$.
-
-Với bộ đếm 16-bit ($ARR = 0xFFFF = 65535$), khoảng thời gian dài nhất đo được mà không bị tràn bộ đếm là:
-
-$$T_{\text{max}} = 65535 \times 1\ \mu\text{s} \approx 65{,}5\text{ ms} \quad (f_{\text{min}} \approx 15{,}26\text{ Hz})$$
-
-Muốn đo xung có chu kỳ dài hơn, tăng $PSC$ hoặc đếm thêm số lần tràn bộ đếm.
-
-### 9.4.2 Thuật toán tính Tần số và Độ rộng xung
-
-#### 1. Đo chu kỳ và Tần số tín hiệu (Đo giữa 2 sườn lên liên tiếp)
-
-Cấu hình kênh Input Capture bắt sườn lên (Rising Edge):
-- Sườn lên thứ 1 xuất hiện tại mốc thời gian: $t_1 = CCRx_1$.
-- Sườn lên thứ 2 xuất hiện tại mốc thời gian: $t_2 = CCRx_2$.
-
-Khoảng thời gian của một chu kỳ tín hiệu ($T_x$) tính bằng số bước đếm chênh lệch $\Delta \mathrm{Ticks}$:
-
-$$\Delta \mathrm{Ticks} = \begin{cases} t_2 - t_1, & t_2 \ge t_1 \\ (ARR + 1 - t_1) + t_2, & t_2 < t_1 \end{cases}$$
-
-*(Trong đó: trường hợp $t_2 \ge t_1$ là không tràn bộ đếm; trường hợp $t_2 < t_1$ là bộ đếm tràn 1 lần).*
-
-> [!TIP] **Mẹo tính hiệu hai lần chụp khi bộ đếm tràn bằng phép trừ số nguyên không dấu**
-> Khi lưu hai mốc chụp bằng kiểu số nguyên không dấu 16-bit (`uint16_t`) và để Timer đếm tự do đến 0xFFFF (`ARR = 0xFFFF`), chương trình chỉ cần thực hiện phép trừ trực tiếp hai số:
-> ```c
-> uint16_t delta_ticks = (uint16_t)(t2 - t1);
-> ```
-> Phép trừ số nguyên không dấu tự xử lý việc bộ đếm tràn một lần giữa hai mốc. Ví dụ: $t_1 = 65000$, $t_2 = 100$ (bộ đếm đã tràn qua 65535 về 0):
-> 
-> $$t_2 - t_1 = 100 - 65000 + 65536 = 636 \quad (\text{ticks})$$
-> 
-> Kết quả đúng bằng 636 bước đếm mà không cần dùng lệnh điều kiện `if (t2 < t1)`.
-> 
-> **Điều kiện áp dụng:** Cách tính này chỉ đúng khi bộ đếm tràn tối đa một lần giữa hai mốc chụp. Nếu tín hiệu có chu kỳ quá dài khiến Timer tràn từ hai lần trở lên thì kết quả sẽ sai, khi đó cần tăng hệ số chia PSC hoặc bật ngắt tràn để tích lũy thêm số lần tràn.
-
-Từ đó, chu kỳ và tần số thực tế của tín hiệu ngõ vào:
-
-$$T_x = \Delta \mathrm{Ticks} \times \Delta t = \frac{\Delta \mathrm{Ticks} \times (PSC + 1)}{F_{\text{TIMCLK}}}$$
-
-$$f_x = \frac{1}{T_x} = \frac{F_{\text{TIMCLK}}}{\Delta \mathrm{Ticks} \times (PSC + 1)}$$
-
-#### 2. Đo độ rộng xung dương ($T_{\text{on}}$) và Hệ số đầy (Duty Cycle)
-
-- Sườn lên xuất hiện: Lưu mốc $t_{\text{rise}} = CCRx$, cấu hình kênh đổi sang bắt Sườn xuống.
-- Sườn xuống xuất hiện: Lưu mốc $t_{\text{fall}} = CCRx$, cấu hình kênh đổi lại bắt Sườn lên.
-
-Số bước đếm ứng với mức cao (trong mã nguồn C ép kiểu `(uint16_t)(t_fall - t_rise)`):
-
-$$\Delta \mathrm{Ticks}_{\text{high}} = t_{\text{fall}} - t_{\text{rise}}$$
-
-$$T_{\text{on}} = \Delta \mathrm{Ticks}_{\text{high}} \times \Delta t$$
-
-$$\mathrm{Duty\ Cycle\ (\%)} = \frac{T_{\text{on}}}{T_x} \times 100\% = \frac{\Delta \mathrm{Ticks}_{\text{high}}}{\Delta \mathrm{Ticks}_{\text{period}}} \times 100\%$$
-
-### 9.4.3 Sai số lượng tử hóa và phạm vi đo
-
-Mỗi mốc chụp có sai số tối đa một bước đếm. Vì vậy hiệu hai mốc sai lệch khoảng một bước đếm và sai số tương đối của phép đo tần số xấp xỉ:
-
-$$\varepsilon \approx \frac{1}{\Delta\text{Ticks}}$$
-
-Bảng 9.1 – Sai số khi đo tần số với $f_{\text{CNT}} = 1\text{ MHz}$ ($PSC = 83$)
-
-| Tần số vào | $\Delta\text{Ticks}$ | Sai số tương đối |
-|:---|:---|:---|
-| $100\text{ Hz}$ | $10{,}000$ | khoảng $0{,}01\%$ |
-| $1\text{ kHz}$ | $1{,}000$ | khoảng $0{,}1\%$ |
-| $10\text{ kHz}$ | $100$ | khoảng $1\%$ |
-| $100\text{ kHz}$ | $10$ | khoảng $10\%$ |
-
-**Cách chọn cấu hình:**
-- **Tần số thấp (dưới $15\text{ Hz}$ ở $PSC = 83$):** tăng $PSC$ để $\Delta\text{Ticks} < 65{,}536$.
-- **Tần số cao (từ khoảng $10\text{ kHz}$):** giảm $PSC$ (ví dụ $PSC = 0$ cho $84\text{ MHz}$) hoặc dùng bộ chia ngõ vào ICxPSC, hoặc dùng chế độ đếm xung ngoài (mục 7.8, Chương 7) rồi lấy số xung trong một khoảng thời gian cố định.
-
----
-
-## 9.5 Chế độ đo xung nâng cao: PWM Input Mode
-
-Cách đo bằng cách đổi sườn trong hàm ngắt ở mục trên có thể bỏ lỡ xung nếu xung quá hẹp hoặc tần số cao, vì CPU vào ngắt không kịp hoặc bị trễ thời điểm đảo bit cực tính `CCxP`.
-
-STM32F4 có sẵn chế độ PWM Input Mode để đo tần số và duty hoàn toàn bằng phần cứng. Chế độ này chỉ dùng đúng 1 chân tín hiệu ngõ vào vật lý nhưng liên kết tự động tới 2 kênh Capture bên trong: một kênh đo chu kỳ, một kênh đo độ rộng xung.
-
-```text
-                    SƠ ĐỒ PHẦN CỨNG CHẾ ĐỘ PWM INPUT MODE
-
-      Chân vật lý TI1 (Ví dụ: PC6 - TIM3_CH1)
-         │
-         ├───► TI1FP1 (Sườn Lên)   ──► Kênh IC1 (Direct)   ──► Latch CCR1 (Lưu Chu kỳ Period)
-         │        │
-         │        └───► Trigger Reset ──► Slave Mode Controller ──► Reset CNT = 0
-         │
-         └───► TI1FP2 (Sườn Xuống) ──► Kênh IC2 (Indirect) ──► Latch CCR2 (Lưu Độ rộng Ton)
-```
-
-### 9.5.1 Nguyên lý ánh xạ kép trên một chân vật lý (TI1FP1 & TI1FP2)
-
-Tín hiệu xung từ duy nhất 1 chân vật lý (ví dụ chân `TIMx_CH1`) được nối thông qua mạch phân nhánh nội bộ tới cả hai kênh đo đạc:
-- **Kênh IC1 (Kênh trực tiếp - Direct):** Cấu hình bắt Sườn lên (Rising Edge).
-- **Kênh IC2 (Kênh gián tiếp - Indirect):** Cấu hình bắt Sườn xuống (Falling Edge).
-
-Tín hiệu sườn lên TI1FP1 đồng thời là nguồn kích cho bộ điều khiển tớ (Slave Mode Controller): chọn `TS = 101b` (TI1FP1) và Reset Mode (`SMS = 100b`):
-- Mỗi khi xuất hiện sườn lên, bộ đếm `TIMx_CNT` tự động bị phần cứng xóa ngay lập tức về 0.
-
-**Kết quả đo đạc tức thời:**
-- Tại sườn xuống: Thanh ghi `TIMx_CCR2` tự động chốt giá trị của CNT $\rightarrow$ CCR2 chứa đúng số tick của thời gian xung cao $T_{\text{on}}$.
-- Tại sườn lên tiếp theo: Thanh ghi `TIMx_CCR1` chốt giá trị của CNT ngay trước khi bộ đếm bị reset về 0 $\rightarrow$ CCR1 chứa đúng số tick của toàn bộ chu kỳ $T_{\text{period}}$.
-
-**Công thức giải mã không cần CPU tính hiệu số:**
-
-- **Chu kỳ xung ($T$, đơn vị giây):**
-  $$T = \frac{CCR1 \times (PSC + 1)}{F_{\text{TIMCLK}}}$$
-
-- **Tần số tín hiệu ($f$, đơn vị Hz):**
-  $$f = \frac{F_{\text{TIMCLK}}}{CCR1 \times (PSC + 1)}$$
-
-- **Hệ số đầy ($D$, Duty Cycle tính theo %):**
-  $$D = \frac{CCR2}{CCR1} \times 100\%$$
-
-**Giới hạn của chế độ PWM Input:**
-- Chỉ dùng được với hai kênh CH1 và CH2 của Timer (tín hiệu vào ở TI1 hoặc TI2).
-- Giá trị CCR1, CCR2 chỉ hợp lệ sau khi đã đo xong một chu kỳ đầy đủ.
-- Khoảng đo và sai số tuân theo mục 9.4.3.
+Trên cặp kênh `CH1`/`CH2` (ví dụ chân vật lý `PC6` = `TIM3_CH1` = `TI1`, Hình 9.5):
+- **Kênh IC1 (`CC1S = 01b` – `DIRECTTI`):** Nhận trực tiếp `TI1FP1`, cấu hình bắt **sườn lên** (`Rising Edge`).
+- **Kênh IC2 (`CC2S = 10b` – `INDIRECTTI`):** Nhận chéo cùng tín hiệu từ chân `TI1` qua nhánh `TI1FP2`, cấu hình bắt **sườn xuống** (`Falling Edge`).
 
 <div align="center">
 
-![fig_162_pwm_input_timing.png](assets/ch09/fig_162_pwm_input_timing.png)
+![Sơ đồ khối ánh xạ kép trên 1 chân vật lý trong chế độ PWM Input Mode](assets/ch09/fig_09_pwm_input_mode_block.png)
 
-*Hình 9.4 – Giản đồ thời gian đo chu kỳ và độ rộng xung trong chế độ PWM Input Mode [RM0090, Figure 162].*
+*Hình 9.5 – Sơ đồ khối ánh xạ kép trên một chân vật lý `PC6` (`TIM3_CH1`) trong chế độ **PWM Input Mode** (`IC1 Direct` chốt chu kỳ, `IC2 Indirect` chốt độ rộng `T_HIGH`, `Slave Reset` tự xóa `CNT`).*
 
 </div>
 
----
+### 9.4.2 Cấu hình Slave Reset Mode
 
-## 9.6 Chế độ Giao tiếp Bộ mã hóa quay (Encoder Interface Mode)
+Đồng thời, nhánh sườn lên `TI1FP1` được nối tới **Slave Mode Controller** (`TIMx_SMCR`):
+- Chọn nguồn kích **`TS[2:0] = 101b`** (`TI1FP1`).
+- Chọn chế độ **`SMS[2:0] = 100b`** (**Reset Mode**).
 
-Trong các hệ thống cơ điện tử và robot công nghiệp, động cơ DC thường gắn kèm bộ mã hóa quay quang học hoặc từ tính (Incremental Optical / Magnetic Encoder) để phản hồi vị trí và vận tốc quay. Bộ mã hóa xuất ra 2 kênh tín hiệu sóng vuông lệch pha nhau $90^\circ$, thường gọi là Kênh A (Phase A - TI1) và Kênh B (Phase B - TI2).
-
-```text
-           DẠNG SÓNG CẦU PHƯƠNG CỦA ENCODER (QUADRATURE ENCODER SIGNALS)
-
-QUAY THUẬN (Phase A dẫn trước Phase B):
-TI1 (Ch A): ───┌──────┐      ┌──────┐      ┌──────┐
-               │      │      │      │      │      │
-            ───┘      └──────┘      └──────┘      └──────
-TI2 (Ch B): ──────┌──────┐      ┌──────┐      ┌──────┐
-                  │      │      │      │      │      │
-            ──────┘      └──────┘      └──────┘      └───
-Bộ đếm CNT:  0 ──► 1 ──► 2 ──► 3 ──► 4 ──► 5 ──► 6  (ĐẾM TIẾN - UP-COUNTING)
-
-QUAY NGHỊCH (Phase B dẫn trước Phase A):
-TI1 (Ch A): ──────┌──────┐      ┌──────┐      ┌──────┐
-                  │      │      │      │      │      │
-            ──────┘      └──────┘      └──────┘      └───
-TI2 (Ch B): ───┌──────┐      ┌──────┐      ┌──────┐
-               │      │      │      │      │      │
-            ───┘      └──────┘      └──────┘      └──────
-Bộ đếm CNT:  6 ──► 5 ──► 4 ──► 3 ──► 2 ──► 1 ──► 0  (ĐẾM LÙI - DOWN-COUNTING)
-```
-
-### 9.6.1 Nguyên lý xác định chiều quay và đếm xung phần cứng
-
-Mạch logic bên trong Timer liên tục giám sát mức logic của kênh này tại thời điểm xuất hiện sườn của kênh kia để tự động quyết định chiều đếm của thanh ghi `TIMx_CNT`:
-- **Khi Kênh A có sườn lên:** Nếu Kênh B đang ở mức Thấp ($0$) $\rightarrow$ Chiều thuận $\rightarrow$ Đếm tiến (Up). Nếu Kênh B đang ở mức Cao ($1$) $\rightarrow$ Chiều nghịch $\rightarrow$ Đếm lùi (Down).
-
-Ở Encoder Mode, Timer tự giải mã chiều quay và tự cộng hoặc trừ vào CNT, do đó CPU không phải xử lý ngắt cho từng xung. Timer vẫn có thể đếm sai nếu tần số xung vượt quá tần số tối đa mà Timer hỗ trợ hoặc nếu tín hiệu bị nhiễu. Khi đó cần kích hoạt bộ lọc số ICxF và kéo chân Phase A, Phase B bằng điện trở kéo thích hợp.
+Tại mỗi sườn lên mới của tín hiệu vào, phần cứng **chốt `CNT → CCR1`** (chu kỳ `T`) ngay trước khi tự động đưa **`TIMx_CNT = 0`**; đến sườn xuống tiếp theo, kênh 2 **chốt `CNT → CCR2`** (độ rộng mức cao `T_HIGH`) (Hình 9.6).
 
 <div align="center">
 
-![fig_168_encoder_mode.png](assets/ch09/fig_168_encoder_mode.png)
+![Giản đồ thời gian chế độ PWM Input Mode theo RM0090 Figure 162](assets/ch09/fig_162_pwm_input_timing.png)
 
-*Hình 9.5 – Nguyên lý đếm xung và tự động đảo hướng đếm trong chế độ Encoder Interface Mode [RM0090, Figure 168].*
+*Hình 9.6 – Giản đồ thời gian đo đồng thời chu kỳ (`CCR1`) và độ rộng xung (`CCR2`) trong chế độ PWM Input Mode (Nguồn: RM0090 Rev 21, Figure 162).*
 
 </div>
 
-### 9.6.2 Ba chế độ giải mã: X2 (TI1), X2 (TI2) và X4 (TI1 và TI2)
+### 9.4.3 Đo chu kỳ và độ rộng xung cùng 4 điều kiện an toàn
 
-Hệ thống cho phép lựa chọn 3 chế độ giải mã thông qua các bit `SMS[2:0]` trong thanh ghi `TIMx_SMCR`:
+Nhờ `CNT` tự reset về `0` ở đầu mỗi chu kỳ, CPU không cần lưu mốc trước và không cần phép trừ modulo:
 
-| Chế độ Encoder | Cấu hình bit SMS[2:0] | Sườn xung được đếm | Hệ số nhân độ phân giải | Đánh giá kỹ thuật |
-|:---|:---|:---|:---|:---|
-| **Encoder Mode 1** | `001` | Chỉ đếm trên các sườn của tín hiệu TI1 (dựa vào mức logic của TI2). | $\times 2$ | Bỏ qua sườn của TI2, độ phân giải trung bình. |
-| **Encoder Mode 2** | `010` | Chỉ đếm trên các sườn của tín hiệu TI2 (dựa vào mức logic của TI1). | $\times 2$ | Bỏ qua sườn của TI1, độ phân giải trung bình. |
-| **Encoder Mode 3** | `011` | Đếm trên cả sườn lên và sườn xuống của hai tín hiệu TI1 và TI2. | $\times 4$ | Độ phân giải cao nhất, được dùng phổ biến nhất. |
+$$
+T = \frac{\text{CCR1} \times (\text{PSC} + 1)}{F_{\text{TIMCLK}}}, \qquad f = \frac{F_{\text{TIMCLK}}}{\text{CCR1} \times (\text{PSC} + 1)}, \qquad D\ (\%) = \frac{\text{CCR2}}{\text{CCR1}} \times 100\%
+$$
 
-### 9.6.3 Công thức tính Vận tốc quay (RPM) và Góc quay vị trí
+**Bốn điều kiện an toàn bắt buộc khi triển khai PWM Input Mode:**
+1. **Chỉ dùng cặp `CH1`/`CH2` (`TI1` hoặc `TI2`):** `TIMx_SMCR` chỉ hỗ trợ `TI1FP1` và `TI2FP2` làm nguồn Trigger Reset, không áp dụng được cho `CH3`/`CH4`.
+2. **Chỉ sử dụng kết quả sau khi hoàn thành tối thiểu một chu kỳ đầy đủ:** Giá trị `CCR1`/`CCR2` ở cạnh lên đầu tiên chưa phản ánh chu kỳ thực.
+3. **Luôn kiểm tra `CCR1 > 0` trước khi thực hiện phép chia** để tránh lỗi chia cho `0`.
+4. **Cần cơ chế Timeout khi tín hiệu vào bị mất (đứng yên ở mức `0` hoặc `1`):** Khi không còn cạnh lên, ngắt `CC1` sẽ ngừng xảy ra và các biến đo cũ bị giữ nguyên; cần kiểm tra quá thời gian chờ (`HAL_GetTick()`) để đặt lại `f = 0`, `Duty = 0%` hoặc `100%`.
 
-Gọi $PPR$ (Pulses Per Revolution) là số xung danh định trên một vòng quay của Encoder:
-- **Góc quay vị trí hiện tại ($\theta$):** Ở chế độ đếm $\times 4$, tổng số xung trên $1$ vòng trục quay là: $N_{\text{rev}} = 4 \times PPR$.
+### 9.4.4 So sánh với phương pháp đổi sườn bằng phần mềm
 
-$$\theta (^\circ) = \frac{CNT}{4 \times PPR} \times 360^\circ$$
+| Tiêu chí | Đổi cực tính `CCxP` trong ISR (Mục 9.3.4) | PWM Input Mode (Mục 9.4) |
+| :--- | :--- | :--- |
+| **Số kênh Timer tiêu thụ** | `1` kênh (bất kỳ `CH1–CH4`) | **`2` kênh** (`CH1` và `CH2`, nhưng chỉ dùng `1` chân vật lý) |
+| **Can thiệp của CPU** | Phải vào ISR ở **cả hai sườn** và đảo bit `CCxP` | Chỉ cần đọc `CCR1`, `CCR2` một lần mỗi chu kỳ (tại sườn lên) |
+| **Khả năng đo xung hẹp** | Dễ bỏ lỡ sườn xuống nếu độ rộng xung ngắn hơn độ trễ ISR | **Tốt hơn nhiều** vì hai kênh chốt độc lập bằng phần cứng |
+| **Phạm vi học phần** | **Kiến thức bắt buộc** (Buổi 11) | **Kiến thức mở rộng** (tự đọc / Bài 9C) |
 
-- **Vận tốc góc của động cơ ($RPM$ - Vòng/Phút):** Sử dụng một bộ định thời phụ (như SysTick hoặc Basic Timer TIM6) tạo chu kỳ lấy mẫu cố định $T_s$ (ví dụ $T_s = 50\text{ ms} = 0.05\text{ s}$):
-  1. Đọc số xung đếm được trong khoảng $T_s$: $\Delta \mathrm{Count} = CNT_{\text{new}} - CNT_{\text{old}}$.
-  2. Reset $CNT = 0$ hoặc cập nhật $CNT_{\text{old}} = CNT_{\text{new}}$.
-
-- **Vận tốc theo vòng/giây ($v_{\text{rps}}$):**
-  $$v_{\text{rps}} = \frac{\Delta \mathrm{Count}}{(4 \times PPR) \times T_s}$$
-
-- **Vận tốc theo vòng/phút ($\mathrm{RPM}$):**
-  $$\mathrm{RPM} = \frac{\Delta \mathrm{Count} \times 60}{(4 \times PPR) \times T_s}$$
+*Bảng 9.6 – So sánh phương pháp đo PWM bằng đổi cực tính phần mềm và chế độ PWM Input Mode.*
 
 ---
 
-## 9.7 Hệ thống thanh ghi điều khiển khối Capture/Compare theo RM0090
+## 9.5 Các thanh ghi điều khiển Input Capture
 
-Để lập trình bằng thanh ghi CMSIS, cần nắm sơ đồ bit của các thanh ghi quản lý khối CCU:
+Các thanh ghi khối Time-Base (`TIMx_CR1`, `TIMx_PSC`, `TIMx_ARR`, `TIMx_CNT`, `TIMx_EGR`) đã được phân tích chi tiết ở Chương 7; các bit nhánh Output (`OCxM`, `OCxPE`, `OCxFE`) đã học ở Chương 8. Bảng 9.7 tổng hợp gọn **đúng các thanh ghi và trường bit phục vụ Input Capture** theo **RM0090 Rev 21 (Chapter 18)**:
 
-```text
-            BẢN ĐỒ THANH GHI QUẢN LÝ KHỐI CAPTURE/COMPARE TRÊN STM32F4
-┌──────────────────┬──────────────────────────────────────────────────────────────────┐
-│ Tên thanh ghi    │ Chức năng quản lý chính                                          │
-├──────────────────┼──────────────────────────────────────────────────────────────────┤
-│ TIMx_CR1         │ Bật bộ đếm (CEN), chế độ 1 xung (OPM), bộ chia tần số lọc (CKD)  │
-│ TIMx_SMCR        │ Chọn chế độ Slave (SMS), chọn nguồn kích hoạt Trigger (TS)       │
-│ TIMx_DIER        │ Bật ngắt Capture/Compare (CC1IE..CC4IE), ngắt tràn (UIE)         │
-│ TIMx_SR          │ Chứa cờ ngắt Capture (CC1IF..CC4IF) và cờ Overcapture (CC1OF)    │
-│ TIMx_CCMR1       │ Cấu hình chế độ Input/Output cho Kênh 1 và Kênh 2                │
-│ TIMx_CCMR2       │ Cấu hình chế độ Input/Output cho Kênh 3 và Kênh 4                │
-│ TIMx_CCER        │ Bật kênh xuất/nhập (CCxE), chọn cực tính sườn kích hoạt (CCxP)   │
-│ TIMx_CCR1..CCR4  │ Chứa giá trị so sánh (Output) hoặc mốc thời gian chốt (Input)    │
-└──────────────────┴──────────────────────────────────────────────────────────────────┘
-```
+| Thanh ghi | Các bit / trường cốt lõi cho Input Capture | Chức năng phần cứng |
+| :--- | :--- | :--- |
+| **`TIMx_CR1`** | `CEN`, `CKD[1:0]` | Bật bộ đếm (`CEN`); đặt hệ số chia `CKD` tạo xung `f_DTS` cho bộ lọc số |
+| **`TIMx_PSC` / `ARR` / `CNT`** | `PSC[15:0]`, `ARR`, `CNT` | Đặt bước thời gian `Δt` (`PSC = 83 → 1 µs`), giới hạn tràn (`0xFFFF`) và bộ đếm |
+| **`TIMx_CCMR1`** *(CH1–CH2)* | `CC1S[1:0]`, `IC1PSC[1:0]`, `IC1F[3:0]` | Chọn hướng ngõ vào (`01` Direct, `10` Indirect), bộ chia sự kiện và bộ lọc số |
+| **`TIMx_CCER`** | `CC1E`, `CC1P`, `CC1NP` | Bật mạch chốt kênh (`CC1E = 1`) và chọn sườn kích hoạt (`↑`, `↓`, `↑↓`) |
+| **`TIMx_CCR1`** *(..`CCR4`)* | `CCR1` (`16-bit` hoặc `32-bit`) | Lưu giá trị `TIMx_CNT` phần cứng chốt tại sườn hợp lệ; đọc để tự xóa `CC1IF` |
+| **`TIMx_SR`** | `CC1IF`, `CC1OF`, `UIF` | Cờ sự kiện Capture (`CC1IF`), cờ mất mẫu Overcapture (`CC1OF`), cờ tràn (`UIF`) |
+| **`TIMx_DIER`** | `CC1IE`, `UIE` | Cho phép gửi yêu cầu ngắt Capture (`CC1IE`) và ngắt tràn (`UIE`) tới NVIC |
+| **`TIMx_SMCR`** *(Mở rộng)* | `TS[2:0]`, `SMS[2:0]` | Chỉ dùng khi cấu hình **PWM Input Mode** (`TS = 101b`, `SMS = 100b`) |
 
-### 9.7.1 Thanh ghi điều khiển chế độ kênh TIMx_CCMR1 (Capture/Compare Mode Register 1)
+*Bảng 9.7 – Hệ thống thanh ghi cốt lõi điều khiển chế độ Input Capture trên General-Purpose Timer (`TIM2–TIM5`).*
 
-Thanh ghi này có cấu trúc phân nhánh đặc biệt: các bit từ 0 đến 7 quản lý Kênh 1, các bit từ 8 đến 15 quản lý Kênh 2. Định nghĩa chức năng của các bit phụ thuộc vào 2 bit lựa chọn hướng `CCxS[1:0]`:
+### 9.5.1 `TIMx_CCMR1` (Chế độ Input Capture)
+Khi cấu hình Kênh 1 làm ngõ vào (`CC1S[1:0] ≠ 00b`), 8 bit thấp `[7:0]` của `TIMx_CCMR1` mang ý nghĩa Input Capture:
+- `Bits [1:0] – CC1S`: `01b` chọn `TI1` (**Direct**); `10b` chọn `TI2` (**Indirect**); `11b` chọn `TRC`.
+- `Bits [3:2] – IC1PSC`: `00b` (`÷1`), `01b` (`÷2`), `10b` (`÷4`), `11b` (`÷8`).
+- `Bits [7:4] – IC1F`: Chọn tần số lấy mẫu và số mẫu `N` của bộ lọc số (theo bảng RM0090 Mục 18.4.7). *(8 bit `[15:8]` tương ứng Kênh 2; `TIMx_CCMR2` tương ứng Kênh 3 và Kênh 4).*
 
-**Khi kênh hoạt động ở chế độ OUTPUT (`CC1S[1:0] = 00`):**
-- **`OC1M[2:0]` (Bits 6:4):** Chọn chế độ Output Compare trong 8 chế độ của trường 3 bit OCxM (trong đó PWM1 và PWM2 đã học ở Chương 08).
-- **`OC1PE` (Bit 3):** Bật bộ đệm Preload cho thanh ghi CCR1 (1: Bật Preload, giá trị mới chỉ cập nhật tại sự kiện Update tiếp theo; 0: Tắt đệm, giá trị ghi vào có hiệu lực tức thì).
-- **`OC1FE` (Bit 2):** Fast Enable (Tăng tốc độ phản hồi xung PWM).
+### 9.5.2 `TIMx_CCER`
+- `Bit 0 – CC1E`: `1` cho phép chốt giá trị `CNT → CCR1` khi có sự kiện; `0` khóa kênh.
+- `Bit 1 – CC1P` và `Bit 3 – CC1NP`: chọn sườn bắt theo Bảng 9.3 (`00` = Rising, `01` = Falling, `11` = Both Edges trên `TIM2–TIM5`; kiểm tra đúng mục thanh ghi `CCER` trong RM0090 khi dùng nhóm Timer khác).
 
-**Khi kênh hoạt động ở chế độ INPUT (`CC1S[1:0] != 00`):**
-- **`CC1S[1:0]` (Bits 1:0):** Chọn hướng và ngõ vào:
-  - `01`: Kênh cấu hình ngõ vào Direct (Tín hiệu lấy trực tiếp từ TI1).
-  - `10`: Kênh cấu hình ngõ vào Indirect (Tín hiệu lấy chéo từ chân TI2).
-  - `11`: Kênh lấy tín hiệu từ khối TRC.
-- **`IC1PSC[1:0]` (Bits 3:2):** Bộ chia tần số ngõ vào (`00`: Chia 1, `01`: Chia 2, `10`: Chia 4, `11`: Chia 8).
-- **`IC1F[3:0]` (Bits 7:4):** Cấu hình tần số lấy mẫu và bộ lọc số chống nhiễu (Digital Filter).
+### 9.5.3 `TIMx_CCRx`
+Thanh ghi nhận bản sao của `TIMx_CNT` tại mỗi sự kiện Capture hợp lệ. Trong lập trình Input Capture, phần mềm đọc `TIMx->CCR1` để lấy mốc thời gian và đồng thời xóa cờ `CC1IF`.
 
-### 9.7.2 Thanh ghi cho phép và chọn cực tính TIMx_CCER (Capture/Compare Enable Register)
+### 9.5.4 `TIMx_SR` và `TIMx_DIER`
+- Trong `TIMx_SR`: kiểm tra `CC1OF` trước hoặc đồng thời với `CC1IF`; xóa `CC1OF` và `UIF` theo cơ chế `rc_w0` (ghi `0` vào bit cần xóa, ghi `1` vào các bit còn lại: `TIM3->SR = ~TIM_SR_CC1OF;`, **không dùng `|=`**).
+- Trong `TIMx_DIER`: đặt `CC1IE = 1` để bật ngắt Capture Kênh 1; đặt thêm `UIE = 1` nếu cần đếm nhiều lần tràn bộ đếm.
 
-- **`CC1E` (Bit 0):** Cho phép kích hoạt kênh 1.
-  - Chế độ Output: 1 = Xuất tín hiệu ra chân GPIO; 0 = Tắt chân.
-  - Chế độ Input: 1 = Bật mạch chốt dữ liệu từ chân vào CCR1; 0 = Khóa mạch chốt.
-- **`CC1P` (Bit 1) & `CC1NP` (Bit 3):** Cấu hình cực tính sườn kích hoạt:
-  - `CC1NP = 0, CC1P = 0`: Kích hoạt sườn lên (Rising Edge).
-  - `CC1NP = 0, CC1P = 1`: Kích hoạt sườn xuống (Falling Edge).
-  - `CC1NP = 1, CC1P = 1`: Kích hoạt cả hai sườn (Both Edges).
+### 9.5.5 Cấu hình liên quan `TIMx_SMCR` *(chỉ dùng cho PWM Input Mode)*
+Đặt `TS[2:0] = 101b` (`TI1FP1`) và `SMS[2:0] = 100b` (`Reset Mode`) để mỗi sườn lên trên `TI1` tự động đưa `TIMx_CNT = 0`.
 
 ---
 
-## 9.8 Lập trình bằng thanh ghi (CMSIS) và bằng HAL
+## 9.6 Lập trình Input Capture
 
-Mục này trình bày cấu hình khối CCU bằng thanh ghi CMSIS và bằng các hàm HAL. Các ví dụ dùng chân `PC6` (`TIM3_CH1`) làm ngõ vào, vì `PA6` đã nối với LED D1 trên kit F4VE.
+Để sinh viên so sánh trực tiếp thao tác thanh ghi và thư viện HAL mà không phải đổi bài toán, cả hai mục `9.6.1` và `9.6.2` cùng giải **một bài toán chuẩn duy nhất**:
+- **Bài toán:** Cấu hình **`TIM3_CH1` trên chân `PC6` (`AF2`)** đo tần số một tín hiệu vuông đầu vào bắt sườn lên.
+- **Lý do chọn `PC6` trên Kit F4VE:** Không dùng `PA6` vì `PA6` đã nối sẵn LED D1 trên bo mạch; chân `PC6` trống trên header và hỗ trợ `TIM3_CH1` (`AF2`).
+- **Điều kiện xung nhịp:** Hệ thống đã cấu hình `SystemClock_Config()` chuẩn (`HCLK = 168 MHz`, `PCLK1 = 42 MHz`, `TIM3 TIMCLK = 84 MHz`). Đặt `PSC = 83` (`1 MHz`, `1 µs/tick`) và `ARR = 65 535` (`0xFFFF`).
 
-### 9.8.1 Input Capture đo tần số bằng thanh ghi CMSIS
+### 9.6.1 Cấu hình bằng CMSIS (Thanh ghi trực tiếp)
 
-**Mục tiêu:** Cấu hình chân `PC6` (`TIM3_CH1`) ở chế độ Input Capture, bắt sườn lên để đo tần số xung ngoài. Xung nhịp Timer $F_{\text{TIMCLK}} = 84\text{ MHz}$, mỗi bước đếm $1\ \mu\text{s}$.
+Đoạn mã dưới đây tách sạch phần ghi nhận mẫu trong `TIM3_IRQHandler()` khỏi phần tính tần số/hiển thị trong `main()`, xử lý rõ trạng thái **Overcapture (`CC1OF`)** bằng cờ lỗi (không xóa im lặng như chưa có lỗi) và đặt cờ `g_ic_data_ready` khi có mẫu hợp lệ mới:
 
 ```c
 #include "stm32f4xx.h"
+#include <stdint.h>
 
-volatile uint32_t gu32_PeriodTicks = 0;
-volatile uint32_t gu32_FrequencyHz = 0;
-volatile uint8_t  gu8_IsFirstCaptured = 0;
-volatile uint16_t gu16_LastCaptureVal = 0;
+/* Biến trao đổi giữa ISR và main() */
+static volatile uint16_t g_last_capture   = 0U;
+static volatile uint16_t g_period_ticks   = 0U;
+static volatile uint8_t  g_has_first_edge = 0U;
+static volatile uint8_t  g_ic_data_ready  = 0U;
+static volatile uint8_t  g_overcap_error  = 0U;
 
-/**
- * @brief Khởi tạo TIM3 Channel 1 chế độ Input Capture bằng thanh ghi (chân PC6)
- */
-void TIM3_InputCapture_BareMetal_Init(void) {
-    /* 1. Cấp xung nhịp cho GPIOC và TIM3 */
+/* Giả định SystemClock_Config() đã chạy xong -> TIM3 nhận TIMCLK = 84 MHz */
+void TIM3_IC_CMSIS_Init(void) {
+    /* 1. Bật clock GPIOC (AHB1) và TIM3 (APB1) */
     RCC->AHB1ENR |= RCC_AHB1ENR_GPIOCEN;
     RCC->APB1ENR |= RCC_APB1ENR_TIM3EN;
+    (void)RCC->APB1ENR;
 
-    /* 2. Cấu hình PC6: Alternate Function AF2 (TIM3_CH1), không kéo */
-    GPIOC->MODER &= ~(3U << (6 * 2));
-    GPIOC->MODER |=  (2U << (6 * 2)); // 10b: Alternate Function
-    GPIOC->PUPDR &= ~(3U << (6 * 2)); // Không kéo lên/xuống
-    GPIOC->AFR[0] &= ~(0xFU << (6 * 4));
-    GPIOC->AFR[0] |=  (2U << (6 * 4)); // AF2
+    /* 2. Cấu hình PC6: Alternate Function (10b), No-pull, AF2 (TIM3_CH1) */
+    GPIOC->MODER  = (GPIOC->MODER  & ~(3UL << (6U * 2U))) | (2UL << (6U * 2U));
+    GPIOC->PUPDR &= ~(3UL << (6U * 2U));
+    GPIOC->AFR[0] = (GPIOC->AFR[0] & ~(0xFUL << (6U * 4U))) | (2UL << (6U * 4U));
 
-    /* 3. Khối Time-Base: 84 MHz / (83 + 1) = 1 MHz (1 tick = 1 us) */
-    TIM3->PSC = 83;
-    TIM3->ARR = 0xFFFF; // Đếm tối đa 16-bit rồi tràn
+    /* 3. Khối Time-Base: 84 MHz / (83 + 1) = 1 MHz (1 us/tick), ARR = 0xFFFF */
+    TIM3->CR1 = 0U;                                /* CKD = 00 -> f_DTS = f_CK_INT */
+    TIM3->PSC = 83U;
+    TIM3->ARR = 0xFFFFU;
 
-    /* 4. Kênh 1 là ngõ vào TI1; bộ lọc IC1F = 0011b; không chia tần (IC1PSC = 00) */
-    TIM3->CCMR1 &= ~(TIM_CCMR1_CC1S | TIM_CCMR1_IC1F | TIM_CCMR1_IC1PSC);
-    TIM3->CCMR1 |= (1U << TIM_CCMR1_CC1S_Pos); // CC1S = 01
-    TIM3->CCMR1 |= (3U << TIM_CCMR1_IC1F_Pos); // IC1F = 0011: f_SAMPLING = f_CK_INT, N = 8 (khoảng 95 ns)
+    /* 4. Kênh 1 Input: CC1S = 01b (Direct TI1), IC1PSC = 00b (/1),
+     *    IC1F = 0011b (RM0090: f_sampling = f_CK_INT, N = 8 mẫu liên tiếp) */
+    TIM3->CCMR1 &= ~(TIM_CCMR1_CC1S | TIM_CCMR1_IC1PSC | TIM_CCMR1_IC1F);
+    TIM3->CCMR1 |=  (1UL << TIM_CCMR1_CC1S_Pos) | (3UL << TIM_CCMR1_IC1F_Pos);
 
-    /* 5. Bắt sườn lên (CC1P = 0, CC1NP = 0) và bật kênh */
+    /* 5. Chọn sườn lên (CC1NP=0, CC1P=0) và bật mạch chốt Kênh 1 (CC1E=1) */
     TIM3->CCER &= ~(TIM_CCER_CC1P | TIM_CCER_CC1NP);
-    TIM3->CCER |= TIM_CCER_CC1E;
+    TIM3->CCER |=  TIM_CCER_CC1E;
 
-    /* 6. Nạp PSC sang thanh ghi Shadow, xóa cờ, bật ngắt Capture */
-    TIM3->EGR = TIM_EGR_UG;
-    TIM3->SR = 0;
+    /* 6. Phát UG để nạp PSC xuống tầng Shadow (nếu bỏ qua, chu kỳ đầu dùng PSC=0!),
+     *    xóa sạch cờ trạng thái thừa và đặt CNT = 0 */
+    TIM3->EGR   = TIM_EGR_UG;
+    TIM3->SR    = 0U;
+    TIM3->CNT   = 0U;
+
+    /* 7. Bật ngắt Capture Kênh 1 và NVIC */
     TIM3->DIER |= TIM_DIER_CC1IE;
-    NVIC_SetPriority(TIM3_IRQn, 2);
+    NVIC_SetPriority(TIM3_IRQn, 2U);
     NVIC_EnableIRQ(TIM3_IRQn);
 
-    /* 7. Bật bộ đếm */
-    TIM3->CR1 |= TIM_CR1_CEN;
+    /* 8. Dừng Timer khi dừng breakpoint Debug và khởi động bộ đếm */
+    DBGMCU->APB1FZ |= DBGMCU_APB1_FZ_DBG_TIM3_STOP;
+    TIM3->CR1      |= TIM_CR1_CEN;
 }
 
-/**
- * @brief Trình phục vụ ngắt TIM3
- */
 void TIM3_IRQHandler(void) {
-    if (TIM3->SR & TIM_SR_CC1OF) {
-        TIM3->SR &= ~TIM_SR_CC1OF; // Xóa cờ mất mẫu (Overcapture)
+    /* Kiểm tra mất mẫu Overcapture trước */
+    if ((TIM3->SR & TIM_SR_CC1OF) != 0U) {
+        TIM3->SR         = ~TIM_SR_CC1OF;          /* Xóa cờ CC1OF (rc_w0) */
+        (void)TIM3->CCR1;                          /* Đọc bỏ mẫu cũ không tin cậy */
+        g_overcap_error  = 1U;                     /* Đánh dấu lỗi để main() biết */
+        g_has_first_edge = 0U;                     /* Bắt đầu lại cặp đo sạch mới */
+        return;
     }
-    if (TIM3->SR & TIM_SR_CC1IF) {
-        uint16_t current_val = (uint16_t)TIM3->CCR1; // Đọc CCR1 tự xóa cờ CC1IF
-        if (gu8_IsFirstCaptured == 0) {
-            gu16_LastCaptureVal = current_val;
-            gu8_IsFirstCaptured = 1;
+
+    if ((TIM3->SR & TIM_SR_CC1IF) != 0U) {
+        uint16_t cur = (uint16_t)TIM3->CCR1;       /* Đọc CCR1 tự động xóa CC1IF */
+        if (g_has_first_edge == 0U) {
+            g_last_capture   = cur;
+            g_has_first_edge = 1U;
         } else {
-            /* Phép trừ số nguyên không dấu 16-bit tự xử lý tràn một lần */
-            gu32_PeriodTicks = (uint16_t)(current_val - gu16_LastCaptureVal);
-            if (gu32_PeriodTicks > 0) {
-                gu32_FrequencyHz = 1000000U / gu32_PeriodTicks; // f_CNT = 1 MHz
-            }
-            gu16_LastCaptureVal = current_val;
+            /* Hợp lệ vì ARR = 0xFFFF và chu kỳ đo < 65,536 ms (tràn tối đa 1 lần) */
+            g_period_ticks  = (uint16_t)(cur - g_last_capture);
+            g_last_capture  = cur;
+            g_ic_data_ready = 1U;
+        }
+    }
+}
+
+/* Trong vòng lặp main(): đọc mẫu mới và tính tần số ngoài ISR */
+void App_ProcessMeasurement(uint32_t *out_freq_hz) {
+    if (g_ic_data_ready != 0U) {
+        uint16_t ticks;
+        __disable_irq();
+        ticks           = g_period_ticks;
+        g_ic_data_ready = 0U;
+        __enable_irq();
+
+        if (ticks > 0U) {
+            *out_freq_hz = 1000000UL / (uint32_t)ticks;
         }
     }
 }
 ```
 
-> [!NOTE] **Lưu ý:**
-> - Ghi bit UG để nạp PSC sang Shadow trước khi đo. Nếu bỏ lệnh này, chu kỳ đếm đầu tiên dùng $PSC = 0$ và kết quả đầu tiên sai.
-> - Kết quả chỉ đúng với chu kỳ tín hiệu nhỏ hơn $65{,}5\text{ ms}$ (tần số lớn hơn $15{,}26\text{ Hz}$). Xem mục 9.4.3.
-> - Kit F4VE: không dùng PA6 làm ngõ vào vì PA6 nối LED D1. Chân PC6 không nối thiết bị nào trên kit.
+### 9.6.2 Cấu hình bằng HAL và đối chiếu với CMSIS
 
-### 9.8.2 Input Capture bằng thư viện HAL
-
-HAL cấu hình Input Capture qua cấu trúc `TIM_IC_InitTypeDef` và xử lý sự kiện bằng hàm Callback. Mã dưới đây gồm ba phần: khởi tạo Timer, khởi tạo chân GPIO và ngắt trong `HAL_TIM_IC_MspInit()`, và Callback tính tần số. Handle `htim3` phải là biến toàn cục vì trình phục vụ ngắt cũng dùng đến nó.
+Trong STM32CubeF4 HAL, hàm `TIM3_IRQHandler()` chỉ gọi bộ điều phối ngắt dùng chung `HAL_TIM_IRQHandler(&htim3)`. Bộ điều phối này kiểm tra cờ trong `TIM3->SR`, xóa cờ tương ứng và gọi hàm Callback `HAL_TIM_IC_CaptureCallback(&htim3)` của người dùng. Luôn kiểm tra mã trả về `HAL_StatusTypeDef` (đã học ở Chương 4), theo dõi cờ Overcapture và **tuyệt đối không gọi `HAL_Delay()` hay tính toán dài bên trong Callback**:
 
 ```c
 #include "stm32f4xx_hal.h"
 
-TIM_HandleTypeDef htim3; // Biến toàn cục
+TIM_HandleTypeDef htim3;
 
-volatile uint16_t u16_IC_Val1 = 0;
-volatile uint16_t u16_IC_Val2 = 0;
-volatile uint32_t u32_Difference = 0;
-volatile uint8_t  u8_CaptureStep = 0;
-volatile uint32_t u32_MeasuredFreq = 0;
+static volatile uint16_t s_ic_last     = 0U;
+static volatile uint16_t s_ic_delta    = 0U;
+static volatile uint8_t  s_ic_started  = 0U;
+static volatile uint8_t  s_ic_ready    = 0U;
+static volatile uint8_t  s_ic_overcap  = 0U;
 
-void SystemClock_Config(void);
+void Error_Handler(void);
 
-/**
- * @brief Cấu hình TIM3 Input Capture bằng HAL (ngõ vào PC6 = TIM3_CH1)
- */
-void MX_TIM3_Init(void) {
+HAL_StatusTypeDef MX_TIM3_IC_Init(void) {
     TIM_IC_InitTypeDef sConfigIC = {0};
 
-    htim3.Instance = TIM3;
-    htim3.Init.Prescaler = 83; // 84 MHz / 84 = 1 MHz
-    htim3.Init.CounterMode = TIM_COUNTERMODE_UP;
-    htim3.Init.Period = 0xFFFF;
-    htim3.Init.ClockDivision = TIM_CLOCKDIVISION_DIV1;
+    htim3.Instance               = TIM3;
+    htim3.Init.Prescaler         = 83U;            /* 84 MHz / 84 = 1 MHz (1 us/tick) */
+    htim3.Init.CounterMode       = TIM_COUNTERMODE_UP;
+    htim3.Init.Period            = 0xFFFFU;
+    htim3.Init.ClockDivision     = TIM_CLOCKDIVISION_DIV1;
     htim3.Init.AutoReloadPreload = TIM_AUTORELOAD_PRELOAD_DISABLE;
-    HAL_TIM_IC_Init(&htim3); // Gọi HAL_TIM_IC_MspInit()
+    if (HAL_TIM_IC_Init(&htim3) != HAL_OK) {
+        return HAL_ERROR;
+    }
 
-    sConfigIC.ICPolarity = TIM_INPUTCHANNELPOLARITY_RISING;
+    sConfigIC.ICPolarity  = TIM_INPUTCHANNELPOLARITY_RISING;
     sConfigIC.ICSelection = TIM_ICSELECTION_DIRECTTI;
     sConfigIC.ICPrescaler = TIM_ICPSC_DIV1;
-    sConfigIC.ICFilter = 0x03; // f_SAMPLING = f_CK_INT, N = 8
-    HAL_TIM_IC_ConfigChannel(&htim3, &sConfigIC, TIM_CHANNEL_1);
+    sConfigIC.ICFilter    = 0x03U;                 /* f_sampling = f_CK_INT, N = 8 */
+    if (HAL_TIM_IC_ConfigChannel(&htim3, &sConfigIC, TIM_CHANNEL_1) != HAL_OK) {
+        return HAL_ERROR;
+    }
+    return HAL_OK;
 }
 
-/**
- * @brief Cấp xung nhịp, cấu hình chân PC6 và ngắt NVIC cho TIM3
- */
 void HAL_TIM_IC_MspInit(TIM_HandleTypeDef *htim) {
     if (htim->Instance == TIM3) {
         GPIO_InitTypeDef GPIO_InitStruct = {0};
@@ -678,584 +532,364 @@ void HAL_TIM_IC_MspInit(TIM_HandleTypeDef *htim) {
         __HAL_RCC_TIM3_CLK_ENABLE();
         __HAL_RCC_GPIOC_CLK_ENABLE();
 
-        GPIO_InitStruct.Pin = GPIO_PIN_6;
-        GPIO_InitStruct.Mode = GPIO_MODE_AF_PP;
-        GPIO_InitStruct.Pull = GPIO_NOPULL;
-        GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
+        GPIO_InitStruct.Pin       = GPIO_PIN_6;
+        GPIO_InitStruct.Mode      = GPIO_MODE_AF_PP;
+        GPIO_InitStruct.Pull      = GPIO_NOPULL;
+        GPIO_InitStruct.Speed     = GPIO_SPEED_FREQ_LOW;
         GPIO_InitStruct.Alternate = GPIO_AF2_TIM3;
         HAL_GPIO_Init(GPIOC, &GPIO_InitStruct);
 
-        HAL_NVIC_SetPriority(TIM3_IRQn, 2, 0);
+        HAL_NVIC_SetPriority(TIM3_IRQn, 2U, 0U);
         HAL_NVIC_EnableIRQ(TIM3_IRQn);
     }
 }
 
-/* Trong stm32f4xx_it.c */
 void TIM3_IRQHandler(void) {
+    /* Kiểm tra và ghi nhận cờ Overcapture trước khi HAL xử lý CC1IF */
+    if (__HAL_TIM_GET_FLAG(&htim3, TIM_FLAG_CC1OF) != RESET) {
+        __HAL_TIM_CLEAR_FLAG(&htim3, TIM_FLAG_CC1OF);
+        s_ic_overcap = 1U;
+        s_ic_started = 0U;
+    }
     HAL_TIM_IRQHandler(&htim3);
 }
 
-int main(void) {
-    HAL_Init();
-    SystemClock_Config();
-    MX_TIM3_Init();
-    HAL_TIM_IC_Start_IT(&htim3, TIM_CHANNEL_1); // Bắt đầu Input Capture có ngắt
-
-    while (1) {
-        // Vòng lặp chính xử lý dữ liệu
-    }
-}
-
-/**
- * @brief Callback của HAL khi có sự kiện Capture
- */
 void HAL_TIM_IC_CaptureCallback(TIM_HandleTypeDef *htim) {
-    if (htim->Instance == TIM3 && htim->Channel == HAL_TIM_ACTIVE_CHANNEL_1) {
-        if (u8_CaptureStep == 0) {
-            u16_IC_Val1 = (uint16_t)HAL_TIM_ReadCapturedValue(htim, TIM_CHANNEL_1);
-            u8_CaptureStep = 1;
+    if ((htim->Instance == TIM3) && (htim->Channel == HAL_TIM_ACTIVE_CHANNEL_1)) {
+        uint16_t cur = (uint16_t)HAL_TIM_ReadCapturedValue(htim, TIM_CHANNEL_1);
+        if (s_ic_started == 0U) {
+            s_ic_last    = cur;
+            s_ic_started = 1U;
         } else {
-            u16_IC_Val2 = (uint16_t)HAL_TIM_ReadCapturedValue(htim, TIM_CHANNEL_1);
-            u32_Difference = (uint16_t)(u16_IC_Val2 - u16_IC_Val1); // Tự xử lý tràn một lần
-            if (u32_Difference > 0) {
-                u32_MeasuredFreq = 1000000U / u32_Difference;
-            }
-            u16_IC_Val1 = u16_IC_Val2;
+            s_ic_delta = (uint16_t)(cur - s_ic_last);
+            s_ic_last  = cur;
+            s_ic_ready = 1U;
         }
     }
 }
 ```
 
-### 9.8.3 Các cấu trúc cấu hình: TIM_IC_InitTypeDef, TIM_OC_InitTypeDef và TIM_Encoder_InitTypeDef
+Bảng 9.8 đối chiếu trực tiếp từng bước cấu hình giữa hai phương pháp, và Bảng 9.9 tổng hợp **chỉ các hàm API / Macro Input Capture** thuộc phạm vi học phần cơ sở *(không đưa các API DMA, Output Compare hay Encoder vào bảng này)*:
 
-Để cấu hình ba chế độ của khối Capture/Compare, HAL cung cấp ba cấu trúc riêng:
+| Bước cấu hình | Lập trình CMSIS (Mục 9.6.1) | Thư viện HAL (Mục 9.6.2) | Ý nghĩa phần cứng |
+| :--- | :--- | :--- | :--- |
+| **1. Cấp clock** | `RCC->AHB1ENR`, `RCC->APB1ENR` | `__HAL_RCC_GPIOC/TIM3_CLK_ENABLE()` | Cấp xung nhịp cho `GPIOC` và `TIM3` |
+| **2. Cấu hình chân AF** | `GPIOC->MODER`, `PUPDR`, `AFR[0]` | `HAL_GPIO_Init()` trong `MspInit()` | Nối chân `PC6` vào đường `TIM3_CH1` (`AF2`) |
+| **3. Khối Time-Base** | `TIM3->PSC = 83`, `ARR = 0xFFFF`, `EGR = UG` | `HAL_TIM_IC_Init(&htim3)` | Tạo nhịp đếm `1 MHz` (`1 µs/tick`) |
+| **4. Cấu hình kênh IC** | `TIM3->CCMR1` (`CC1S/IC1PSC/IC1F`), `CCER` | `HAL_TIM_IC_ConfigChannel()` | Chọn `DIRECTTI`, `DIV1`, lọc `0x3`, sườn lên |
+| **5. Bắt đầu đo** | `DIER.CC1IE = 1`, `CCER.CC1E = 1`, `CR1.CEN = 1` | `HAL_TIM_IC_Start_IT(&htim3, CH1)` | Bật mạch chốt, ngắt và khởi chạy bộ đếm |
+| **6. Xử lý dữ liệu** | `TIM3_IRQHandler()` → đặt cờ → `main()` | `HAL_TIM_IRQHandler()` → `CaptureCallback()` → `main()` | Đọc `CCR1`, tính `ΔN`, xử lý `CC1OF`, tính `f` ở `main()` |
 
-1. **`TIM_IC_InitTypeDef` (Cấu hình Input Capture):**
+*Bảng 9.8 – Bảng đối chiếu trực tiếp từng bước cấu hình Input Capture giữa CMSIS và HAL.*
+
+| Hàm API / Macro HAL (`stm32f4xx_hal_tim.h`) | Chức năng & Lưu ý kỹ thuật |
+| :--- | :--- |
+| `HAL_TIM_IC_Init(&htim)` | Khởi tạo khối Time-Base ở chế độ Input Capture và gọi `HAL_TIM_IC_MspInit()` |
+| `HAL_TIM_IC_ConfigChannel(&htim, &sCfg, ch)` | Cấu hình `ICPolarity`, `ICSelection` (`DIRECTTI`/`INDIRECTTI`), `ICPrescaler`, `ICFilter` |
+| `HAL_TIM_IC_Start(&htim, ch)` / `_Stop()` | Bật/tắt đo Input Capture kiểu **Polling** (bật `CCxE` và `CEN`, không bật ngắt `CCxIE`) |
+| `HAL_TIM_IC_Start_IT(&htim, ch)` / `_Stop_IT()` | Bật/tắt đo Input Capture có **ngắt phần cứng** (`CCxIE`, `CCxE`, `CEN`) |
+| `HAL_TIM_ReadCapturedValue(&htim, ch)` | Đọc giá trị `TIMx->CCRx` vừa chốt (đồng thời tự xóa cờ `CCxIF`) |
+| `HAL_TIM_IC_CaptureCallback(&htim)` | Hàm `__weak` được gọi từ `HAL_TIM_IRQHandler()`; phân biệt kênh qua `htim->Channel` |
+| `__HAL_TIM_SET_CAPTUREPOLARITY(&htim, ch, pol)` | Đổi cực tính bắt sườn (`RISING` ↔ `FALLING`) lúc đang chạy để đo độ rộng xung |
+| `__HAL_TIM_GET_FLAG()` / `__HAL_TIM_CLEAR_FLAG()` | Kiểm tra và xóa cờ `TIM_FLAG_CC1`, `TIM_FLAG_CC1OF`, `TIM_FLAG_UPDATE` |
+
+*Bảng 9.9 – Các hàm API và macro HAL cốt lõi cho Input Capture trong phạm vi học phần cơ sở (UM1725).*
+
+### 9.6.3 Xử lý sự kiện Capture bằng Polling
+
+Với các bài thí nghiệm bước đầu (hoặc khi chưa muốn dùng ngắt), có thể dùng `HAL_TIM_IC_Start(&htim3, TIM_CHANNEL_1)` (hoặc bản CMSIS không bật `CC1IE`) rồi thăm dò trực tiếp cờ `CC1IF` trong vòng lặp:
+
 ```c
-typedef struct {
-    uint32_t ICPolarity;   // Chọn sườn kích hoạt: RISING, FALLING, BOTHEDGE
-    uint32_t ICSelection;  // Nguồn tín hiệu ngõ vào: DIRECTTI, INDIRECTTI, TRC
-    uint32_t ICPrescaler; // Bộ chia tần số ngõ vào: DIV1 (mọi sườn), DIV2, DIV4, DIV8
-    uint32_t ICFilter;     // Bộ lọc số ngõ vào: giá trị từ 0x0 đến 0xF (bảng 7.3, Chương 7)
-} TIM_IC_InitTypeDef;
+uint16_t TIM3_MeasurePeriod_Polling(void) {
+    uint16_t t1, t2;
+    /* Chờ sườn lên thứ nhất */
+    while ((TIM3->SR & TIM_SR_CC1IF) == 0U) { }
+    t1 = (uint16_t)TIM3->CCR1;                     /* Tự xóa CC1IF */
+
+    /* Chờ sườn lên thứ hai */
+    while ((TIM3->SR & TIM_SR_CC1IF) == 0U) { }
+    t2 = (uint16_t)TIM3->CCR1;                     /* Tự xóa CC1IF */
+
+    return (uint16_t)(t2 - t1);                    /* Hợp lệ khi ARR = 0xFFFF, tràn <= 1 lần */
+}
 ```
 
-2. **`TIM_OC_InitTypeDef` (Cấu hình Output Compare):** Đã khảo sát ở mục 8.5.1, gồm `OCMode` (`TIM_OCMODE_TOGGLE`, `TIM_OCMODE_TIMING`, `TIM_OCMODE_ACTIVE`), `Pulse`, `OCPolarity`, `OCFastMode`.
+**Đánh giá:** Polling rất dễ kiểm tra trên Debugger để hiểu cơ chế dựng/xóa `CC1IF` và chốt `CCR1`, nhưng **chặn CPU trong lúc chờ cạnh** (nếu tín hiệu bị mất, vòng `while` treo vĩnh viễn trừ khi thêm cơ chế timeout). Vì vậy trong ứng dụng thực tế luôn chuyển sang phương pháp **Interrupt**.
 
-3. **`TIM_Encoder_InitTypeDef` (Cấu hình Encoder Interface):**
-```c
-typedef struct {
-    uint32_t EncoderMode; // Chế độ đếm: TIM_ENCODERMODE_TI1 (X2), TI2 (X2), TI12 (X4)
-    uint32_t IC1Polarity; // Cực tính kênh TI1: RISING hoặc FALLING (đảo chiều đếm)
-    uint32_t IC1Selection;// Ánh xạ nguồn TI1: DIRECTTI
-    uint32_t IC1Prescaler;// Chia tần số xung encoder: DIV1
-    uint32_t IC1Filter;    // Bộ lọc số (lọc gai nhiễu): 0x0 đến 0xF
-    uint32_t IC2Polarity; // Cực tính kênh TI2
-    uint32_t IC2Selection;// Ánh xạ nguồn TI2
-    uint32_t IC2Prescaler;// Chia tần số xung kênh 2
-    uint32_t IC2Filter;    // Bộ lọc số kênh 2
-} TIM_Encoder_InitTypeDef;
-```
+### 9.6.4 Xử lý sự kiện Capture bằng Interrupt
 
-### 9.8.4 Bảng tra cứu tổng hợp các hàm HAL cho Input Capture, Output Compare và Encoder
+Khi dùng Interrupt (`TIM3_IRQHandler()` ở Mục 9.6.1 hoặc `HAL_TIM_IC_CaptureCallback()` ở Mục 9.6.2), CPU rảnh tay thực hiện các tác vụ khác ở `main()` và chỉ vào ISR đúng lúc có cạnh tín hiệu. Luồng xử lý an toàn kiểm tra `CC1OF` → đọc `CCR1` → tính `ΔN` → bật cờ `g_ready` để đẩy phần tính toán/hiển thị về `main()` được minh họa ở phần phải của **Hình 9.7**.
 
-Bảng 9.2 hệ thống hóa các hàm API điều khiển khối Capture/Compare và Encoder trong HAL:
+### 9.6.5 Kiểm tra và gỡ lỗi bằng Debugger (`D9.1–D9.6`)
 
-| Hàm API | Việc làm / Chức năng | Tham số chính | Kiểu trả về | Tương đương Bare-metal | Lưu ý / Lỗi phần cứng cần tránh |
-|:---|:---|:---|:---|:---|:---|
-| `HAL_TIM_IC_Init` | Khởi tạo ngoại vi Timer ở chế độ Input Capture. | `htim`: Con trỏ handle Timer. | `HAL_StatusTypeDef` | Cấu hình Time-Base và gọi MspInit. | Phải gọi trước khi cấu hình kênh Capture qua ConfigChannel. |
-| `HAL_TIM_IC_ConfigChannel` | Cấu hình sườn bắt xung, bộ chia và bộ lọc số cho kênh Capture chỉ định. | `htim`: Con trỏ handle.<br>`sConfig`: Con trỏ `TIM_IC_InitTypeDef`.<br>`Channel`: Kênh 1..4. | `HAL_StatusTypeDef` | Ghi trường `CCxS`, `ICxF`, `ICxPSC` trong `TIMx->CCMRx`, `CCxP` trong `CCER`. | Lọc số `ICFilter = 0x0F` rất hiệu quả để loại bỏ nhiễu cơ học của cảm biến. |
-| `HAL_TIM_IC_Start` | Bắt đầu đo Input Capture ở chế độ Polling (không sinh ngắt). | `htim`: Con trỏ handle.<br>`Channel`: Kênh bắt xung. | `HAL_StatusTypeDef` | Bật bit `CCxE` trong `CCER` và `CEN` trong `CR1`. | Người dùng tự đọc giá trị và thăm dò cờ `CCxIF` trong vòng lặp. |
-| `HAL_TIM_IC_Start_IT` | Bắt đầu đo Input Capture và kích hoạt ngắt phần cứng mỗi khi có sườn xung. | `htim`: Con trỏ handle.<br>`Channel`: Kênh bắt xung. | `HAL_StatusTypeDef` | Bật `CCxIE` trong `DIER`, bật `CCxE` trong `CCER`, bật `CEN` trong `CR1`. | Thường dùng nhất để đo tần số, độ rộng xung và cảm biến HC-SR04. |
-| `HAL_TIM_IC_Stop_IT` | Dừng đo Input Capture và tắt ngắt phần cứng. | `htim`: Con trỏ handle.<br>`Channel`: Kênh bắt xung. | `HAL_StatusTypeDef` | Xóa `CCxIE` trong `DIER`, xóa `CCxE` trong `CCER`. | Dập tắt nguồn ngắt trước khi chuyển chế độ hoạt động. |
-| `HAL_TIM_IC_Start_DMA` | Kích hoạt Input Capture kết hợp DMA tự động chốt mảng giá trị CCR vào SRAM. | `htim`: Con trỏ handle.<br>`Channel`: Kênh đo.<br>`pData`: Mảng nhận dữ liệu.<br>`Length`: Số mẫu. | `HAL_StatusTypeDef` | Bật `CCxDE` trong `DIER`, kích hoạt DMA Stream, bật `CCxE` và `CEN`. | Đo liên tục các xung tốc độ cao mà hoàn toàn không làm tiêu tốn CPU. |
-| `HAL_TIM_ReadCapturedValue` | Đọc giá trị thời gian chốt tức thời trong thanh ghi CCRx tại thời điểm có sườn xung. | `htim`: Con trỏ handle.<br>`Channel`: Kênh đo. | `uint32_t` | Trả về trực tiếp giá trị của `TIMx->CCRx`. | Đọc thanh ghi `CCRx` sẽ tự động xóa cờ báo `CCxIF` trong `TIMx->SR`. |
-| `HAL_TIM_IC_CaptureCallback` | Hàm Callback người dùng dạng `__weak`, được gọi khi có sự kiện bắt sườn xung. | `htim`: Con trỏ Timer gây ngắt. | `void` | Khối thuật toán nghiệp vụ bên trong ISR ngắt Timer. | Phân luồng kênh bằng `htim->Channel == HAL_TIM_ACTIVE_CHANNEL_x`. |
-| `HAL_TIM_OC_Init` | Khởi tạo Timer ở chế độ So sánh ngõ ra (Output Compare). | `htim`: Con trỏ handle. | `HAL_StatusTypeDef` | Cấu hình Time-Base và gọi MspInit. | Dùng tạo xung Toggle tần số tùy biến hoặc kích hoạt sự kiện trễ định kỳ. |
-| `HAL_TIM_OC_Start_IT` | Bắt đầu phát xung OC và cho phép ngắt khi bộ đếm đạt mốc so sánh ($CNT = CCRx$). | `htim`: Con trỏ handle.<br>`Channel`: Kênh OC. | `HAL_StatusTypeDef` | Bật `CCxIE` trong `DIER`, bật `CCxE` trong `CCER`, bật `CEN`. | Trong Callback người dùng có thể nạp mốc CCR tiếp theo để đổi tần số. |
-| `HAL_TIM_OC_DelayElapsedCallback` | Hàm Callback dạng `__weak`, thực thi khi kênh Output Compare so khớp mốc thời gian. | `htim`: Con trỏ handle. | `void` | Đoạn mã thuật toán đặt trong ISR ngắt Timer. | Dùng để cập nhật mốc `CCR += Step` tạo chuỗi xung vuông độc lập. |
-| `HAL_TIM_Encoder_Init` | Khởi tạo Timer hoạt động ở chế độ giải mã Bộ mã hóa quay (Encoder Interface). | `htim`: Con trỏ handle.<br>`sConfig`: Con trỏ `TIM_Encoder_InitTypeDef`. | `HAL_StatusTypeDef` | Ghi trường `SMS[2:0]` trong `TIMx->SMCR`, cấu hình bộ lọc và cực tính TI1/TI2. | Chỉ hỗ trợ trên các Timer có đủ 2 kênh TI1 và TI2 (TIM1 đến TIM5, TIM8). |
-| `HAL_TIM_Encoder_Start` | Bắt đầu cho phép khối giải mã Encoder tự động đếm tăng/giảm thanh ghi CNT. | `htim`: Con trỏ handle.<br>`Channel`: `TIM_CHANNEL_ALL`. | `HAL_StatusTypeDef` | Bật `CC1E` và `CC2E` trong `CCER`, bật `CEN` trong `CR1`. | Phần cứng tự động tăng hoặc giảm CNT tùy theo chiều quay mà không cần ngắt! |
-| `HAL_TIM_Encoder_Stop` | Dừng khối giải mã Encoder, đóng băng giá trị đếm vị trí hiện hành. | `htim`: Con trỏ handle.<br>`Channel`: `TIM_CHANNEL_ALL`. | `HAL_StatusTypeDef` | Tắt bit `CEN` trong `CR1`. | Dùng khi tạm dừng cơ cấu chấp hành hoặc bảo vệ vị trí. |
+Mở cửa sổ *System Viewer / SFRs → TIM3* (Keil MDK hoặc STM32CubeIDE) và *Live Expressions / Watch*, thực hiện đầy đủ 6 bước khảo sát ở Bảng 9.10 và ghi lại ảnh màn hình thanh ghi vào báo cáo thực hành:
 
-*Bảng 9.2 – Bảng tra cứu các hàm HAL cho Input Capture, Output Compare và Encoder.*
+| Bài Debug | Thao tác thực hiện trên Debugger | Hiện tượng & Giá trị mong đợi cần giải thích |
+| :-: | :--- | :--- |
+| **D9.1** | Cho `TIM3` chạy (`CEN = 1`), tạm dừng (*Pause*) vài lần và theo dõi `TIM3->CNT`, `TIM3->PSC`, `TIM3->ARR`. | `PSC = 83`, `ARR = 65 535`; `CNT` tăng đều trong dải `0..65 535` (khi bật `DBG_TIM3_STOP`, `CNT` đứng yên lúc tạm dừng). |
+| **D9.2** | Đặt **Breakpoint** ở dòng đầu trong `TIM3_IRQHandler()` (hoặc `HAL_TIM_IC_CaptureCallback()`) khi cấp xung `1 kHz` vào `PC6`. | Chương trình dừng đúng khi xuất hiện sườn lên trên `PC6` (không dừng khi ngắt dây tín hiệu). |
+| **D9.3** | Theo dõi `TIM3->CCR1` qua hai lần chạm Breakpoint liên tiếp (hoặc trên *Live Watch*). | `CCR1` thay đổi sau mỗi cạnh lên; với nguồn `1 kHz` chạy liên tục không bị dừng giữa chừng, hiệu `(uint16_t)(t2 - t1) ≈ 1 000` ticks. |
+| **D9.4** | Bước từng lệnh (*Step Over*) qua dòng đọc `TIM3->CCR1` và quan sát bit `CC1IF` trong `TIM3->SR`. | Trước khi đọc `CCR1`: `SR.CC1IF = 1`; ngay sau lệnh đọc `TIM3->CCR1`, bit `CC1IF` **tự động về `0`** (không cần lệnh ghi xóa). |
+| **D9.5** | Giữ CPU dừng tại Breakpoint (hoặc tăng dần tần số tín hiệu đầu vào trong mức kiểm soát) để có thêm sườn mới đến trước khi đọc `CCR1`, quan sát `TIM3->SR`. | Bit **`CC1OF` (Overcapture)** chuyển lên `1`, xác nhận có mất mẫu do CPU xử lý chậm hơn cạnh vào; sau khi xóa `~TIM_SR_CC1OF`, `CC1OF` về `0`. |
+| **D9.6** | Thử đổi `IC1F` từ `0x0` (tắt lọc) sang `0x3` hoặc `0xF` khi cấp tín hiệu có nhiễu đường dây. | Khi bật `IC1F`, các gai nhiễu ngắn bị loại và kết quả đo tần số ổn định hơn; ghi nhận rõ cấu hình `CKD` và `IC1F` đã dùng. |
 
-### 9.8.5 Các macro thông dụng cho khối Capture/Compare
-
-Bảng 9.3 tổng hợp các macro thao tác nhanh lên thanh ghi của khối Capture/Compare và Encoder:
-
-| Tên Macro HAL | Thao tác thanh ghi | Ý nghĩa kỹ thuật | Ví dụ ứng dụng thực tế |
-|:---|:---|:---|:---|
-| `__HAL_TIM_GET_COMPARE(__HANDLE__, __CHANNEL__)` | Đọc `(__HANDLE__)->Instance->CCRx` | Đọc giá trị chốt thời gian Capture hoặc giá trị so sánh Compare hiện tại. | `val = __HAL_TIM_GET_COMPARE(&htim3, TIM_CHANNEL_1);` |
-| `__HAL_TIM_SET_COMPARE(__HANDLE__, __CHANNEL__, __COMPARE__)` | Ghi `(__HANDLE__)->Instance->CCRx` | Đặt mốc thời gian so sánh tiếp theo cho chế độ Output Compare Toggle. | `__HAL_TIM_SET_COMPARE(&htim2, TIM_CHANNEL_1, cur + 500);` |
-| `__HAL_TIM_SET_CAPTUREPOLARITY(__HANDLE__, __CHANNEL__, __POLARITY__)` | Ghi trường `CCxP`/`CCxNP` trong `CCER` | Đổi động cực tính bắt sườn xung lúc runtime (chuyển giữa sườn lên và sườn xuống). | `__HAL_TIM_SET_CAPTUREPOLARITY(&htim3, TIM_CHANNEL_1, TIM_INPUTCHANNELPOLARITY_FALLING);` |
-| `__HAL_TIM_GET_COUNTER(__HANDLE__)` | Đọc `(__HANDLE__)->Instance->CNT` | Đọc trực tiếp vị trí góc quay / số xung Encoder hiện tại. | `int16_t encoder_pos = (int16_t)__HAL_TIM_GET_COUNTER(&htim3);` |
-| `__HAL_TIM_SET_COUNTER(__HANDLE__, __VAL__)` | Ghi `(__HANDLE__)->Instance->CNT` | Reset vị trí Encoder về 0 (Home position) hoặc đặt mốc tọa độ ban đầu. | `__HAL_TIM_SET_COUNTER(&htim3, 0);` |
-| `__HAL_TIM_CLEAR_FLAG(__HANDLE__, __FLAG__)` | Ghi `TIMx->SR = ~(__FLAG__)` | Xóa cờ trạng thái Capture (`TIM_FLAG_CC1..4`) hoặc cờ tràn chu kỳ (`TIM_FLAG_UPDATE`). | `__HAL_TIM_CLEAR_FLAG(&htim3, TIM_FLAG_CC1);` |
-| `__HAL_TIM_IS_TIM_COUNTING_DOWN(__HANDLE__)` | Đọc bit `DIR` trong `TIMx->CR1` | Xác định chiều quay tức thời của Encoder (1: Quay lùi, 0: Quay tiến). | `if (__HAL_TIM_IS_TIM_COUNTING_DOWN(&htim3)) { ... }` |
-
-*Bảng 9.3 – Danh mục các macro thông dụng cho khối Capture/Compare.*
-
-### 9.8.6 Các lỗi thường gặp khi lập trình IC, OC và Encoder với HAL
-
-Các lỗi hay gặp được tóm tắt ở mục 9.10.2. Bảng gỡ rối đầy đủ nằm ở Phụ lục C (mục C.9).
+*Bảng 9.10 – Sáu bài khảo sát phần cứng Input Capture trên Debugger (`D9.1–D9.6`).*
 
 ---
 
-## 9.9 Các bài ứng dụng
+## 9.7 Bài tập ứng dụng và Bài tập tích hợp cụm Chương 7–9
 
-Các bài dưới đây dùng thư viện HAL trên kit F4VE. Bảng 9.4 tóm tắt chân sử dụng.
+### 9.7.1 Bài 9A *(Bắt buộc)* – Đo tần số tín hiệu đầu vào bằng Input Capture
 
-*Bảng 9.4 – Phân bổ chân cho các bài ứng dụng của chương*
+- **Mục tiêu:** Tự cấu hình hoàn chỉnh chuỗi đo tần số bằng phần cứng Timer trên chân `PC6` (`TIM3_CH1`, `AF2`).
+- **Yêu cầu theo 5 mức tăng dần:**
+  - *Mức 1:* Cấu hình `TIM3_CH1` Input Capture bằng **HAL** (`PSC = 83`, `ARR = 65 535`, bắt sườn lên).
+  - *Mức 2:* Đọc `CCR1` ở hai cạnh lên liên tiếp và tính chu kỳ theo bước đếm `ΔN`.
+  - *Mức 3:* Quy đổi sang tần số `f` (Hz) với nhiều mức nguồn phát khác nhau (ví dụ `100 Hz`, `500 Hz`, `1 kHz`, `5 kHz`), so sánh giá trị đo với giá trị nguồn phát.
+  - *Mức 4:* Kiểm tra trường hợp `t₂ < t₁` (tràn bộ đếm 1 lần) trên Debugger và kiểm chứng khi đổi `ARR = 9 999` (bắt buộc dùng công thức nhánh theo `ARR`).
+  - *Mức 5:* Viết lại toàn bộ cấu hình bằng thanh ghi **CMSIS** (Mục 9.6.1) và giải thích vì sao đo bằng Input Capture chính xác hơn đếm thời gian bằng vòng lặp phần mềm.
 
-| Bài | Chân | Timer, kênh | AF | Thiết bị | Ghi chú |
-|:---|:---|:---|:---|:---|:---|
-| **9.9.1 PWM Input** | `PC6` | TIM3_CH1 (TI1) | AF2 | Nguồn xung ngoài hoặc PD12 (loopback) | PD12 là TIM4_CH1 phát PWM 1 kHz, nối dây sang PC6 |
-| **9.9.2 HC-SR04** | `PC6` (Echo), `PB1` (Trig) | TIM3_CH1 | AF2 | Module HC-SR04 | Echo qua cầu phân áp; PB1 nối đèn nền TFT, không cắm màn hình khi làm bài |
-| **9.9.3 Encoder** | `PC6`, `PC7` | TIM3_CH1, CH2 | AF2 | Encoder quang | Cần điện trở kéo lên |
-| **9.9.4 OC Toggle** | `PA6`, `PA7` | TIM3_CH1, CH2 | AF2 | LED D1, LED D3 trên kit | Sáng khi mức thấp |
+### 9.7.2 Bài 9B *(Bắt buộc – Bài tích hợp cuối cụm Chương 7–8–9)*: Tạo và đo kiểm tín hiệu PWM bằng hai Timer
 
-### 9.9.1 Ứng dụng 1: Đo đồng thời tần số và hệ số đầy bằng PWM Input Mode
+Đây là **bài tập tổng hợp liên kết toàn bộ 3 chương Timer**: vận dụng **Chương 7** (Time-Base `1 µs/tick`), **Chương 8** (`TIM4` phát PWM `1 kHz`) và **Chương 9** (`TIM3` đo lại chu kỳ và Duty Cycle bằng Input Capture) ngay trên một bo mạch **Kit F4VE** mà không cần máy phát xung ngoài (Hình 9.7):
 
-Chân `PC6` (`TIM3_CH1`) là ngõ vào tín hiệu PWM cần đo. Không dùng `PA6` vì `PA6` nối LED D1 trên kit.
+<div align="center">
 
-> [!NOTE] **Tự kiểm tra không cần thiết bị ngoài:**
-> Kit F4VE có chân `PD12` (`TIM4_CH1`). Dùng TIM4 phát PWM $1\text{ kHz}$ trên PD12 (xem Lab 09A), nối một dây từ PD12 sang PC6 rồi đối chiếu kết quả đo.
+![Sơ đồ đấu nối bài tích hợp TIM4 phát PWM trên PD12 sang TIM3 Input Capture trên PC6 và lưu đồ xử lý ngắt an toàn](assets/ch09/fig_09_loopback_tim4_pwm_to_tim3_ic.png)
 
-Handle `htim3` là biến toàn cục. Dùng chung hàm `HAL_TIM_IC_MspInit()` ở mục 9.8.2 để cấu hình chân PC6 và ngắt.
+*Hình 9.7 – Bài tập tích hợp cuối cụm Timer: nối dây loopback `PD12` (`TIM4_CH1` phát PWM `1 kHz`) sang `PC6` (`TIM3_CH1` đo Input Capture) trên Kit F4VE (trái) và lưu đồ xử lý ngắt `TIM3_IRQHandler()` an toàn có kiểm tra `CC1OF` (phải).*
+
+</div>
+
+> [!WARNING] **Kiểm tra phần cứng Kit F4VE trước khi đấu nối dây loopback:**
+> Sơ đồ trên Hình 9.7 thể hiện nguyên lý kết nối giữa hai Timer độc lập (`TIM4_CH1` trên `PD12` → `TIM3_CH1` trên `PC6`, cả hai đều `AF2`, mức logic `3,3 V`). Trước khi cắm dây trên bo mạch thực tế, sinh viên cần kiểm tra: (1) không cắm màn hình TFT (bus FSMC dùng nhóm chân Port D); (2) đối chiếu đúng sơ đồ chân header của phiên bản kit đang dùng để tránh xung đột ngoại vi onboard; (3) tuyệt đối không dùng cùng một chân/kênh vừa phát vừa đo.
+
+**Thông số thiết kế và 7 bước thực hiện bắt buộc:**
+1. Cấu hình **`TIM4_CH1` (`PD12`, `AF2`)** phát PWM `1 kHz` (`TIMCLK = 84 MHz`, `PSC = 83`, `ARR = 999`, `PWM Mode 1`, `CC1P = 0` Active High).
+2. Nối một dây nối ngắn từ `PD12` sang `PC6` (`TIM3_CH1`, `AF2`).
+3. Cấu hình **`TIM3_CH1` (`PC6`)** ở chế độ Input Capture (`PSC = 83`, `ARR = 65 535`, `1 µs/tick`) sử dụng kỹ thuật đổi cực tính trong `HAL_TIM_IC_CaptureCallback()` (sườn lên → lưu `t_rise`, đổi sang sườn xuống → lưu `t_fall`, tính `ΔN_HIGH`, đổi lại sườn lên → lưu `t_rise_next`, tính `ΔN_period`).
+4. Lần lượt đổi `TIM4->CCR1` qua các mức **`200` (`20%`) / `250` (`25%`)**, **`500` (`50%`)** và **`750` (`75%`) / `800` (`80%`)**.
+5. Đọc `f_measured` và `duty_measured` trên *Live Expressions* (Debugger), lập bảng đối chiếu giữa **giá trị thiết lập trên `TIM4`** và **giá trị đo được trên `TIM3`**.
+6. Nếu có sai lệch nhỏ (ví dụ `±1` tick → `±0,1%`), giải thích rõ nguyên nhân từ sai số lượng tử hóa (Mục 9.3.6).
+7. Rút ra điểm khác biệt cốt lõi giữa việc dùng `TIM4` để **tạo PWM** (Output Compare) và dùng `TIM3` để **đo PWM** (Input Capture).
+
+### 9.7.3 Bài 9C *(Mở rộng)* – Đo PWM bằng chế độ PWM Input Mode
+
+Giữ nguyên nguồn phát `TIM4_CH1` (`PD12`) ở Bài 9B, thay cấu hình `TIM3` sang **PWM Input Mode** (`CH1` Direct bắt sườn lên + `CH2` Indirect bắt sườn xuống + `Slave Reset Mode` theo `TI1FP1`), có kiểm tra `CCR1 > 0` và ghi nhận mốc thời gian cho cơ chế timeout mất tín hiệu:
 
 ```c
 extern TIM_HandleTypeDef htim3;
 
-/**
- * @brief Khởi tạo chế độ PWM Input trên TIM3 (CH1: Period, CH2: Pulse Width)
- */
-void PWM_Input_Mode_Init(void) {
+static volatile uint32_t g_pwm_period_ticks = 0U;
+static volatile uint32_t g_pwm_high_ticks   = 0U;
+static volatile uint32_t g_last_edge_ms     = 0U;
+static volatile uint8_t  g_pwm_valid_cycle  = 0U;
+
+HAL_StatusTypeDef TIM3_PWM_Input_Init(void) {
     TIM_SlaveConfigTypeDef sSlaveConfig = {0};
-    TIM_IC_InitTypeDef sConfigIC = {0};
+    TIM_IC_InitTypeDef     sConfigIC    = {0};
 
-    htim3.Instance = TIM3;
-    htim3.Init.Prescaler = 83; // Nhịp đếm 1 MHz (1 us/tick)
-    htim3.Init.CounterMode = TIM_COUNTERMODE_UP;
-    htim3.Init.Period = 0xFFFF;
-    htim3.Init.ClockDivision = TIM_CLOCKDIVISION_DIV1;
-    HAL_TIM_IC_Init(&htim3);
+    htim3.Instance               = TIM3;
+    htim3.Init.Prescaler         = 83U;            /* 1 MHz (1 us/tick) */
+    htim3.Init.CounterMode       = TIM_COUNTERMODE_UP;
+    htim3.Init.Period            = 0xFFFFU;
+    htim3.Init.ClockDivision     = TIM_CLOCKDIVISION_DIV1;
+    htim3.Init.AutoReloadPreload = TIM_AUTORELOAD_PRELOAD_DISABLE;
+    if (HAL_TIM_IC_Init(&htim3) != HAL_OK) { return HAL_ERROR; }
 
-    /* 1. Kênh 1 bắt sườn lên (TI1FP1), đo chu kỳ */
-    sConfigIC.ICPolarity = TIM_INPUTCHANNELPOLARITY_RISING;
+    /* Kênh 1 (Direct TI1): bắt sườn lên -> chốt chu kỳ vào CCR1 */
+    sConfigIC.ICPolarity  = TIM_INPUTCHANNELPOLARITY_RISING;
     sConfigIC.ICSelection = TIM_ICSELECTION_DIRECTTI;
     sConfigIC.ICPrescaler = TIM_ICPSC_DIV1;
-    sConfigIC.ICFilter = 0x02;
-    HAL_TIM_IC_ConfigChannel(&htim3, &sConfigIC, TIM_CHANNEL_1);
+    sConfigIC.ICFilter    = 0x02U;
+    if (HAL_TIM_IC_ConfigChannel(&htim3, &sConfigIC, TIM_CHANNEL_1) != HAL_OK) { return HAL_ERROR; }
 
-    /* 2. Kênh 2 bắt sườn xuống, lấy chéo từ TI1, đo độ rộng xung */
-    sConfigIC.ICPolarity = TIM_INPUTCHANNELPOLARITY_FALLING;
+    /* Kênh 2 (Indirect TI1): bắt sườn xuống -> chốt T_HIGH vào CCR2 */
+    sConfigIC.ICPolarity  = TIM_INPUTCHANNELPOLARITY_FALLING;
     sConfigIC.ICSelection = TIM_ICSELECTION_INDIRECTTI;
-    HAL_TIM_IC_ConfigChannel(&htim3, &sConfigIC, TIM_CHANNEL_2);
+    if (HAL_TIM_IC_ConfigChannel(&htim3, &sConfigIC, TIM_CHANNEL_2) != HAL_OK) { return HAL_ERROR; }
 
-    /* 3. Slave Mode Reset, nguồn kích là sườn lên TI1FP1 */
-    sSlaveConfig.SlaveMode = TIM_SLAVEMODE_RESET;
-    sSlaveConfig.InputTrigger = TIM_TS_TI1FP1;
+    /* Slave Mode Controller: Reset CNT về 0 tại mỗi sườn lên TI1FP1 */
+    sSlaveConfig.SlaveMode       = TIM_SLAVEMODE_RESET;
+    sSlaveConfig.InputTrigger    = TIM_TS_TI1FP1;
     sSlaveConfig.TriggerPolarity = TIM_TRIGGERPOLARITY_RISING;
-    sSlaveConfig.TriggerFilter = 0x02;
-    HAL_TIM_SlaveConfigSynchro(&htim3, &sSlaveConfig);
+    sSlaveConfig.TriggerFilter   = 0x02U;
+    if (HAL_TIM_SlaveConfigSynchro(&htim3, &sSlaveConfig) != HAL_OK) { return HAL_ERROR; }
 
-    /* 4. Khởi động hai kênh: kênh 1 có ngắt, kênh 2 chạy nền */
-    HAL_TIM_IC_Start_IT(&htim3, TIM_CHANNEL_1);
-    HAL_TIM_IC_Start(&htim3, TIM_CHANNEL_2);
+    /* Khởi động CH1 (có ngắt) và CH2 (chạy nền) */
+    if (HAL_TIM_IC_Start_IT(&htim3, TIM_CHANNEL_1) != HAL_OK) { return HAL_ERROR; }
+    return HAL_TIM_IC_Start(&htim3, TIM_CHANNEL_2);
 }
-
-volatile uint32_t gu32_Period = 0;
-volatile uint32_t gu32_DutyTicks = 0;
-volatile float gf_DutyPercent = 0.0f;
-volatile uint32_t gu32_PWMFreq = 0;
 
 void HAL_TIM_IC_CaptureCallback(TIM_HandleTypeDef *htim) {
-    if (htim->Instance == TIM3 && htim->Channel == HAL_TIM_ACTIVE_CHANNEL_1) {
-        gu32_Period = HAL_TIM_ReadCapturedValue(htim, TIM_CHANNEL_1);    // Chu kỳ (tick)
-        gu32_DutyTicks = HAL_TIM_ReadCapturedValue(htim, TIM_CHANNEL_2); // Độ rộng xung (tick)
-        if (gu32_Period > 0) {
-            gf_DutyPercent = ((float)gu32_DutyTicks * 100.0f) / (float)gu32_Period;
-            gu32_PWMFreq = 1000000U / gu32_Period;
-        }
+    if ((htim->Instance == TIM3) && (htim->Channel == HAL_TIM_ACTIVE_CHANNEL_1)) {
+        g_pwm_period_ticks = HAL_TIM_ReadCapturedValue(htim, TIM_CHANNEL_1);
+        g_pwm_high_ticks   = HAL_TIM_ReadCapturedValue(htim, TIM_CHANNEL_2);
+        g_last_edge_ms     = HAL_GetTick();
+        g_pwm_valid_cycle  = 1U;
+    }
+}
+
+/* Gọi trong main(): kiểm tra CCR1 > 0 và xử lý timeout khi mất tín hiệu (> 100 ms) */
+void App_ReadPWMInput(uint32_t *freq_hz, float *duty_pct) {
+    if ((HAL_GetTick() - g_last_edge_ms) > 100U) {
+        *freq_hz  = 0U;
+        *duty_pct = 0.0f;
+        return;
+    }
+    if ((g_pwm_valid_cycle != 0U) && (g_pwm_period_ticks > 0U)) {
+        uint32_t period = g_pwm_period_ticks;
+        uint32_t high   = g_pwm_high_ticks;
+        *freq_hz  = 1000000UL / period;
+        *duty_pct = ((float)high * 100.0f) / (float)period;
     }
 }
 ```
 
-### 9.9.2 Ứng dụng 2: Đo khoảng cách bằng cảm biến siêu âm HC-SR04
-
-Cảm biến HC-SR04 hoạt động như sau:
-1. Vi điều khiển phát một xung mức cao tối thiểu $10\ \mu\text{s}$ trên chân Trig.
-2. Cảm biến phát chùm sóng siêu âm $40\text{ kHz}$ và kéo chân Echo lên mức cao.
-3. Chân Echo giữ mức cao cho đến khi nhận được sóng phản xạ.
-4. Thời gian Echo ở mức cao ($T_{\text{echo}}$) tỷ lệ với quãng đường sóng âm đi (đi và về). Khoảng cách $S$ (cm) được tính theo công thức:
-
-$$S\ (\text{cm}) = \frac{T_{\text{echo}}\ (\mu\text{s}) \times 0{,}0343}{2} \approx \frac{T_{\text{echo}}\ (\mu\text{s})}{58}$$
-
-Nối chân trên kit F4VE:
-
-| HC-SR04 | Chân kit | Ghi chú |
-|:---|:---|:---|
-| **VCC** | 5V (header) | Chân 5V của kit nối trực tiếp với 5 V của cổng USB |
-| **GND** | GND | Nối chung |
-| **Trig** | PB1 (GPIO ngõ ra) | PB1 cũng nối đèn nền màn hình TFT, không cắm màn hình khi làm bài. Có thể thay bằng chân GPIO khác, ví dụ PC0 |
-| **Echo** | PC6 (TIM3_CH1) | Qua cầu phân áp $1\text{ k}\Omega$ và $2\text{ k}\Omega$ (xem Lab 09A, mục 1.3) để hạ $5\text{ V}$ xuống khoảng $3{,}3\text{ V}$ |
-
-Hàm `Delay_us()` dùng TIM6 ở mục 7.3.7 (Chương 7) để tạo xung Trigger $10\ \mu\text{s}$. Vòng lặp `__NOP()` không đủ chính xác vì phụ thuộc xung nhịp và mức tối ưu của trình biên dịch. Cấu hình Timer và chân PC6 giống mục 9.8.2 (`htim3`, Prescaler $= 83$).
-
-```c
-#define TRIG_PIN  GPIO_PIN_1
-#define TRIG_PORT GPIOB
-
-volatile uint16_t echo_start = 0;
-volatile uint16_t echo_end = 0;
-volatile uint32_t echo_width_us = 0;
-volatile float distance_cm = 0.0f;
-volatile uint8_t is_measuring = 0;
-
-/**
- * @brief Phát xung Trigger 10 us kích hoạt HC-SR04
- */
-void HCSR04_Trigger(void) {
-    HAL_GPIO_WritePin(TRIG_PORT, TRIG_PIN, GPIO_PIN_SET);
-    Delay_us(10); // Hàm trễ bằng TIM6 (Chương 7)
-    HAL_GPIO_WritePin(TRIG_PORT, TRIG_PIN, GPIO_PIN_RESET);
-}
-
-/**
- * @brief Callback Input Capture: đo độ rộng xung Echo trên PC6 (TIM3_CH1)
- */
-void HAL_TIM_IC_CaptureCallback(TIM_HandleTypeDef *htim) {
-    if (htim->Instance == TIM3 && htim->Channel == HAL_TIM_ACTIVE_CHANNEL_1) {
-        if (is_measuring == 0) {
-            /* 1. Bắt được sườn lên của Echo: lưu mốc, đổi sang bắt sườn xuống */
-            echo_start = (uint16_t)HAL_TIM_ReadCapturedValue(htim, TIM_CHANNEL_1);
-            __HAL_TIM_SET_CAPTUREPOLARITY(htim, TIM_CHANNEL_1, TIM_INPUTCHANNELPOLARITY_FALLING);
-            is_measuring = 1;
-        } else {
-            /* 2. Bắt được sườn xuống của Echo: tính độ rộng, đổi lại sang bắt sườn lên */
-            echo_end = (uint16_t)HAL_TIM_ReadCapturedValue(htim, TIM_CHANNEL_1);
-            echo_width_us = (uint16_t)(echo_end - echo_start);
-            distance_cm = (float)echo_width_us / 58.0f;
-            __HAL_TIM_SET_CAPTUREPOLARITY(htim, TIM_CHANNEL_1, TIM_INPUTCHANNELPOLARITY_RISING);
-            is_measuring = 0;
-        }
-    }
-}
-
-int main(void) {
-    /* ... HAL_Init(), SystemClock_Config(), MX_TIM3_Init(), TIM6 cho Delay_us(), GPIO cho PB1 ... */
-    HAL_TIM_IC_Start_IT(&htim3, TIM_CHANNEL_1);
-
-    while (1) {
-        HCSR04_Trigger();
-        HAL_Delay(60); // Chu kỳ đo tối thiểu khoảng 60 ms
-    }
-}
-```
-
-> [!NOTE] **Lưu ý:**
-> Nếu không có vật cản, Echo có thể không trở về mức thấp trong khoảng thời gian dài và biến `is_measuring` giữ giá trị 1. Nên thêm cơ chế hết thời gian chờ (timeout) khoảng $38\text{ ms}$ để đặt lại `is_measuring` và cực tính bắt sườn lên.
-
-### 9.9.3 Ứng dụng 3: Đọc encoder quay (vị trí và vận tốc động cơ DC)
-
-Cấu hình TIM3 ở Encoder Mode 3 (đếm $\times 4$). Chân `PC6` là Phase A (`TIM3_CH1`) và chân `PC7` là Phase B (`TIM3_CH2`), cả hai ở AF2. Encoder dùng ngõ ra cực góp hở (open-collector) cần điện trở kéo lên, nên cấu hình `GPIO_PULLUP` hoặc dùng điện trở ngoài. Hai chân này không nối thiết bị nào trên kit F4VE.
-
-```c
-TIM_HandleTypeDef htim3; // Biến toàn cục
-
-/**
- * @brief Khởi tạo TIM3 chế độ giải mã Encoder x4
- */
-void MX_TIM3_Encoder_Init(void) {
-    TIM_Encoder_InitTypeDef sConfig = {0};
-
-    htim3.Instance = TIM3;
-    htim3.Init.Prescaler = 0; // Không chia tần, nhận từng xung
-    htim3.Init.CounterMode = TIM_COUNTERMODE_UP;
-    htim3.Init.Period = 0xFFFF; // Đếm tràn tự do 16-bit
-    htim3.Init.ClockDivision = TIM_CLOCKDIVISION_DIV1;
-
-    sConfig.EncoderMode = TIM_ENCODERMODE_TI12; // Chế độ x4
-    sConfig.IC1Polarity = TIM_ICPOLARITY_RISING;
-    sConfig.IC1Selection = TIM_ICSELECTION_DIRECTTI;
-    sConfig.IC1Prescaler = TIM_ICPSC_DIV1;
-    sConfig.IC1Filter = 0x05; // Lọc gai nhiễu điện
-
-    sConfig.IC2Polarity = TIM_ICPOLARITY_RISING;
-    sConfig.IC2Selection = TIM_ICSELECTION_DIRECTTI;
-    sConfig.IC2Prescaler = TIM_ICPSC_DIV1;
-    sConfig.IC2Filter = 0x05;
-
-    HAL_TIM_Encoder_Init(&htim3, &sConfig); // Gọi HAL_TIM_Encoder_MspInit()
-    HAL_TIM_Encoder_Start(&htim3, TIM_CHANNEL_ALL);
-}
-
-/**
- * @brief Cấp xung nhịp và cấu hình chân PC6, PC7 (AF2, kéo lên)
- */
-void HAL_TIM_Encoder_MspInit(TIM_HandleTypeDef *htim) {
-    if (htim->Instance == TIM3) {
-        GPIO_InitTypeDef GPIO_InitStruct = {0};
-
-        __HAL_RCC_TIM3_CLK_ENABLE();
-        __HAL_RCC_GPIOC_CLK_ENABLE();
-
-        GPIO_InitStruct.Pin = GPIO_PIN_6 | GPIO_PIN_7;
-        GPIO_InitStruct.Mode = GPIO_MODE_AF_PP;
-        GPIO_InitStruct.Pull = GPIO_PULLUP;
-        GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
-        GPIO_InitStruct.Alternate = GPIO_AF2_TIM3;
-        HAL_GPIO_Init(GPIOC, &GPIO_InitStruct);
-    }
-}
-
-/* Các biến lưu vị trí và vận tốc */
-volatile int32_t s32_TotalPositionTicks = 0;
-volatile float gf_MotorRPM = 0.0f;
-
-#define ENCODER_PPR       334    // Số xung danh định của encoder (theo datasheet)
-#define GEAR_RATIO        30     // Tỷ số truyền hộp số giảm tốc
-#define SAMPLE_TIME_SEC   0.05f  // Thời gian lấy mẫu 50 ms
-
-/**
- * @brief Tính vận tốc, gọi định kỳ 50 ms (ví dụ trong Callback của TIM6, Chương 7)
- */
-void Calculate_Motor_Speed_Periodic(void) {
-    /* 1. Đọc CNT bằng kiểu có dấu để nhận biết chiều quay */
-    int16_t current_cnt = (int16_t)__HAL_TIM_GET_COUNTER(&htim3);
-
-    /* 2. Đưa CNT về 0 cho chu kỳ đo tiếp theo */
-    __HAL_TIM_SET_COUNTER(&htim3, 0);
-
-    /* 3. Cộng dồn vị trí */
-    s32_TotalPositionTicks += current_cnt;
-
-    /* 4. Vận tốc trục ra hộp số (RPM): số xung mỗi vòng = PPR x 4 x GEAR_RATIO */
-    float ticks_per_rev = (float)(ENCODER_PPR * 4 * GEAR_RATIO);
-    gf_MotorRPM = ((float)current_cnt / ticks_per_rev) * (60.0f / SAMPLE_TIME_SEC);
-}
-```
-
-### 9.9.4 Ứng dụng 4: Phát hai tần số độc lập bằng OC Toggle trên LED D1 và LED D3
-
-Dùng Kênh 1 và Kênh 2 của TIM3 ở chế độ OC Toggle để nháy hai LED có sẵn trên kit với hai tần số khác nhau, mà không đổi ARR:
-- **Kênh 1 (`PA6`, LED D1):** nháy $1\text{ Hz}$.
-- **Kênh 2 (`PA7`, LED D3):** nháy $2\text{ Hz}$.
-
-Chọn $PSC = 8399$ (nhịp đếm $10\text{ kHz}$, mỗi bước $0{,}1\text{ ms}$). Ngõ ra đảo mỗi $\Delta_{\text{ticks}}$ bước nên:
-- Kênh 1: $\Delta_1 = 5000$ bước ($0{,}5\text{ s}$), chu kỳ nháy $1\text{ s}$ ($1\text{ Hz}$).
-- Kênh 2: $\Delta_2 = 2500$ bước ($0{,}25\text{ s}$), chu kỳ nháy $0{,}5\text{ s}$ ($2\text{ Hz}$).
-
-```c
-volatile uint16_t delta_ch1 = 5000; // Đảo mỗi 0,5 s -> nháy 1 Hz
-volatile uint16_t delta_ch2 = 2500; // Đảo mỗi 0,25 s -> nháy 2 Hz
-
-void TIM3_OC_Toggle_Init(void) {
-    /* 1. Cấp xung nhịp cho GPIOA và TIM3 */
-    RCC->AHB1ENR |= RCC_AHB1ENR_GPIOAEN;
-    RCC->APB1ENR |= RCC_APB1ENR_TIM3EN;
-
-    /* 2. PA6, PA7: Alternate Function AF2 (TIM3_CH1, TIM3_CH2) */
-    GPIOA->MODER &= ~((3U << (6 * 2)) | (3U << (7 * 2)));
-    GPIOA->MODER |=  ((2U << (6 * 2)) | (2U << (7 * 2)));
-    GPIOA->AFR[0] &= ~((0xFU << (6 * 4)) | (0xFU << (7 * 4)));
-    GPIOA->AFR[0] |=  ((2U << (6 * 4)) | (2U << (7 * 4)));
-
-    /* 3. Time-Base: 84 MHz / 8400 = 10 kHz, ARR = 0xFFFF (chạy tự do) */
-    TIM3->PSC = 8399;
-    TIM3->ARR = 0xFFFF;
-
-    /* 4. Kênh 1 và Kênh 2: OCxM = 011 (Toggle), bật ngõ ra */
-    TIM3->CCMR1 &= ~(TIM_CCMR1_OC1M | TIM_CCMR1_OC2M);
-    TIM3->CCMR1 |=  (3U << TIM_CCMR1_OC1M_Pos) | (3U << TIM_CCMR1_OC2M_Pos);
-    TIM3->CCER  |=  TIM_CCER_CC1E | TIM_CCER_CC2E;
-    TIM3->CCR1   = delta_ch1;
-    TIM3->CCR2   = delta_ch2;
-
-    /* 5. Nạp PSC, xóa cờ, bật ngắt so sánh cho cả hai kênh */
-    TIM3->EGR  = TIM_EGR_UG;
-    TIM3->SR   = 0;
-    TIM3->DIER |= (TIM_DIER_CC1IE | TIM_DIER_CC2IE);
-    NVIC_EnableIRQ(TIM3_IRQn);
-
-    TIM3->CR1 |= TIM_CR1_CEN;
-}
-
-void TIM3_IRQHandler(void) {
-    if (TIM3->SR & TIM_SR_CC1IF) {
-        TIM3->SR &= ~TIM_SR_CC1IF; // Xóa cờ
-        TIM3->CCR1 += delta_ch1;   // Mốc đảo kế tiếp của kênh 1
-    }
-    if (TIM3->SR & TIM_SR_CC2IF) {
-        TIM3->SR &= ~TIM_SR_CC2IF;
-        TIM3->CCR2 += delta_ch2;   // Mốc đảo kế tiếp của kênh 2
-    }
-}
-```
-
-Với $PSC = 83$ (nhịp đếm $1\text{ MHz}$) và $\Delta$ nhỏ (ví dụ $500$ và $250$) hai kênh phát $1\text{ kHz}$ và $2\text{ kHz}$. Khi đó dùng Oscilloscope, vì tần số này mắt không phân biệt được.
-
-> [!NOTE] **Lưu ý:**
-> Ngắt phải cập nhật CCRx trước khi bộ đếm đi hết $\Delta_{\text{ticks}}$ bước. Nếu ISR chậm hơn, xung ngõ ra bị lệch pha.
+> [!NOTE] **Hướng mở rộng (Chuyển sang Giai đoạn 3 – Học phần Ghép nối ngoại vi và Ứng dụng):**
+> Ngoài chế độ Input Capture nền tảng học trong Chương 9, hệ thống Timer STM32F4 còn hỗ trợ các chuyên đề ứng dụng chuyên sâu sẽ được nghiên cứu ở học phần sau:
+> - **Encoder Interface Mode:** Một số Timer (`TIM1–TIM5`, `TIM8`) cho phép giải mã trực tiếp tín hiệu hai pha lệch `90°` (`A`/`B`), tự động xác định chiều quay và tăng/giảm `TIMx_CNT` *(khi sử dụng sau này cần kiểm tra kỹ quy ước `PPR`/`CPR` trong datasheet cảm biến, không mặc nhiên nhân 4 nếu chưa xác định định nghĩa của nhà sản xuất)*.
+> - **Đo cảm biến siêu âm (`HC-SR04`)** kết hợp cầu phân áp `5 V → 3,3 V` và **Input Capture kết hợp DMA** thu thập chuỗi thời gian tốc độ cao.
 
 ---
 
-## 9.10 Tổng kết và lỗi thường gặp
+## 9.8 Tổng kết và lỗi thường gặp
 
-### 9.10.1 Tóm tắt chương
+### 9.8.1 Tóm tắt kiến thức cốt lõi và liên kết cụm Chương 7 – Chương 8 – Chương 9
 
-- **Khối Capture/Compare hai chiều:** CCRx là mốc so sánh ở chế độ ngõ ra và là thanh ghi chốt (chỉ đọc đối với CPU) ở chế độ ngõ vào.
-- **Output Compare:** Tám chế độ OCxM. Chế độ Toggle tạo sóng vuông Duty 50%, $f = \dfrac{F_{\text{TIMCLK}}}{2 (PSC + 1) \Delta_{\text{ticks}}}$. OPM phát một xung sau mỗi lần kích.
-- **Input Capture:** Bốn tầng xử lý ngõ vào (lọc số, chọn sườn, chia tần, chốt). Chu kỳ $\Delta\mathrm{Ticks} = t_2 - t_1$ (ép kiểu `uint16_t` trong C) khi tràn tối đa một lần. Sai số khoảng $1/\Delta\mathrm{Ticks}$.
-- **Bộ lọc số:** Chỉ loại gai nhiễu cỡ micro giây, không thay thế debounce cho nút nhấn.
-- **PWM Input Mode:** Một chân, hai kênh (Direct và Indirect), TS = 101b, SMS = 100b. $f = F_{\text{CNT}} / CCR1$, $D = CCR2 / CCR1$.
-- **Encoder:** Ba chế độ giải mã (X2 theo TI1, X2 theo TI2, X4). Đọc CNT bằng kiểu `int16_t` để có dấu. $\mathrm{RPM} = \dfrac{\Delta\mathrm{Count} \times 60}{4 \times PPR \times T_s}$.
-- **Chân trên kit F4VE:** PA6, PA7 nối LED D1, D3; PB1 nối đèn nền TFT; PB0, PB3 đến PB5 nối Flash; PB3 đến PB8 nối header nRF24L01. Dùng PC6, PC7 cho ngõ vào Timer.
+1. **Input Capture (`CCxS ≠ 00b`)** dùng mạch phần cứng chốt giá trị tức thời của `TIMx_CNT` vào `TIMx_CCRx` khi phát hiện cạnh hợp lệ trên chân `TIx` — dùng để **đo thời gian**, không đo biên độ điện áp.
+2. **Bốn tầng tiền xử lý ngõ vào:** Bộ lọc số (`ICxF`, `T_filter ≈ N / f_sampling`, khác chống dội nút nhấn) → Chọn sườn (`CCxP`/`CCxNP`) & ánh xạ (`Direct`/`Indirect`) → Bộ chia sự kiện (`ICxPSC`, khác `PSC`!) → Chốt `CNT → CCRx` và dựng cờ `CCxIF`/`CCxOF`.
+3. **Phân biệt Overflow và Overcapture:** `UIF` báo bộ đếm `CNT` tràn `ARR`; `CCxOF` báo có cạnh Capture mới đến khi `CCxIF = 1` (CPU chưa kịp đọc `CCRx`, gây mất mẫu).
+4. **Xử lý tràn chính xác:** Phép trừ không dấu `(uint16_t)(t2 - t1)` chỉ tự modulo khi **`ARR = 65 535`** trên Timer 16-bit và tràn tối đa 1 lần; với **`ARR` tùy chỉnh** bắt buộc tính nhánh `(ARR + 1 − t1) + t2`; tràn `≥ 2` lần cần đếm thêm `Update Event` hoặc tăng `PSC`.
+5. **Độ phân giải ≠ Độ chính xác:** Công thức `ε ≈ 1 / ΔN` chỉ ước lượng sai số lượng tử hóa; độ chính xác tổng phụ thuộc clock HSE/PLL, lọc số `ICxF`, nhiễu tín hiệu, `CCxOF` và xử lý phần mềm.
 
-### 9.10.2 Lỗi thường gặp
+Bảng 9.11 tổng kết mạch kiến thức thống nhất của toàn bộ cụm **Chương 7 – Chương 8 – Chương 9**:
 
-| Hiện tượng | Nguyên nhân | Cách khắc phục |
-|:---|:---|:---|
-| **Cấp tín hiệu vào nhưng không vào ngắt Capture** | Chưa cấp xung nhịp GPIO, Timer; sai mã AF; chưa bật CCxE; chưa gọi `HAL_TIM_IC_Start_IT()`; thiếu `TIMx_IRQHandler()` hoặc chưa bật NVIC. | Kiểm tra lần lượt các mục trên. |
-| **Tần số đo chập chờn** | Gai nhiễu điện trên đường tín hiệu. | Bật bộ lọc số ICxF (ví dụ 0x3 hoặc 0x5). Tiếp điểm nút nhấn cần mạch chống dội riêng. |
-| **Giá trị đo tăng vọt gần 0xFFFF hoặc âm** | Bộ đếm tràn giữa hai mốc chụp, tính bằng int có dấu. | Dùng `uint16_t` và phép trừ không dấu. |
-| **Kết quả đo sai đúng 2 lần** | Quên mạch nhân đôi xung nhịp Timer của bus APB. | Dùng $84\text{ MHz}$ (APB1) hoặc $168\text{ MHz}$ (APB2). |
-| **Cờ CCxOF liên tục bật** | ISR chạy lâu hoặc tần số xung quá cao. | Rút gọn ISR, dùng bộ chia ICxPSC hoặc DMA. |
-| **HC-SR04 trả về 0 hoặc giá trị cực đại** | Xung Trigger ngắn hơn $10\ \mu\text{s}$; không đổi cực tính sang sườn xuống; Echo 5 V chưa phân áp; chu kỳ đo dưới $60\text{ ms}$. | Dùng `Delay_us(10)`, đổi cực tính trong Callback, thêm cầu phân áp, đo mỗi $60\text{ ms}$. |
-| **Encoder: CNT đứng yên, sai chiều hoặc nhảy 65535** | Chưa gọi `HAL_TIM_Encoder_Start()`; hai pha A, B nối ngược; chưa ép kiểu `int16_t`; thiếu điện trở kéo lên. | Gọi Start; đổi dây A, B hoặc cực tính; ép kiểu có dấu; bật `GPIO_PULLUP`. |
-| **PWM Input Mode không đo được** | Kênh đo độ rộng không ở chế độ INDIRECTTI; sai TS hoặc SMS. | Kênh 1 DIRECTTI, kênh 2 INDIRECTTI; TS = TI1FP1; SMS = Reset. |
-| **Phép đo ảnh hưởng LED hoặc thiết bị khác trên kit** | Dùng chân đã nối thiết bị (PA6, PA7, PB1, PB0, PB3 đến PB8, bus FSMC). | Chọn chân theo bảng 9.4, ví dụ PC6, PC7. |
+| Chương | Câu hỏi trung tâm | Vai trò của `CNT` và `CCRx` | Bài toán xương sống (`TIM3`, `84 MHz`, `PSC = 83`) |
+| :--- | :--- | :--- | :--- |
+| **Chương 7** *(Buổi 7–8)* | Timer đếm thời gian như thế nào? | Tạo thước đo thời gian (`PSC`, `CNT`, `ARR`, `UEV`, `UIF`) | Tạo mốc định thời `1 ms` (`1 µs/tick`, `ARR = 999`) |
+| **Chương 8** *(Buổi 9–10)* | Timer tạo sự kiện và tín hiệu đầu ra như thế nào? | Phần mềm ghi `CCRx` → phần cứng so sánh `CNT = CCRx` → xuất chân | Tạo xung OC Toggle và PWM `1 kHz` (`PA6`, Duty `25/50/75%`) |
+| **Chương 9** *(Buổi 11)* | Timer ghi nhận thời điểm và đo tín hiệu đầu vào như thế nào? | Cạnh tín hiệu ngoài → phần cứng chốt `CNT → CCRx` → CPU đọc | Đo chu kỳ, tần số và Duty của chính xung PWM `1 kHz` (`PC6`) |
 
-*Bảng gỡ rối đầy đủ nằm ở Phụ lục C (mục C.9).*
+*Bảng 9.11 – Tổng kết liên kết xuyên suốt cụm Timer (Chương 7 – Chương 8 – Chương 9).*
 
----
+### 9.8.2 Bảng tổng hợp lỗi thường gặp khi lập trình Input Capture
 
-## 9.11 Câu hỏi ôn tập và bài tập
+| STT | Hiện tượng quan sát | Nguyên nhân gốc | Cách khắc phục |
+| :-: | :--- | :--- | :--- |
+| 1 | **Cấp tín hiệu vào `PC6` nhưng không vào ngắt Capture** | Chưa bật clock `GPIOC`/`TIM3`; sai `MODER`/`AFR` (`AF2`); chưa bật `CC1E`/`CC1IE`/`CEN`; thiếu `TIM3_IRQHandler()` hoặc chưa bật NVIC | Kiểm tra lần lượt thanh ghi trên Debugger theo Bảng 9.8 |
+| 2 | **Tần số đo sai đúng 2 lần** | Quên quy tắc `TIMCLK = 2 × PCLK1 = 84 MHz` (lấy nhầm `42 MHz`) hoặc chưa kiểm tra `SystemClock_Config()` | Kiểm chứng `RCC->CFGR` và `TIMCLK` thực tế |
+| 3 | **Chu kỳ đo đầu tiên bị sai hẳn** | Quên ghi `TIM3->EGR = TIM_EGR_UG` nên `PSC` chưa nạp xuống tầng Shadow ở chu kỳ đầu | Phát `UG`, xóa sạch `TIM3->SR = 0` và `CNT = 0` trước khi bật `CEN` |
+| 4 | **Giá trị `ΔN` nhảy vọt hoặc ra số âm khi bộ đếm tràn** | Dùng biến có dấu (`int`) hoặc dùng ép kiểu `(uint16_t)(t2 - t1)` khi `ARR ≠ 65 535` | Dùng `uint16_t` khi `ARR = 0xFFFF`; dùng công thức nhánh theo `ARR` khi `ARR` tùy chỉnh |
+| 5 | **Tần số đo chập chờn mạnh** | Gai nhiễu điện trên dây tín hiệu ngoài | Bật bộ lọc số `IC1F` phù hợp (ví dụ `0x3`); không dùng nút nhấn cơ khí chưa chống dội làm nguồn xung |
+| 6 | **Cờ `CC1OF` liên tục bật lên `1`** | ISR quá dài (gọi `HAL_Delay()`, tính toán nặng) hoặc tần số tín hiệu vào quá cao | Giữ ISR cực ngắn (chỉ đọc `CCR1` và đặt cờ), đẩy tính toán về `main()`, cân nhắc `IC1PSC` |
+| 7 | **PWM Input Mode không ra kết quả hoặc treo chia `0`** | Quên đặt CH2 là `INDIRECTTI`, sai `TS = TI1FP1`/`SMS = RESET`, hoặc chia khi `CCR1 == 0` | Kiểm tra cấu hình 2 kênh + `SMCR`, luôn kiểm tra `CCR1 > 0` và bổ sung timeout mất tín hiệu |
+| 8 | **Đo tín hiệu ảnh hưởng LED hoặc thiết bị trên Kit F4VE** | Cắm nhầm chân đã nối LED (`PA6`, `PA7`), nền TFT (`PB1`), Flash (`PB0`, `PB3–PB5`) hoặc cắm đồng thời màn hình TFT khi dùng `PD12` | Dùng `PC6` cho `TIM3_CH1`, kiểm tra sơ đồ bo mạch thực tế trước khi đấu dây |
 
-*Đáp án và gợi ý nằm ở Phụ lục B (mục B.9).*
-
-### A. Câu hỏi trắc nghiệm
-
-**Câu 1.** Ở chế độ Input Capture, thanh ghi `TIMx_CCRx`:
-- A. CPU ghi giá trị mốc so sánh vào
-- B. Phần cứng chép CNT vào khi có sườn xung, CPU chỉ đọc
-- C. Chỉ dùng được ở chế độ PWM
-- D. Chỉ có ở TIM1 và TIM8
-
-**Câu 2.** Với CKD = 00, $F_{\text{CK-INT}} = 84\text{ MHz}$, ICxF = 1111b, thời gian lọc là:
-- A. khoảng $3{,}05\ \mu\text{s}$
-- B. khoảng $95\text{ ns}$
-- C. khoảng $12{,}2\ \mu\text{s}$
-- D. khoảng $30\ \mu\text{s}$
-
-**Câu 3.** Chế độ OC Toggle, $F_{\text{TIMCLK}} = 84\text{ MHz}$, $PSC = 83$, $ARR = 999$ (đếm lên, so khớp một lần mỗi chu kỳ). Tần số ngõ ra là:
-- A. 1 kHz
-- B. 500 Hz
-- C. 250 Hz
-- D. 2 kHz
-
-**Câu 4.** Trong PWM Input Mode, bộ điều khiển tớ được đặt ở SMS bằng:
-- A. 001b
-- B. 100b (Reset Mode)
-- C. 110b (Trigger Mode)
-- D. 111b (External Clock Mode 1)
-
-**Câu 5.** HC-SR04 có $T_{\text{echo}} = 2320\ \mu\text{s}$. Khoảng cách ước tính là:
-- A. 20 cm
-- B. 40 cm
-- C. 80 cm
-- D. 2320 cm
-
-**Câu 6.** Encoder $PPR = 500$ ở chế độ $\times 4$, số xung CNT mỗi vòng quay là:
-- A. 500
-- B. 1000
-- C. 2000
-- D. 4000
-
-**Câu 7.** Hai mốc chụp `uint16_t` là $t_1 = 65000$ và $t_2 = 100$ (tràn một lần). Phép tính `(uint16_t)(t2 - t1)` cho kết quả:
-- A. 64900
-- B. 636
-- C. 65536
-- D. −64900
-
-**Câu 8.** Cờ `CCxOF` (Overcapture) được đặt khi:
-- A. Bộ đếm tràn
-- B. Có sự kiện Capture mới trong khi cờ CCxIF đang bằng 1 và chưa đọc CCRx
-- C. Ngõ ra PWM đạt 100%
-- D. Timer bị dừng bởi debug
+*Bảng 9.12 – Tổng hợp 8 lỗi kỹ thuật phổ biến nhất khi thiết kế và gỡ rối Input Capture (xem thêm Phụ lục C).*
 
 ---
 
-### B. Câu hỏi lý thuyết
+## 9.9 Câu hỏi ôn tập và bài tập
 
-**Câu 9.** Phân tích sự khác biệt giữa Output Compare và Input Capture về chiều truyền dữ liệu của thanh ghi `TIMx_CCRx`.
+### Nhóm A – Câu hỏi nhận biết, hiểu (`Q9.1–Q9.7`) và Trắc nghiệm nhanh
 
-**Câu 10.** Vì sao chế độ OC Toggle (`OCxM = 011`) giữ Duty đúng $50\%$ khi CPU bận nhiều tác vụ, còn PWM thông thường thì không bị ảnh hưởng đến độ rộng xung nhưng cần cập nhật CCR đúng lúc?
+**1. Câu hỏi khái niệm cốt lõi (`Q9.1–Q9.7`):**
+- **Q9.1:** Trình bày nguyên lý hoạt động của Input Capture; giải thích vì sao Input Capture đo thời gian sự kiện chứ không đo trực tiếp điện áp.
+- **Q9.2:** Phân biệt Input Capture (Chương 9) và Output Compare (Chương 8) theo chiều truyền dữ liệu của thanh ghi `TIMx_CCRx`.
+- **Q9.3:** Giải thích vai trò của thanh ghi `TIMx_CCRx` trong Input Capture; vì sao không nên gọi `CCRx` là thanh ghi chỉ đọc tuyệt đối?
+- **Q9.4:** Giải thích chức năng của `ICxF`, `ICxPSC` và `CCxP`; phân biệt rõ ba đại lượng **`PSC`**, **`ICxPSC`** và **`ICxF`**.
+- **Q9.5:** Phân biệt ý nghĩa và cơ chế xóa cờ **`CCxIF`** với cờ **`CCxOF`** trong thanh ghi `TIMx_SR`.
+- **Q9.6:** Phân biệt **Timer Overflow (`UIF`)** và **Input Overcapture (`CCxOF`)**; nêu nguyên nhân và hướng xử lý từng trường hợp.
+- **Q9.7:** Giải thích vì sao chân ngõ vào tín hiệu của Input Capture (`PC6`) bắt buộc cấu hình chế độ **Alternate Function (`AF2`)** thay vì GPIO Input thông thường.
 
-**Câu 11.** Trình bày vai trò của bốn tầng xử lý trong khối Input Capture: lọc số (`ICxF`), chọn sườn (`CCxP`/`CCxNP`), bộ chia tần (`ICxPSC`) và chọn kênh (`CCxS`).
+**2. Câu hỏi trắc nghiệm nhanh:**
 
-**Câu 12.** Giải thích vì sao phép tính `(uint16_t)(t2 - t1)` khử được lỗi tràn khi $t_2 < t_1$. Phép tính này không còn đúng trong trường hợp nào?
+**Câu 1.** Ở chế độ Input Capture (`CCxS ≠ 00b`), thao tác chính lên `TIMx_CCRx` là:  
+A. CPU ghi mốc so sánh vào `CCRx` | B. Phần cứng chốt `TIMx_CNT` vào `CCRx` khi có cạnh hợp lệ, CPU đọc ra để tính | C. Chỉ dùng để xuất PWM | D. Chỉ tồn tại trên `TIM6`/`TIM7`
 
-**Câu 13.** Vẽ sơ đồ luồng tín hiệu và giải thích cách PWM Input Mode dùng một chân TI1 để đo cả chu kỳ và độ rộng xung mà không cần đổi cực tính trong ngắt.
+**Câu 2.** Thao tác nào sau đây tự động xóa cờ `CC1IF` về `0` trong chế độ Input Capture?  
+A. Đọc thanh ghi `TIMx->CNT` | B. Đọc thanh ghi `TIMx->CCR1` | C. Ghi `1` vào `TIMx->SR` | D. Đọc `TIMx->PSC`
 
-**Câu 14.** So sánh ba chế độ giải mã của Encoder Interface (Encoder Mode 1, 2, 3). Vì sao chế độ $\times 4$ được ưu tiên khi cần độ phân giải vị trí cao?
+**Câu 3.** Cờ **`CC1OF`** (Overcapture) được phần cứng bật lên `1` khi nào?  
+A. Khi bộ đếm `CNT` đếm chạm `ARR` và quay về `0` | B. Khi có sự kiện Capture mới trong lúc cờ `CC1IF` vẫn bằng `1` (CPU chưa kịp đọc `CCR1`) | C. Khi `IC1F = 0` | D. Khi tắt `CEN`
 
-**Câu 15.** Nêu các điểm cần lưu ý về chân trên kit F4VE khi dùng Timer: PA6, PA7 (LED D1, D3), PB1 (đèn nền TFT), PB0 và PB3 đến PB5 (Flash W25Q16), PB6 đến PB8 (header nRF24L01), PA0 (nút WK_UP).
+**Câu 4.** Phép tính `uint16_t d = (uint16_t)(t2 - t1)` tự xử lý đúng `1` lần tràn bộ đếm trong điều kiện nào?  
+A. Với mọi giá trị `ARR` bất kỳ | B. Khi Timer 16-bit đặt **`ARR = 65 535` (`0xFFFF`)** và tràn tối đa `1` lần | C. Khi tràn `2` lần trở lên | D. Chỉ khi dùng kiểu `int16_t`
 
-**Câu 16.** Vì sao chân Echo của HC-SR04 cần mạch phân áp khi nối vào vi điều khiển STM32F4?
+**Câu 5.** Bộ chia **`IC1PSC = DIV4`** tác động trực tiếp lên đại lượng nào?  
+A. Chia tần số xung nhịp đưa vào bộ đếm `TIMx_CNT` | B. Chỉ chốt dữ liệu sau mỗi `4` sườn tín hiệu đầu vào hợp lệ | C. Chia xung `f_DTS` của bộ lọc số | D. Chia tần số bus APB1
 
----
+**Câu 6.** Trong chế độ **PWM Input Mode** dùng chân `TI1`, hai kênh `IC1` và `IC2` được ánh xạ lần lượt là:  
+A. Cả hai đều `DIRECTTI` | B. `IC1 = DIRECTTI` (bắt sườn lên, đo chu kỳ), `IC2 = INDIRECTTI` (bắt sườn xuống, đo `T_HIGH`) | C. Cả hai đều `INDIRECTTI` | D. Chỉ dùng một kênh `IC1`
 
-### C. Bài tập tính toán
+**Câu 7.** Trong **PWM Input Mode**, bộ điều khiển tớ (`TIMx_SMCR`) đặt `SMS[2:0]` bằng:  
+A. `001b` | B. `100b` (**Reset Mode**) | C. `110b` (Trigger Mode) | D. `111b` (External Clock Mode 1)
 
-**Bài 1 (Đo tần số bằng Input Capture).** TIM2 trên STM32F407 có $f_{\text{TIMCLK}} = 84\text{ MHz}$, $PSC = 83$. Kênh 1 bắt sườn lên của một tín hiệu sóng vuông. Mốc bắt thứ nhất $t_1 = 1000$ tick, mốc bắt thứ hai $t_2 = 3500$ tick.
-- a) Tính tần số đếm $f_{\text{cnt}}$ và thời gian mỗi tick.
-- b) Tính chu kỳ $T$ và tần số $f_{\text{in}}$ của tín hiệu vào.
-
-**Bài 2 (Khoảng cách bằng HC-SR04).** Timer đếm $1\ \mu\text{s}$ mỗi tick. Thời gian mức cao của Echo là $t_{\text{echo}} = 2900\ \mu\text{s}$. Vận tốc âm thanh $v = 340\text{ m/s}$.
-- a) Tính khoảng cách $S$ theo công thức vật lý.
-- b) Kiểm tra bằng công thức $S\ (\text{cm}) = t_{\text{echo}}\ (\mu\text{s}) / 58$.
-
-**Bài 3 (Vận tốc động cơ bằng encoder).** Encoder quang $N = 500$ xung/vòng (PPR), hai kênh A, B vào Timer ở chế độ $\times 4$. Cứ $\Delta t = 50\text{ ms}$ đọc CNT một lần, được $\Delta CNT = 1000$ xung.
-- a) Tính số xung đếm trong một vòng quay ở chế độ $\times 4$.
-- b) Tính vận tốc quay (RPM).
-
-**Bài 4 (PWM Input Mode).** TIM3 đếm $1\text{ MHz}$. Sau khi đo, $CCR1 = 2000$ và $CCR2 = 500$. Tính chu kỳ, tần số và hệ số đầy của tín hiệu vào.
-
-**Bài 5 (Chọn PSC để đo tần số thấp).** TIM3 ($84\text{ MHz}$, 16-bit) cần đo tín hiệu có tần số thấp nhất $1\text{ Hz}$ bằng Input Capture. Tìm giá trị PSC nhỏ nhất phù hợp và tần số thấp nhất thực tế đo được.
-
-**Bài 6 (Sai số khi đo tần số).** Đo tín hiệu $10\text{ kHz}$ với nhịp đếm $1\text{ MHz}$. Tính sai số tương đối ước tính. Cần nhịp đếm bao nhiêu để sai số nhỏ hơn $0{,}1\%$?
-
-**Bài 7 (OC Toggle).** TIM3 chạy với $PSC = 8399$, $ARR = 0xFFFF$. Tính $\Delta_{\text{ticks}}$ để một kênh nháy $4\text{ Hz}$ (ngõ ra đảo mỗi lần so khớp).
+**Câu 8.** Nếu Timer đếm ở `1 MHz` (`1 µs/tick`), khẳng định nào sau đây là **đúng**?  
+A. Độ chính xác tuyệt đối của toàn phép đo luôn bằng `1 µs` | B. `1 µs` là **độ phân giải thời gian**; sai số thực tế còn phụ thuộc clock HSE/PLL, bộ lọc `ICxF`, nhiễu tín hiệu và xử lý phần mềm | C. Không bao giờ xảy ra sai số lượng tử hóa | D. Không đo được tín hiệu dưới `1 kHz`
 
 ---
 
-### D. Bài tập lập trình
+### Nhóm B – Bài tập tính toán (`Bài 1 – Bài 5`)
 
-- **Bài L1 (loopback đo tần số và duty):** Dùng TIM4 phát PWM $1\text{ kHz}$, duty $30\%$ trên PD12 (`TIM4_CH1`). Nối dây từ PD12 sang PC6. Dùng TIM3 Input Capture (đổi sườn trong Callback) đo tần số và duty, so sánh với giá trị đã phát.
-- **Bài L2 (PWM Input Mode):** Làm lại bài L1 bằng PWM Input Mode (mục 9.9.1). So sánh sai số và tải của CPU với cách đổi sườn.
-- **Bài L3 (OC Toggle):** Viết chương trình bằng thanh ghi để LED D1 (PA6) nháy $1\text{ Hz}$ và LED D3 (PA7) nháy $2\text{ Hz}$ (mục 9.9.4). Dùng nút K1 (PE3) để đổi nhanh gấp đôi tần số nháy của cả hai LED. K1 tích cực mức thấp.
-- **Bài L4 (HC-SR04 và LED cảnh báo):** Đo khoảng cách bằng HC-SR04 (mục 9.9.2). LED D3 (PA7) sáng khi khoảng cách nhỏ hơn $20\text{ cm}$ (LED sáng khi chân ở mức thấp). Nút WK_UP (PA0) bật hoặc tắt chức năng cảnh báo.
-
----
-
-## 9.12 Tài liệu tham khảo
-
-1. **STMicroelectronics, RM0090 Reference Manual:** Các chương *General-purpose timers (TIM2 đến TIM5)*, *Advanced-control timers (TIM1 và TIM8)*, *General-purpose timers (TIM9 đến TIM14)*. Các mục *Input capture mode*, *PWM input mode*, *Output compare mode*, *One-pulse mode*, *Encoder interface mode*. Các thanh ghi `TIMx_CCMR1`, `TIMx_CCMR2`, `TIMx_CCER`, `TIMx_SMCR`.
-2. **STMicroelectronics, Datasheet STM32F407xx:** Bảng *Alternate function mapping* cho các chân `TIMx_CHy`.
-3. **STMicroelectronics, UM1725:** Các hàm `HAL_TIM_IC_*`, `HAL_TIM_OC_*`, `HAL_TIM_Encoder_*`.
-4. **Tài liệu cảm biến siêu âm HC-SR04:** Xung Trigger tối thiểu $10\ \mu\text{s}$, khoảng đo 2 cm đến 400 cm.
-5. **Tài liệu kit STM32 F4VE V2.0 (STM32F407VET6):** LED D1 (PA6), D3 (PA7); nút WK_UP (PA0), K0 (PE4), K1 (PE3). Chân đã nối thiết bị: Flash W25Q16 (PB0, PB3 đến PB5), nền TFT (PB1), bus FSMC, thẻ SD, header nRF24L01.
+1. **Bài 1 – Tính chu kỳ và tần số:** `TIM3` có `F_TIMCLK = 84 MHz`, `PSC = 83`. Hai lần Capture sườn lên liên tiếp (không tràn) thu được `CCR1_1 = 1 200` và `CCR1_2 = 2 200`. Tính: (a) `f_CNT`; (b) thời gian mỗi tick `Δt`; (c) chu kỳ `T`; (d) tần số `f` của tín hiệu vào.
+2. **Bài 2 – Xử lý tràn bộ đếm:** Timer 16-bit chạy tự do (`ARR = 65 535`). Hai mốc chụp liên tiếp là `CCR1_1 = 65 000` và `CCR1_2 = 100` (tràn 1 lần). Tính số tick `ΔN` giữa hai lần Capture, giải thích vì sao phép trừ số nguyên không dấu 16-bit xử lý đúng trường hợp này, và giải thích điều gì xảy ra nếu `ARR` được đổi thành `9 999`.
+3. **Bài 3 – Tính Duty Cycle:** Timer đếm `1 MHz` (`1 µs/tick`), kết quả Capture đo được `N_period = 2 000` ticks và `N_HIGH = 500` ticks. Tính chu kỳ, tần số, thời gian mức cao `T_HIGH` và `Duty Cycle`.
+4. **Bài 4 – Lựa chọn `PSC` theo phạm vi đo:** Timer 16-bit (`ARR = 65 535`) có `F_TIMCLK = 84 MHz`. Cần đo tín hiệu có tần số thấp nhất **`1 Hz`** sao cho chu kỳ tín hiệu không vượt quá một chu kỳ tràn của Timer (`T_overflow ≥ 1 s`). Tìm giá trị nguyên **`PSC` nhỏ nhất** phù hợp.
+5. **Bài 5 – Phân tích sai số lượng tử hóa:** Đo tín hiệu `10 kHz` bằng Input Capture. (a) Với `f_CNT = 1 MHz`, tính `ΔN` và ước lượng sai số lượng tử hóa `1 / ΔN`. (b) Nếu tăng `f_CNT` lên `10 MHz`, tính lại `ΔN` và ước lượng sai số lượng tử hóa; giải thích vì sao đây mới chỉ là sai số lượng tử hóa gần đúng chứ chưa phải sai số tổng của phép đo.
 
 ---
 
-> [!NOTE]
-> Xem [Lab 09A: Input Capture đo tần số, độ rộng xung và khoảng cách HC-SR04](../Thuc_Hanh/Lab_09A_Input_Capture_Do_Tan_So_Va_Do_Rong_Xung_HC_SR04.md) để thực hành đo tần số một xung phát ra từ kit, sau đó đo khoảng cách bằng cảm biến siêu âm HC-SR04.
+### Nhóm C – Bài tập lập trình phân tầng (`L9.1–L9.5` / Chuỗi `T9.1–T9.6`)
 
-**Thẻ liên kết chủ đề:** #stm32f4 #arm_cortex_m4 #giao_trinh #chuong_09 #input_capture #output_compare #pwm_input #encoder #hc_sr04 #bare_metal #hal
+| Mã bài | Nội dung lập trình trên Kit F4VE (`TIM3_CH1 / PC6`) | Mức độ |
+| :-: | :--- | :-: |
+| **L9.1** *(T9.1)* | Cấu hình `TIM3` Input Capture bằng **HAL** đo chu kỳ và tần số theo phương pháp **Polling** (`HAL_TIM_IC_Start()`) rồi chuyển sang **Interrupt** (`HAL_TIM_IC_Start_IT()`) | Cơ bản |
+| **L9.2** *(T9.2)* | Viết lại hoàn chỉnh bài đo tần số bằng thanh ghi **CMSIS** (Mục 9.6.1), có cờ `g_overcap_error` và đẩy phép chia tính tần số về `main()` | Trung bình |
+| **L9.3** *(T9.3)* | Thực hiện xử lý tràn cho cả hai cấu hình: `ARR = 65 535` (tràn 1 lần) và `ARR = 9 999` (kết hợp đếm số lần `Update Event` để đo tín hiệu chậm `5 Hz`) | Trung bình |
+| **L9.4** *(T9.4–T9.5)* | **Bài tích hợp 2 Timer (Bài 9B):** Dùng `TIM4_CH1` (`PD12`) phát PWM `1 kHz` ở Duty `20% / 50% / 80%`, nối dây sang `PC6` để `TIM3_CH1` đo tần số và Duty bằng đổi cực tính; lập bảng đối chiếu sai lệch | Khá |
+| **L9.5** *(T9.6)* | **Mở rộng (Bài 9C):** Làm lại bài L9.4 bằng **PWM Input Mode** (`CH1` Direct + `CH2` Indirect + `Slave Reset`), bổ sung kiểm tra `CCR1 > 0` và timeout mất tín hiệu; so sánh tải ISR với L9.4 | Nâng cao |
+
+*Bảng 9.13 – Chuỗi 5 bài tập lập trình phân tầng Chương 9 (`L9.1–L9.5`) liên kết với bài tích hợp cuối cụm Chương 7–9.*
+
+---
+
+### Nhóm D – Bài tập kiểm chứng Debugger (`D9.1–D9.6`)
+
+Sinh viên thực hiện trọn vẹn 6 bài kiểm chứng phần cứng **`D9.1` đến `D9.6`** quy định tại **Bảng 9.10 (Mục 9.6.5)** và đính kèm ảnh chụp cửa sổ *SFRs / Watch* cho các thanh ghi `TIM3->CNT`, `TIM3->CCR1`, `TIM3->SR` (`CC1IF`, `CC1OF`) và `TIM3->CCMR1` (`IC1F`) trong báo cáo thí nghiệm.
+
+---
+
+### 9.9.1 Đáp án và hướng dẫn giải ngắn gọn
+
+- **Trắc nghiệm nhanh:** `1-B`, `2-B`, `3-B`, `4-B`, `5-B`, `6-B`, `7-B`, `8-B`.
+- **Nhóm B – Bài tập tính toán:**
+  - *Bài 1:* `f_CNT = 84 MHz / 84 = 1 MHz`; `Δt = 1 µs`; `ΔN = 2 200 − 1 200 = 1 000` ticks → **`T = 1 ms`**, **`f = 1 kHz`**.
+  - *Bài 2:* **`ΔN = (65 536 − 65 000) + 100 = 636` ticks** (`(uint16_t)(100U - 65000U) = 636`). Vì `uint16_t` thực hiện số học modulo `2¹⁶ = 65 536`, khớp đúng `ARR + 1` khi `ARR = 65 535`. Nếu `ARR = 9 999`, bộ đếm quay vòng ở `10 000` chứ không phải `65 536`, nên bắt buộc tính `(9 999 + 1 − t1) + t2`.
+  - *Bài 3:* `T = 2 000 µs = 2 ms`; **`f = 500 Hz`**; **`T_HIGH = 500 µs`**; **`Duty = (500 / 2 000) × 100% = 25%`**.
+  - *Bài 4:* Điều kiện `T_overflow = (PSC + 1) × 65 536 / 84 000 000 ≥ 1 s` → `PSC + 1 ≥ 84 000 000 / 65 536 ≈ 1 281,74` → chọn `PSC + 1 = 1 282` → **`PSC = 1 281`** (`T_overflow ≈ 1,0002 s`, `f_min ≈ 0,9998 Hz`).
+  - *Bài 5:* (a) Với `1 MHz`: `ΔN = 1 000 000 / 10 000 = 100` ticks → `ε_quantization ≈ 1 / 100 = 1%`. (b) Với `10 MHz`: `ΔN = 1 000` ticks → `ε_quantization ≈ 1 / 1 000 = 0,1%`. Đây chỉ là ước lượng sai số lượng tử hóa; sai số tổng còn chịu ảnh hưởng của thạch anh HSE/PLL, bộ lọc `ICxF`, nhiễu tín hiệu và độ trễ xử lý.
+
+---
+
+## 9.10 Tài liệu tham khảo
+
+1. STMicroelectronics, *RM0090 Reference Manual Rev 21 (June 2024)*: Chapter 18 (*General-purpose timers TIM2 to TIM5*) — Section 18.3.5 (*Input capture mode*), Section 18.3.6 (*PWM input mode*), Section 18.4.3 (`TIMx_SMCR`), 18.4.7 (`TIMx_CCMR1`), 18.4.9 (`TIMx_CCER`), Figure 159, Figure 160, Figure 162.
+2. STMicroelectronics, *STM32F407xx Datasheet (STM32F407VET6, LQFP100)*: Table 9 – *Alternate function mapping* (`PC6 = TIM3_CH1 AF2`, `PD12 = TIM4_CH1 AF2`).
+3. STMicroelectronics, *UM1725: Description of STM32F4 HAL and Low-layer drivers* & *STM32CubeF4 MCU Package (`v1.27.x / v1.28.x`)* — nhóm hàm `HAL_TIM_IC_*` trong `stm32f4xx_hal_tim.c/.h`.
+4. Sơ đồ nguyên lý Kit STM32F407VET6 (F4VE V2.0): chân trống `PC6` (`TIM3_CH1`, `AF2`), `PD12` (`TIM4_CH1`, `AF2` khi không cắm TFT); các chân gắn ngoại vi onboard cần tránh xung đột (`PA6/PA7` LED D1/D3, `PB1` nền TFT, `PB0/PB3–PB5` Flash W25Q16, `PB6–PB8` header nRF24L01, `PA0` nút `WK_UP`).
+
+---
+
+> [!NOTE] **BÀI THỰC HÀNH TIÊU CHUẨN**
+> Xem **[Lab 09A: Thực hành Input Capture đo tần số và độ rộng xung](../Thuc_Hanh/Lab_09A_Input_Capture_Do_Tan_So_Va_Do_Rong_Xung_HC_SR04.md)** để triển khai đo kiểm tín hiệu loopback trên Kit F4VE *(phần ghép nối cảm biến siêu âm HC-SR04 trong tài liệu Lab dùng làm bài mở rộng chuyển tiếp sang học phần Ghép nối ngoại vi)*.
 
 ---
 
 > **ĐIỀU HƯỚNG GIÁO TRÌNH STM32F407**
-> [← Chương 8: Điều chế độ rộng xung (PWM) và Ứng dụng](Chuong_08_Dieu_Che_Do_Rong_Xung_PWM_Va_Ung_Dung.md) | [🏠 Mục lục Giáo trình](README.md) | [Chương 10: Bộ chuyển đổi tương tự - số (ADC) và DAC →](Chuong_10_Bo_Chuyen_Doi_Tuong_Tu_So_ADC_Va_DAC.md)
+> [← Chương 8: Output Compare và Điều chế độ rộng xung (PWM)](Chuong_08_Dieu_Che_Do_Rong_Xung_PWM_Va_Ung_Dung.md) | [🏠 Mục lục Giáo trình](README.md) | [Chương 10: Bộ chuyển đổi tương tự - số (ADC) và DAC →](Chuong_10_Bo_Chuyen_Doi_Tuong_Tu_So_ADC_Va_DAC.md)
+
+---
+
+**Thẻ liên kết chủ đề**: #stm32f4 #arm_cortex_m4 #giao_trinh #chuong_09 #input_capture #pwm_input #timer #do_tan_so #bare_metal #hal #debugger

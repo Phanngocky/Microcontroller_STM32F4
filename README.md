@@ -19,8 +19,8 @@ Kho học liệu học phần **Vi điều khiển và Lập trình Nhúng (STM3
   - [Chương 5 – Bộ định thời System Tick Timer (SysTick)](Ly_Thuyet/Chuong_05_Bo_Dinh_Thoi_System_Tick_Timer_SysTick.md)
   - [Chương 6 – Bộ quản lý ngắt NVIC và ngắt ngoại vi EXTI](Ly_Thuyet/Chuong_06_Bo_Quan_Ly_Ngat_NVIC_Va_Ngat_Ngoai_Vi_EXTI.md)
   - [Chương 7 – Bộ định thời Timers cơ bản và đa năng](Ly_Thuyet/Chuong_07_Bo_Dinh_Thoi_Timers_Co_Ban_Va_Da_Nang.md)
-  - [Chương 8 – Điều chế độ rộng xung PWM và Ứng dụng](Ly_Thuyet/Chuong_08_Dieu_Che_Do_Rong_Xung_PWM_Va_Ung_Dung.md)
-  - [Chương 9 – Khối Input Capture và Output Compare](Ly_Thuyet/Chuong_09_Khoi_Input_Capture_Va_Output_Compare.md)
+  - [Chương 8 – Output Compare và Điều chế độ rộng xung (PWM)](Ly_Thuyet/Chuong_08_Dieu_Che_Do_Rong_Xung_PWM_Va_Ung_Dung.md)
+  - [Chương 9 – Input Capture và Đo lường Tín hiệu](Ly_Thuyet/Chuong_09_Khoi_Input_Capture_Va_Output_Compare.md)
 - **Giai đoạn 3 – Ghép nối ngoại vi & Ứng dụng hệ thống nhúng (tích hợp DMA):**
   - [Chương 10 – Bộ chuyển đổi tương tự – số ADC và DAC *(tích hợp DMA)*](Ly_Thuyet/Chuong_10_Bo_Chuyen_Doi_Tuong_Tu_So_ADC_Va_DAC.md)
   - [Chương 11 – Truyền thông nối tiếp UART và USART *(tích hợp DMA + IDLE)*](Ly_Thuyet/Chuong_11_Truyen_Thong_Noi_Tiep_UART_Va_USART.md)

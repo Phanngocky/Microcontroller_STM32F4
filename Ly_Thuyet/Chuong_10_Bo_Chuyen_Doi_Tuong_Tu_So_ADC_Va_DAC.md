@@ -1,5 +1,5 @@
 > **ĐIỀU HƯỚNG GIÁO TRÌNH STM32F407**
-> [← Chương 9: Input Capture và Output Compare](Chuong_09_Khoi_Input_Capture_Va_Output_Compare.md) | [🏠 Mục lục Giáo trình](README.md) | [Chương 11: Truyền thông nối tiếp UART và USART →](Chuong_11_Truyen_Thong_Noi_Tiep_UART_Va_USART.md)
+> [← Chương 9: Input Capture và Đo lường Tín hiệu](Chuong_09_Khoi_Input_Capture_Va_Output_Compare.md) | [🏠 Mục lục Giáo trình](README.md) | [Chương 11: Truyền thông nối tiếp UART và USART →](Chuong_11_Truyen_Thong_Noi_Tiep_UART_Va_USART.md)
 
 ---
 
@@ -1259,7 +1259,7 @@ Phát sóng sin $1\text{ kHz}$ trên PA4 bằng DAC, TIM2 và DMA (mục 10.11.4
 ---
 
 > **ĐIỀU HƯỚNG GIÁO TRÌNH STM32F407**
-> [← Chương 9: Input Capture và Output Compare](Chuong_09_Khoi_Input_Capture_Va_Output_Compare.md) | [🏠 Mục lục Giáo trình](README.md) | [Chương 11: Truyền thông nối tiếp UART và USART →](Chuong_11_Truyen_Thong_Noi_Tiep_UART_Va_USART.md)
+> [← Chương 9: Input Capture và Đo lường Tín hiệu](Chuong_09_Khoi_Input_Capture_Va_Output_Compare.md) | [🏠 Mục lục Giáo trình](README.md) | [Chương 11: Truyền thông nối tiếp UART và USART →](Chuong_11_Truyen_Thong_Noi_Tiep_UART_Va_USART.md)
 
 ---
 
