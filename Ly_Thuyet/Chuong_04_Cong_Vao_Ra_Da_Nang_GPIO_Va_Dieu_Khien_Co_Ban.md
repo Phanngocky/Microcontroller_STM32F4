@@ -22,7 +22,7 @@
 > [!NOTE] **Kiến thức cần có**
 > - Chương 1: Kiến trúc lõi ARM Cortex-M4, bus AHB1 và bản đồ bộ nhớ ngoại vi STM32F407.
 > - Chương 2: Quản lý xung nhịp hệ thống RCC và cơ chế Clock Gating trên bus AHB1.
-> - Chương 3 (Mục 3.5 – 3.8): Con trỏ cấu trúc chuẩn CMSIS, từ khóa `volatile` và thao tác bit (`|=`, `&= ~`).
+> - Chương 3 (Mục 3.5 – 3.10): Con trỏ cấu trúc chuẩn CMSIS-Device, từ khóa `volatile` và thao tác trường bit (`|=`, `&= ~`).
 
 ---
 

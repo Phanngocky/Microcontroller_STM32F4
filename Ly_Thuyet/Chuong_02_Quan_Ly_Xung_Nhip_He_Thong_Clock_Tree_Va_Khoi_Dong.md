@@ -734,7 +734,7 @@ FLASH->ACR = FLASH_ACR_ICEN
 ### 2.7.2 Cấu hình bằng CMSIS truy cập thanh ghi (Bare-Metal)
 
 > [!TIP] **Gợi ý trình tự đọc cùng Chương 03:**
-> Đoạn mã dưới đây sử dụng toán tử con trỏ cấu trúc (`RCC->CR`), phép toán bit (`|=`, `&= ~`) và mặt nạ bit của **CMSIS-Device** (`stm32f407xx.h`). Sinh viên mới tiếp cận C nhúng nên đọc phần nguyên lý Clock Tree (Mục 2.1–2.6) ở chương này, sau đó ôn tập **Chương 03** (Mục 3.4–3.8) rồi quay lại phân tích chi tiết từng dòng mã của Mục 2.7.2 và kiểm chứng trên Debugger.
+> Đoạn mã dưới đây sử dụng toán tử con trỏ cấu trúc (`RCC->CR`), phép toán bit (`|=`, `&= ~`) và mặt nạ bit của **CMSIS-Device** (`stm32f407xx.h`). Sinh viên mới tiếp cận C nhúng nên đọc phần nguyên lý Clock Tree (Mục 2.1–2.6) ở chương này, sau đó ôn tập **Chương 03** (Mục 3.5–3.10) rồi quay lại phân tích chi tiết từng dòng mã của Mục 2.7.2 và kiểm chứng trên Debugger.
 
 Đoạn mã dưới đây minh họa trình tự cấu hình cây xung nhịp chuẩn **168 MHz** từ **HSE 8 MHz** thông qua các định nghĩa thanh ghi chuẩn CMSIS-Device (`stm32f4xx.h`):
 

@@ -8,327 +8,465 @@
 
 > [!NOTE]
 > **Tóm tắt nội dung chương:**
-> Bản chất của lập trình tầng thấp Bare-metal trên kiến trúc 32-bit; đối chiếu không gian địa chỉ phẳng của STM32 với vùng SFR của 8051; chuẩn hóa kiểu dữ liệu số nguyên kích thước cố định theo `<stdint.h>`; phân vùng bộ nhớ và phạm vi biến (Global, Local, Static); bản chất cốt tử của từ khóa `volatile` trong chống tối ưu hóa trình biên dịch; kỹ thuật con trỏ can thiệp ô nhớ phần cứng; mô hình ánh xạ cấu trúc (Struct Pointer Mapping) theo chuẩn CMSIS; công thức tính địa chỉ tuyệt đối từ Base Address và Register Offset; kỹ thuật mặt nạ bit (Bit-masking: SET, CLEAR, TOGGLE, CHECK bit); quy chuẩn tổ chức dự án đa mô-đun với cặp file `.h`/`.c` và cơ chế Header Guard; và bài toán ứng dụng Bare-metal hoàn chỉnh điều khiển nút bấm PA0 và LED Onboard PA6 trên Kit STM32F407VET6.
+> Chương này xây dựng nền tảng ngôn ngữ C, tổ chức bộ nhớ và phương pháp truy cập thanh ghi trên STM32F407 theo tuyến kiến thức tích lũy từ cơ bản đến điều khiển phần cứng: bản chất lập trình Bare-metal và phân biệt với CMSIS-Device/HAL; hệ thống hóa cú pháp C cơ bản phục vụ lập trình nhúng; kiểu dữ liệu kích thước cố định (`<stdint.h>`, `<stdbool.h>`) và bố trí Little-Endian trên Cortex-M4; phạm vi (`Scope`), thời gian tồn tại (`Storage duration`) và mô hình phân vùng bộ nhớ (Flash, SRAM, Peripheral); nguyên lý con trỏ và truyền địa chỉ vào hàm; bản chất từ khóa `volatile`, `const` và kiểm chứng trên cửa sổ Disassembly; truy cập thanh ghi qua địa chỉ tuyệt đối, ánh xạ cấu trúc `struct` kèm kiểm chứng `offsetof`/`_Static_assert`; tính địa chỉ từ Base Address và Offset; phép toán bit và cập nhật trường nhiều bit (`Bit Field`); tổ chức dự án đa mô-đun `.h`/`.c`; ví dụ điều khiển nút nhấn `PA0` và LED `PA6` chia theo 4 cấp độ cùng hệ thống 24 bài tập phân tầng (`C3-01` đến `C3-24`) gắn với Debugger.
 
 > [!NOTE] **Mục tiêu học tập**
-> Sau khi học xong chương này, người học có thể:
-> 1. Trình bày được bản chất của phương pháp lập trình Bare-metal và giải thích tại sao vi điều khiển 32-bit Cortex-M4 quản lý thanh ghi qua không gian địa chỉ phẳng Memory-Mapped I/O.
-> 2. Sử dụng thành thạo và chính xác các kiểu dữ liệu kích thước cố định trong thư viện `<stdint.h>` (`uint8_t`, `uint16_t`, `uint32_t`, `int32_t`).
-> 3. Phân biệt được sự khác nhau về vùng nhớ lưu trữ (Data/BSS, Stack, Heap) và vòng đời của biến toàn cục (Global), biến cục bộ (Local), và biến tĩnh (Static).
-> 4. Giải thích sâu sắc 3 trường hợp bắt buộc phải sử dụng từ khóa `volatile` trong hệ thống nhúng (thao tác thanh ghi phần cứng, biến dùng chung trong ngắt ISR, và biến chia sẻ giữa các tác vụ RTOS).
-> 5. Hiểu và áp dụng thành thạo kỹ thuật con trỏ ép kiểu hằng (`*(volatile uint32_t *)0x...`) để can thiệp trực tiếp vào ô nhớ phần cứng.
-> 6. Giải thích nguyên lý ánh xạ cấu trúc `struct` chuẩn CMSIS (`GPIO_TypeDef`, `RCC_TypeDef`) kết hợp cơ chế căn chỉnh mảng đệm (Padding bytes) để khớp hoàn hảo với bản đồ địa chỉ thanh ghi trong RM0090.
-> 7. Tính toán chính xác địa chỉ tuyệt đối của bất kỳ thanh ghi nào dựa trên công thức phân tầng: $\text{Địa chỉ thanh ghi} = \text{PERIPH-BASE} + \text{Bus-Offset} + \text{Peripheral-Offset} + \text{Register-Offset}$.
-> 8. Làm chủ kỹ thuật thao tác bit (Bit-masking) bằng các toán tử logic `|`, `&`, `^`, `~`, `<<` để SET, CLEAR, TOGGLE và READ bit độc lập mà không ảnh hưởng đến các bit lân cận.
-> 9. Thiết kế cấu trúc dự án nhúng đa file chuẩn công nghiệp: phân định rõ vai trò của file giao tiếp `.h` và file cài đặt `.c`, cơ chế chống nạp đệ quy Header Guard (`#ifndef`, `#define`, `#endif`) và từ khóa chia sẻ bộ nhớ `extern`.
+> Sau khi hoàn thành chương này, người học có khả năng:
+> 1. Phân biệt rõ các khái niệm **Bare-metal**, lập trình mức thanh ghi (*Register-level*), **CMSIS-Core**, **CMSIS-Device** và thư viện **HAL**; giải thích sự khác nhau giữa kiến trúc I/O của 8051 và không gian địa chỉ phẳng của STM32F407.
+> 2. Vận dụng các thành phần cơ bản của ngôn ngữ C (biến, hằng, toán tử, điều kiện, vòng lặp, hàm, mảng), thư viện `<stdint.h>`, `<stdbool.h>` và giải thích cách lưu trữ số nguyên 32-bit theo chuẩn Little-Endian trên Cortex-M4.
+> 3. Phân biệt phạm vi truy cập (`Scope`) và thời gian tồn tại (`Storage duration`) của biến toàn cục, cục bộ, `static`, `const` gắn với các vùng nhớ `.text`, `.rodata`, `.data`, `.bss`, Heap và Stack.
+> 4. Sử dụng con trỏ để đọc/ghi dữ liệu, chuyển hướng con trỏ và truyền địa chỉ vào hàm; phân biệt được các dạng kết hợp `const`, `volatile` với con trỏ.
+> 5. Giải thích đúng bản chất từ khóa `volatile` đối với trình biên dịch, kiểm chứng bằng cửa sổ Disassembly ở các mức tối ưu `-O0`/`-O2`, và nêu rõ giới hạn của `volatile` về tính nguyên tử.
+> 6. Tính địa chỉ thanh ghi từ bảng *Register Map* của RM0090, xây dựng và kiểm chứng cấu trúc ánh xạ thanh ghi bằng `sizeof`, `offsetof`, `_Static_assert`.
+> 7. Thực hiện chính xác các phép toán bit (`SET`, `CLEAR`, `TOGGLE`, `CHECK`) và cập nhật trường nhiều bit (như `GPIOA->MODER &= ~(3U << (6U * 2U));`).
+> 8. Tổ chức chương trình thành các mô-đun `.h`/`.c` đúng quy chuẩn Header Guard, `extern`, và dùng Debugger quan sát biến, bộ nhớ, thanh ghi.
 
 > [!NOTE] **Kiến thức cần có**
-> - Chương 1: Kiến trúc lõi Cortex-M4, các bus AHB1/APB, và Bản đồ bộ nhớ ngoại vi (Peripheral Memory Map).
-> - Chương 2: Quản lý xung nhịp RCC và nguyên tắc cấp xung nhịp qua cơ chế Clock Gating trước khi thao tác ngoại vi.
+> - Chương 1: Kiến trúc lõi Cortex-M4, Bus Matrix (AHB1/APB1/APB2) và bản đồ bộ nhớ 4 GB.
+> - Chương 2: Quản lý xung nhịp RCC và nguyên tắc cấp xung qua cơ chế Clock Gating trước khi truy cập ngoại vi.
 
 ---
 
-## 3.1 Lập trình Bare-metal là gì
+## 3.1 Tổng quan lập trình C trong hệ thống nhúng và Bare-metal
 
-### 3.1.1 Khái niệm Bare-metal Programming
+### 3.1.1 Khái niệm Bare-metal, CMSIS và HAL
 
-Trong công nghệ phần mềm nhúng, **Bare-metal Programming** (lập trình trực tiếp trên kim loại / phần cứng thuần túy) là phương pháp viết mã nguồn tương tác trực tiếp tới các thanh ghi vật lý của vi điều khiển mà **hoàn toàn không thông qua hệ điều hành (như FreeRTOS, Linux) hay các bộ thư viện bao bọc mức cao (như STM32Cube HAL)**.
+Trong lập trình hệ thống nhúng, cần phân biệt rạch ròi bốn thuật ngữ thường hay bị đánh đồng:
+- **Bare-metal:** Chương trình chạy trực tiếp trên phần cứng vi điều khiển mà **không có hệ điều hành (OS)** quản lý ứng dụng. Bare-metal **không** đồng nghĩa với việc cấm dùng mọi thư viện hỗ trợ.
+- **Lập trình mức thanh ghi (*Register-level programming*):** Phương pháp cấu hình và điều khiển ngoại vi bằng cách đọc/ghi trực tiếp vào các thanh ghi chức năng của chip.
+- **CMSIS-Core và CMSIS-Device:** Chuẩn do ARM và STMicroelectronics cung cấp. **CMSIS-Core** (`core_cm4.h`) định nghĩa thanh ghi lõi Cortex-M4 (`SysTick`, `NVIC`, `SCB`); **CMSIS-Device** (`stm32f407xx.h`) định nghĩa sẵn địa chỉ cơ sở, cấu trúc `struct` và mặt nạ bit của từng thanh ghi ngoại vi. Khi dùng CMSIS-Device, người học vẫn đang lập trình trực tiếp trên thanh ghi.
+- **HAL (*Hardware Abstraction Layer*):** Lớp thư viện trừu tượng hóa mức cao hơn (`stm32f4xx_hal.h`), đóng gói chuỗi thao tác thanh ghi thành các hàm API và cấu trúc khởi tạo thuận tiện cho phát triển ứng dụng lớn.
 
 <div align="center">
 
-![So sánh kiến trúc phần mềm tiêu chuẩn và Bare-Metal](assets/ch02/fig_030.png)
+![So sánh kiến trúc chương trình có hệ điều hành và kiến trúc Bare-metal](assets/ch03/fig_03_1_baremetal_vs_os.png)
 
-*Hình 3.1 – So sánh kiến trúc phần mềm tiêu chuẩn (có OS / Middleware) và kiến trúc Bare-Metal.*
-
-</div>
-
-Khác với việc lập trình ứng dụng trên máy tính nơi lập trình viên được che chở bởi hệ điều hành, phương pháp Bare-metal mang lại những ưu thế và thách thức đặc thù:
-- **Kiểm soát tuyệt đối phần cứng:** Lập trình viên biết chính xác từng chu kỳ máy CPU đang làm gì, dữ liệu được truyền qua bus nào, cờ trạng thái nào đang dựng lên trong thanh ghi.
-- **Tối ưu hóa thời gian thực (Zero Overhead):** Loại bỏ hoàn toàn các lớp hàm bọc trung gian, các bước kiểm tra điều kiện rườm rà của thư viện. Mã máy sinh ra đạt tốc độ thực thi tối đa (1 chu kỳ xung nhịp) và dung lượng mã Flash/RAM nhỏ nhất.
-- **Tính tất định (Deterministic Timing):** Thời gian đáp ứng của các sự kiện và ngắt hoàn toàn có thể tính toán chính xác đến từng nano-giây.
-
-Về bản chất, vi điều khiển ARM Cortex-M4 quản lý toàn bộ các khối chức năng ngoại vi thông qua hệ thống các ô nhớ có địa chỉ vật lý xác định nằm trong bản đồ bộ nhớ phẳng (Unified Memory Map). Lập trình Bare-metal thực chất là **hành vi định vị tọa độ địa chỉ ô nhớ và can thiệp trực tiếp vào giá trị các bit của các thanh ghi chức năng (Special Function Registers - SFR)** bằng các công cụ toán học và cú pháp chuẩn của ngôn ngữ C.
-
----
-
-### 3.1.2 Sự khác biệt bản chất giữa lập trình 8051 và STM32
-
-Rất nhiều sinh viên khi chuyển từ các dòng vi điều khiển 8-bit truyền thống (như AT89S52 / 8051) sang dòng 32-bit STM32 thường gặp bỡ ngỡ trước sự phức tạp của mã nguồn. Bảng đối chiếu dưới đây làm sáng tỏ sự khác biệt về mặt kiến trúc phần cứng:
-
-<div align="center">
-
-![Kết nối giữa lõi ARM Cortex-M4 và Bus Matrix tới các khối ngoại vi](assets/ch02/fig_031.png)
-
-*Hình 3.2 – Kết nối giữa lõi ARM Cortex-M4 và Bus Matrix tới các khối bộ nhớ và ngoại vi.*
+*Hình 3.1 – So sánh khái quát kiến trúc chương trình có hệ điều hành (OS/Driver) và kiến trúc Bare-metal trên STM32F407.*
 
 </div>
 
-| Tiêu chí so sánh | Vi điều khiển 8-bit cổ điển (8051) | Vi điều khiển 32-bit ARM Cortex-M4 (STM32F407) |
-|---|---|---|
-| **Không gian địa chỉ** | Phân mảnh: Vùng nhớ RAM nội, ROM nội và vùng thanh ghi SFR (`0x80`–`0xFF`) nằm ở các không gian địa chỉ riêng biệt. | **Không gian địa chỉ phẳng 4GB thống nhất (Memory-Mapped I/O):** Mọi thanh ghi ngoại vi nằm chung trên bản đồ bộ nhớ tuyến tính 32-bit. |
-| **Định vị thanh ghi** | Hỗ trợ định vị từng bit trực tiếp phần cứng (Bit-addressable). Lệnh ghi Port rất ngắn gọn: `P0 = 0xFF;`. | **Tổ chức theo cụm cấu trúc (Struct 32-bit):** Mỗi cổng GPIO gồm 10 thanh ghi 32-bit (`MODER`, `ODR`, `BSRR`...) quản lý đa tính năng. Truy xuất qua con trỏ: `GPIOA->ODR = 0xFFFF;`. |
-| **Hạ tầng Bus** | Đơn bus: CPU nối trực tiếp vào các chân Port mà không qua bộ điều phối trung gian. | **Ma trận Bus đa tầng (Multi-layer Bus Matrix):** Tín hiệu từ CPU phải đi qua Bus Matrix, cầu nối AHB1/APB để đến thanh ghi ngoại vi. |
-| **Quản lý năng lượng** | Ngoại vi luôn được cấp nguồn và hoạt động ngay khi chip có điện. | **Cơ chế Clock Gating nghiêm ngặt:** Sau Reset, toàn bộ ngoại vi bị ngắt xung nhịp. Bắt buộc phải bật xung qua `RCC->AHB1ENR` trước khi ghi thanh ghi. |
+So với chương trình chạy qua nhiều lớp trừu tượng, lập trình mức thanh ghi trên nền Bare-metal giúp kiểm soát rõ ràng từng thao tác phần cứng, giảm độ phức tạp của các lớp gọi hàm trung gian và thuận tiện đối chiếu trực tiếp với tài liệu RM0090. Tuy nhiên, cần lưu ý rằng lập trình trực tiếp **không mặc nhiên bảo đảm** thời gian đáp ứng cố định ở mức 1 chu kỳ máy hay luôn nhanh hơn HAL trong mọi tình huống: một câu lệnh C có thể dịch thành nhiều lệnh máy, còn thời gian thực thi thực tế phụ thuộc vào tốc độ bus, số chu kỳ chờ của bộ nhớ Flash (*Wait States*), cơ chế phân xử Bus Matrix và đặc tính ngoại vi.
+
+### 3.1.2 Khác biệt giữa vi điều khiển 8-bit (8051) và 32-bit (STM32F407)
+
+Khi chuyển từ dòng vi điều khiển 8-bit (như 8051) sang STM32F407, sự khác biệt nằm ở chính kiến trúc phần cứng:
+
+| Tiêu chí so sánh | Vi điều khiển 8-bit (8051) | Vi điều khiển 32-bit ARM Cortex-M4 (STM32F407) |
+|:---|:---|:---|
+| **Không gian địa chỉ** | Tách biệt giữa RAM nội, ROM và vùng thanh ghi SFR (`0x80`–`0xFF`). | **Không gian địa chỉ phẳng 4 GB (Memory-Mapped I/O):** Bộ nhớ và toàn bộ thanh ghi ngoại vi dùng chung một không gian địa chỉ 32-bit. |
+| **Cách quản lý Port I/O** | Một thanh ghi 8-bit đại diện trực tiếp cho Port (ví dụ `P0 = 0xFF;`). | Mỗi cổng GPIO gồm **10 thanh ghi 32-bit** (`MODER`, `OTYPER`, `IDR`, `ODR`, `BSRR`...) truy cập qua con trỏ cấu trúc (`GPIOA->ODR`). |
+| **Hệ thống Bus** | Đơn bus, CPU nối trực tiếp vào cổng I/O. | **Ma trận Bus đa tầng (Bus Matrix)** qua các nhánh AHB1, APB1, APB2. |
+| **Cấp xung ngoại vi** | Ngoại vi sẵn sàng hoạt động ngay khi cấp nguồn. | **Cơ chế Clock Gating:** Sau Reset, hầu hết ngoại vi bị tắt xung nhịp; bắt buộc bật bit tương ứng trong `RCC` trước khi ghi thanh ghi. |
+
+*Bảng 3.1 – Đối chiếu đặc điểm kiến trúc truy cập phần cứng giữa 8051 và STM32F407.*
 
 ---
 
-## 3.2 Kiểu dữ liệu chuẩn `<stdint.h>`
+## 3.2 Cơ sở ngôn ngữ C phục vụ lập trình nhúng
 
-Trong ngôn ngữ lập trình C truyền thống (chuẩn C89), kích thước của các kiểu dữ liệu nguyên thủy (như `int`, `short`, `long`) **hoàn toàn không được cố định**, mà phụ thuộc vào kiến trúc của bộ vi xử lý và trình biên dịch (Compiler):
-- Trên vi điều khiển 8-bit (như Arduino Uno / ATmega328P): kiểu `int` chỉ chiếm **16-bit (2 bytes)**.
-- Trên vi điều khiển 32-bit (STM32F407) hoặc máy tính x86: kiểu `int` chiếm **32-bit (4 bytes)**.
+Mục này hệ thống hóa nhanh các thành phần cốt lõi của ngôn ngữ C được sử dụng xuyên suốt các chương điều khiển ngoại vi, giúp người học kết nối trực tiếp cú pháp C với thao tác phần cứng.
 
-Trong lập trình hệ thống nhúng, mọi thanh ghi phần cứng đều có độ rộng vật lý cố định (8-bit, 16-bit, hoặc 32-bit). Nếu sử dụng các kiểu dữ liệu không rõ ràng như `unsigned int`, khi chuyển mã nguồn giữa các nền tảng khác nhau, chương trình sẽ lập tức bị sai lệch kích thước thanh ghi, dẫn đến ghi đè sang các ô nhớ lân cận và gây sập hệ thống.
+### 3.2.1 Cấu trúc chương trình C, biến, hằng và tiền xử lý
 
-Để giải quyết triệt để sự thiếu nhất quán này, chuẩn quốc tế C99 (ISO/IEC 9899:1999) ban hành thư viện tiêu đề tiêu chuẩn `<stdint.h>`, định nghĩa các kiểu dữ liệu số nguyên có độ rộng bit cố định và tường minh:
-
-| Kiểu dữ liệu C truyền thống | Kiểu chuẩn `<stdint.h>` | Kích thước | Dấu | Dải giá trị biểu diễn | Ứng dụng tiêu biểu trong STM32 |
-|---|:---:|:---:|:---:|:---:|---|
-| `unsigned char` | `uint8_t` | 8 bits (1 byte) | Không dấu | $0$ đến $255$ | Đệm dữ liệu UART, mã ASCII, thanh ghi 8-bit. |
-| `signed char` | `int8_t` | 8 bits (1 byte) | Có dấu | $-128$ đến $+127$ | Dữ liệu cảm biến nhiệt độ dải hẹp. |
-| `unsigned short` | `uint16_t` | 16 bits (2 bytes) | Không dấu | $0$ đến $65{,}535$ | Giá trị bộ đếm Timer 16-bit (`TIMx->CNT`, `ARR`), thanh ghi Flash. |
-| `signed short` | `int16_t` | 16 bits (2 bytes) | Có dấu | $-32{,}768$ đến $+32{,}767$ | Dữ liệu cảm biến gia tốc, con quay hồi chuyển (MPU6050). |
-| `unsigned int` | `uint32_t` | 32 bits (4 bytes) | Không dấu | $0$ đến $4{,}294{,}967{,}295$ | Thanh ghi cấu hình ngoại vi 32-bit của STM32, địa chỉ con trỏ ô nhớ. |
-| `signed int` | `int32_t` | 32 bits (4 bytes) | Có dấu | $-2{,}147{,}483{,}648$ đến $+2{,}147{,}483{,}647$ | Kết quả tính toán bộ lọc số DSP, biến tích phân PID. |
-| `unsigned long long` | `uint64_t` | 64 bits (8 bytes) | Không dấu | $0$ đến $\approx 1.84 \times 10^{19}$ | Biến đếm thời gian hệ thống thời gian thực (Microsecond Tick Counter). |
-
-> [!TIP] **Quy ước vàng:**
-> Trong toàn bộ giáo trình và các bài Lab, tuyệt đối không dùng các kiểu `int`, `short`, `long` trần trụi. Mọi khai báo biến và thanh ghi đều bắt buộc sử dụng chuẩn `<stdint.h>` (ví dụ: `uint32_t`, `uint16_t`, `uint8_t`).
-
----
-
-## 3.3 Phân loại biến và Phân vùng bộ nhớ (Global, Local, Static)
-
-Việc khai báo biến trong C không chỉ quyết định phạm vi truy cập (Scope) của phần mềm, mà còn quyết định trực tiếp vị trí ô nhớ vật lý trên chip RAM/Flash (Hardware Memory Segment):
-
-```
-             BẢN ĐỒ PHÂN BỔ BỘ NHỚ BIẾN TRÊN STM32F4
-┌─────────────────────────────────────────────────────────────┐
-│ VÙNG FLASH (Non-volatile):                                  │
-│  - Mã lệnh thực thi: Đoạn .text                             │
-│  - Hằng số bất biến: Đoạn .rodata (const uint32_t ...)      │
-├─────────────────────────────────────────────────────────────┤
-│ VÙNG SRAM (Volatile):                                       │
-│  - Biến toàn cục / static có khởi tạo: Đoạn .data           │
-│  - Biến toàn cục / static chưa khởi tạo: Đoạn .bss          │
-│  - Bộ nhớ cấp phát động (malloc): Vùng HEAP (phát triển lên)│
-│  - Biến cục bộ hàm / Ngăn xếp ngắt: Vùng STACK (phát triển xuống) │
-└─────────────────────────────────────────────────────────────┘
-```
-
-### 3.3.1 Biến toàn cục (Global Variable)
-- **Đặc tính:** Được khai báo bên ngoài tất cả các hàm. Có phạm vi truy cập trên toàn bộ chương trình (hoặc chia sẻ qua nhiều file bằng từ khóa `extern`).
-- **Vị trí bộ nhớ:** Được cấp phát cố định trong vùng RAM Data Segment (`.data` nếu có khởi tạo giá trị khác 0, hoặc `.bss` nếu chưa khởi tạo). Tồn tại vĩnh viễn suốt vòng đời hoạt động của vi điều khiển.
-- **Hạn chế:** Tiêu tốn RAM vĩnh viễn, dễ bị xung đột dữ liệu ngoài ý muốn nếu nhiều hàm hoặc ngắt cùng ghi đè.
-
-### 3.3.2 Biến cục bộ (Local Variable)
-- **Đặc tính:** Khai báo bên trong thân hàm hoặc khối lệnh `{ }`. Chỉ có giá trị sử dụng trong phạm vi hàm đó.
-- **Vị trí bộ nhớ:** Được cấp phát động trên Ngăn xếp Stack. Khi hàm được gọi, con trỏ ngăn xếp dịch chuyển để tạo ô nhớ cho biến; khi hàm kết thúc (lệnh `return`), vùng nhớ này tự động bị giải phóng.
-- **Ưu điểm:** Tiết kiệm RAM tối đa. Không lưu lại giá trị giữa các lần gọi hàm kế tiếp.
-
-### 3.3.3 Biến tĩnh (Static Variable)
-- **Cú pháp:** `static uint32_t counter = 0;`
-- **Bản chất:** Biến static trong hàm là sự kết hợp độc đáo: nó có **phạm vi truy cập cục bộ** (chỉ hàm khai báo mới được dùng, tránh bị can thiệp từ ngoài) nhưng lại có **thời gian tồn tại vĩnh viễn** như biến toàn cục (lưu tại Data Segment). Nó chỉ khởi tạo duy nhất 1 lần khi khởi động chip và **lưu giữ nguyên vẹn giá trị** giữa các lần gọi hàm kế tiếp.
-
----
-
-## 3.4 Từ khóa volatile
-
-Trong lập trình hệ thống nhúng, **`volatile` là từ khóa quan trọng bậc nhất**. Đây là một chỉ thị nghiêm ngặt gửi tới trình biên dịch (Compiler): *"Giá trị của biến này có thể bị thay đổi bất cứ lúc nào bởi một tác nhân bên ngoài phần cứng hoặc luồng ngắt; do đó trình biên dịch KHÔNG ĐƯỢC PHÉP áp dụng bất kỳ biện pháp tối ưu hóa thanh ghi (Cache Optimization) nào lên biến này, mà bắt buộc phải đọc/ghi trực tiếp vào ô nhớ RAM thật trong mỗi lần thực thi."*
-
-### 3.4.1 Phân tích lỗi tối ưu hóa thường gặp (Vòng lặp vô hạn do thiếu volatile)
-
-Xét đoạn mã chờ cờ sự kiện nút nhấn chuyển trạng thái:
+Một chương trình C nhúng tối thiểu gồm các chỉ thị tiền xử lý (`#include`, `#define`), khai báo hằng/biến, nguyên mẫu hàm và hàm điểm vào `main()`:
 
 ```c
-// TRƯỜNG HỢP 1: KHÔNG DÙNG volatile (Nguy cơ lỗi treo hệ thống)
-uint8_t flag = 0;
+#include <stdint.h>                 /* Nạp định nghĩa kiểu nguyên kích thước cố định */
+#include <stdbool.h>                /* Nạp kiểu logic bool, true, false */
 
-void Wait_For_Button(void) {
-    while (flag == 0) {
-        // Chờ hàm ngắt EXTI nhảy vào đặt flag = 1
+#define LED1_PIN       6U           /* Hằng thay thế bởi tiền xử lý trước khi biên dịch */
+const uint32_t MAX_BLINK = 10U;     /* Biến hằng chỉ đọc, có kiểm tra kiểu dữ liệu */
+
+uint32_t Sum_Two(uint32_t a, uint32_t b);  /* Nguyên mẫu hàm (Function Prototype) */
+
+int main(void) {
+    uint32_t count = Sum_Two(2U, 3U);
+    while (1) {                     /* Vòng lặp vô hạn giữ chương trình nhúng chạy liên tục */
+        (void)count;
     }
+}
+
+uint32_t Sum_Two(uint32_t a, uint32_t b) {
+    return a + b;
 }
 ```
 
-- **Cách trình biên dịch tối ưu hóa:** Khi bật mức tối ưu hóa cao (`-O2` hoặc `-O3`), Compiler phân tích thấy bên trong thân vòng lặp `while` hoàn toàn không có câu lệnh nào làm thay đổi biến `flag`. Để tối ưu tốc độ, trình biên dịch sinh mã hợp ngữ nạp giá trị của `flag` từ RAM vào thanh ghi CPU (ví dụ thanh ghi `R0`) **đúng một lần duy nhất**, sau đó vòng lặp chỉ kiểm tra thanh ghi `R0`:
-  ```assembly
-  LDR   R0, [flag]      ; Đọc biến flag từ RAM vào R0 một lần duy nhất
-  LOOP:
-  CMP   R0, #0          ; So sánh R0 với 0
-  BEQ   LOOP            ; Nếu bằng 0, nhảy quẩn tại chỗ (Vòng lặp vô hạn!)
-  ```
-  Hệ quả: Ngay cả khi nút bấm được nhấn và hàm ngắt đã nhảy vào ghi `flag = 1` trong ô nhớ RAM, CPU vẫn mải miết kiểm tra thanh ghi `R0` (vẫn đang lưu giá trị cũ là 0). Chương trình bị **treo vĩnh viễn trong vòng lặp vô hạn!**
+### 3.2.2 Các nhóm toán tử và thứ tự ưu tiên thường dùng
 
-- **Khi có từ khóa `volatile`:**
-  ```c
-  // TRƯỜNG HỢP 2: CÓ TỪ KHÓA volatile (Chuẩn mực hệ thống nhúng)
-  volatile uint8_t flag = 0;
-  ```
-  Trình biên dịch bị cấm tối ưu hóa, buộc phải sinh mã hợp ngữ đọc lại ô nhớ RAM trong từng chu kỳ lặp:
-  ```assembly
-  LOOP:
-  LDRB  R0, [flag]      ; BẮT BUỘC đọc lại giá trị mới nhất từ ô nhớ RAM
-  CMP   R0, #0
-  BEQ   LOOP            ; Thoát vòng lặp ngay khi RAM thay đổi thành 1
-  ```
+Để đọc và viết đúng biểu thức cấu hình thanh ghi, cần phân biệt rành mạch giữa **toán tử logic** (`&&`, `||`, `!` — cho kết quả đúng/sai) và **toán tử thao tác từng bit** (`&`, `|`, `^`, `~` — tác động lên từng bit nhị phân):
 
-### 3.4.2 Ba trường hợp bắt buộc phải sử dụng volatile trong hệ thống nhúng
-1. **Thao tác với các thanh ghi ngoại vi (Memory-Mapped I/O Registers):** Giá trị trong các thanh ghi như `GPIOA->IDR`, `USART1->SR`, `ADC1->DR` liên tục biến đổi theo trạng thái điện áp thực tế bên ngoài chip mà phần mềm không kiểm soát được.
-2. **Biến toàn cục dùng chung giữa hàm ngắt (ISR) và luồng chính (`main`):** Hàm ngắt xảy ra bất đồng bộ và cắt ngang luồng tuần hoàn của hàm `main()`.
-3. **Biến chia sẻ giữa nhiều tác vụ trong Hệ điều hành thời gian thực (RTOS Tasks).**
+| Nhóm toán tử | Ký hiệu | Ý nghĩa & Ứng dụng trong lập trình thanh ghi |
+|:---|:---:|:---|
+| **Số học** | `+`, `-`, `*`, `/`, `%` | Tính vị trí bit (`pin * 2U`), tính hệ số chia `PSC`/`ARR`. |
+| **So sánh** | `==`, `!=`, `>`, `<`, `>=`, `<=` | Kiểm tra cờ trạng thái hoặc ngưỡng đo cảm biến. |
+| **Logic** | `&&`, `\|\|`, `!` | Ghép điều kiện rẽ nhánh (`if (btn_ok && led_en)`). |
+| **Thao tác bit** | `&`, `\|`, `^`, `~` | Lọc bit (`&`), đặt bit (`\|`), đảo bit (`^`), đảo mặt nạ (`~`). |
+| **Dịch bit** | `<<`, `>>` | Dịch bit `1U` hoặc mặt nạ đến đúng vị trí trường bit (`3U << 12`). |
+| **Gán kết hợp** | `+=`, `-=`, `\|=`, `&=`, `^=` | Cập nhật giá trị biến hoặc thanh ghi ngắn gọn (`reg \|= mask;`). |
 
-> [!WARNING] **Giới hạn của `volatile` — Không đảm bảo tính nguyên tử (Atomicity):**
-> Từ khóa `volatile` chỉ ngăn trình biên dịch tối ưu hóa (cache vào thanh ghi CPU hoặc loại bỏ lệnh đọc/ghi thừa). `volatile` **không** biến phép toán đọc–sửa–ghi (như `counter++` hay `GPIOA->ODR |= mask`) thành thao tác nguyên tử và **không** thay thế được cơ chế đồng bộ hóa. Khi nhiều luồng hoặc ngắt cùng sửa một biến/thanh ghi, vẫn cần thanh ghi ghi đơn nguyên tử (như `GPIOA->BSRR`), đoạn găng khóa ngắt tạm thời (`__disable_irq()` / `__enable_irq()`), hoặc Mutex trong RTOS.
+*Bảng 3.2 – Các nhóm toán tử cốt lõi trong ngôn ngữ C nhúng.*
+
+> [!WARNING] **Lỗi rất phổ biến: nhầm giữa `&&` và `&`, hoặc quên ngoặc khi so sánh bit:**
+> - Viết `if (a && b)` kiểm tra cả `a` và `b` đều khác `0` (AND logic), còn `reg = a & b;` thực hiện phép AND trên từng cặp bit tương ứng.
+> - Trong ngôn ngữ C, toán tử so sánh `!=` và `==` có **độ ưu tiên cao hơn** toán tử bit `&`. Do đó, bắt buộc bọc ngoặc biểu thức `if ((reg & mask) != 0U)` — nếu viết thiếu ngoặc `if (reg & mask != 0U)`, trình biên dịch hiểu thành `reg & (mask != 0U)` dẫn đến kết quả sai.
+
+### 3.2.3 Cấu trúc điều khiển, vòng lặp, hàm và mảng
+
+Các cấu trúc điều khiển (`if / else`, `switch`), vòng lặp (`for`, `while`, `do-while`), hàm và mảng được dùng trực tiếp để kiểm tra nút nhấn, tạo mẫu LED và quản lý danh sách chân:
+
+```c
+/* Ví dụ kết hợp mảng, vòng lặp, điều kiện và hàm trong điều khiển LED giả lập */
+static uint8_t g_led_pattern[4] = {0U, 1U, 1U, 0U};
+
+bool Is_Led_Active(uint8_t index) {
+    if (index >= 4U) {
+        return false;
+    }
+    return (g_led_pattern[index] != 0U);
+}
+
+uint32_t Count_Active_Leds(void) {
+    uint32_t total = 0U;
+    for (uint8_t i = 0U; i < 4U; i++) {
+        if (Is_Led_Active(i)) {
+            total++;
+        }
+    }
+    return total;
+}
+```
 
 ---
 
-## 3.5 Con trỏ và truy cập thanh ghi phần cứng
+## 3.3 Kiểu dữ liệu và biểu diễn dữ liệu
 
-Con trỏ (Pointer) là biến đặc biệt dùng để lưu trữ địa chỉ của một ô nhớ khác trong không gian bộ nhớ 4 GB của vi điều khiển. Trong lập trình Bare-metal, con trỏ là cầu nối trực tiếp cho phép mã nguồn C đọc và ghi xuống từng thanh ghi vật lý của chip mà không cần đến bất kỳ lớp hệ điều hành trung gian nào.
+### 3.3.1 Kiểu số nguyên kích thước cố định (`<stdint.h>`) và kiểu logic (`<stdbool.h>`)
 
-### 3.5.1 Truy cập bộ nhớ bằng con trỏ
+Trong chuẩn C truyền thống, độ rộng của `int`, `short`, `long` có thể thay đổi tùy kiến trúc vi xử lý (ví dụ `int` rộng 16 bit trên một số chip 8-bit, nhưng rộng 32 bit trên STM32F407). Khi làm việc với thanh ghi phần cứng 32-bit, khung truyền UART 8-bit hay bộ đếm Timer 16-bit, việc kiểm soát chính xác số byte là yêu cầu bắt buộc. Thư viện `<stdint.h>` (chuẩn C99) và `<stdbool.h>` cung cấp các kiểu tường minh:
+
+| Kiểu dữ liệu chuẩn | Kích thước | Dấu | Miền giá trị | Ứng dụng tiêu biểu trên STM32F407 |
+|:---:|:---:|:---:|:---:|:---|
+| `bool` (`<stdbool.h>`) | 1 byte | Logic | `false` (`0`), `true` (`1`) | Trạng thái nút nhấn, cờ báo sự kiện đúng/sai. |
+| `uint8_t` | 8 bit (1 byte) | Không dấu | $0$ đến $255$ | Bộ đệm byte UART, mã ASCII, chỉ số chân `0..15`. |
+| `int8_t` | 8 bit (1 byte) | Có dấu | $-128$ đến $+127$ | Độ lệch nhiệt độ hoặc sai số dải hẹp. |
+| `uint16_t` | 16 bit (2 byte) | Không dấu | $0$ đến $65\,535$ | Thanh ghi Timer 16-bit (`PSC`, `ARR`), mặt nạ 16 chân `GPIO_PIN_x`. |
+| `int16_t` | 16 bit (2 byte) | Có dấu | $-32\,768$ đến $+32\,767$ | Dữ liệu thô cảm biến quán tính, mã nhiệt độ bù hai DS18B20. |
+| `uint32_t` | 32 bit (4 byte) | Không dấu | $0$ đến $4\,294\,967\,295$ | Thanh ghi ngoại vi 32-bit của STM32, địa chỉ bộ nhớ, mốc `uwTick`. |
+| `int32_t` | 32 bit (4 byte) | Có dấu | $-2\,147\,483\,648$ đến $+2\,147\,483\,647$ | Tích phân bộ điều khiển PID, kết quả xử lý tín hiệu số. |
+| `uint64_t` | 64 bit (8 byte) | Không dấu | $0$ đến $\approx 1{,}84 \times 10^{19}$ | Bộ đếm thời gian dài hoặc mã ROM 64-bit 1-Wire. |
+
+*Bảng 3.3 – Các kiểu dữ liệu chuẩn `<stdint.h>` và `<stdbool.h>` dùng trong lập trình STM32F407.*
+
+> [!TIP] **Quy ước chọn kiểu dữ liệu thực tế:**
+> - **Ưu tiên** các kiểu có độ rộng cố định trong `<stdint.h>` cho thanh ghi phần cứng, khung truyền thông và cấu trúc dữ liệu cần kiểm soát chặt kích thước; không nhất thiết biến nào cũng phải dùng `uint32_t` nếu dải giá trị nhỏ. Các kiểu chuẩn như `int`, `unsigned int`, `size_t`, `bool` vẫn có vai trò hợp lý (ví dụ `size_t` cho kích thước mảng, `int` cho hàm `main(void)`).
+> - **Phân biệt có dấu và không dấu:** Luôn dùng kiểu **không dấu** (`uint32_t`, hậu tố `U`/`UL`) khi thực hiện phép dịch bit và mặt nạ bit. Dịch trái làm tràn vào bit dấu trên số có dấu (`int32_t`) là hành vi không xác định (*Undefined Behavior*) trong chuẩn C; đồng thời tránh so sánh trực tiếp số có dấu âm với số không dấu.
+
+### 3.3.2 Biểu diễn nhị phân, thập lục phân và thứ tự byte Little-Endian
+
+Mỗi chữ số thập lục phân (Hex) tương ứng đúng **4 bit nhị phân** (1 nibble), nên một giá trị 32-bit gồm đúng 8 chữ số Hex (4 byte). Lõi ARM Cortex-M4 trên STM32F407 mặc định vận hành theo chuẩn **Little-Endian**: **byte có trọng số thấp nhất (LSB) được lưu tại ô nhớ có địa chỉ nhỏ nhất**.
+
+Xét khai báo biến 32-bit sau:
+
+```c
+uint32_t value = 0x12345678U;
+```
+
+Cách phân tách 4 byte và bố trí của `value` trong bộ nhớ SRAM cùng hiển thị tương ứng trên cửa sổ *Memory* của Debugger được minh họa trên **Hình 3.2**:
+
+<div align="center">
+
+![Biểu diễn biến uint32_t trong bộ nhớ Little-Endian trên Cortex-M4 và cửa sổ Memory Debugger](assets/ch03/fig_03_2_little_endian_uint32.png)
+
+*Hình 3.2 – Biểu diễn biến `uint32_t value = 0x12345678U;` trên 4 byte liên tiếp theo chuẩn Little-Endian của lõi Cortex-M4 và góc nhìn tương ứng trên cửa sổ Memory của Debugger.*
+
+</div>
+
+Từ **Hình 3.2**, người học đối chiếu trực tiếp 4 điểm khi thực hành Debugger:
+1. Biến `value` chiếm kích thước **4 byte** (`sizeof(value) == 4`).
+2. Giá trị `0x12345678` tách thành 4 byte: `0x12` (MSB), `0x34`, `0x56`, `0x78` (LSB).
+3. Trên Cortex-M4 Little-Endian, byte đặt tại địa chỉ thấp nhất (`&value`) là **`0x78`**.
+4. Trên cửa sổ *Memory* của Keil MDK hoặc STM32CubeIDE, nếu chọn chế độ xem 8-bit (*Byte*) ta thấy chuỗi `78 56 34 12`, còn khi chọn chế độ xem 32-bit (*Word*) IDE tự ghép lại thành `0x12345678`.
+
+---
+
+## 3.4 Biến và phân vùng bộ nhớ
+
+Khi phân tích biến trong ngôn ngữ C nhúng, cần tách bạch rõ hai thuộc tính độc lập thay vì gộp chung thành "loại vùng nhớ":
+- **Phạm vi truy cập (*Scope*):** Vùng mã nguồn được phép nhìn thấy và sử dụng tên biến (trong một khối lệnh `{ }`, trong một tệp `.c`, hay trên toàn dự án).
+- **Thời gian tồn tại (*Storage duration*):** Khoảng thời gian ô nhớ của biến tồn tại khi chương trình chạy (chỉ trong lần gọi khối lệnh đó hay tồn tại suốt thời gian hoạt động của MCU).
+
+Từ khóa `static` không phải một vùng nhớ riêng mà là bộ chỉ định làm thay đổi phạm vi liên kết (khi đặt ngoài hàm) hoặc kéo dài thời gian tồn tại sang toàn thời gian chạy (khi đặt trong hàm):
+
+| Cách khai báo biến | Phạm vi truy cập (*Scope*) | Thời gian tồn tại (*Storage duration*) | Vị trí lưu trữ thường gặp |
+|:---|:---|:---|:---|
+| **Biến toàn cục (`global`)** | Từ vị trí khai báo trở đi; có thể chia sẻ sang tệp khác qua `extern` | Toàn thời gian chạy | SRAM: `.data` (khởi tạo ≠ 0) hoặc `.bss` (= 0) |
+| **Biến cục bộ thông thường (`local`)** | Chỉ bên trong hàm hoặc khối `{ }` khai báo | Trong suốt lần thực thi khối đó | Thường trên **Stack** hoặc trực tiếp trong **thanh ghi CPU** (`R0–R3`) |
+| **Biến cục bộ `static`** | Chỉ bên trong hàm hoặc khối `{ }` khai báo | Toàn thời gian chạy (giữ giá trị giữa các lần gọi hàm) | SRAM: `.data` hoặc `.bss` |
+| **Biến toàn cục `static`** | Giới hạn trong **duy nhất tệp `.c`** chứa nó (không `extern` được) | Toàn thời gian chạy | SRAM: `.data` hoặc `.bss` |
+| **Biến hằng `const`** | Tùy vị trí khai báo (toàn cục hoặc cục bộ) | Tùy cách khai báo | Thường đặt trong **Flash (`.rodata`)** nếu là hằng toàn cục/static |
+
+*Bảng 3.4 – Phân biệt phạm vi truy cập, thời gian tồn tại và vị trí lưu trữ thường gặp của các loại biến trong C nhúng.*
+
+> [!NOTE] **Tránh ngộ nhận về biến cục bộ và Stack:**
+> Biến cục bộ không phải lúc nào cũng nằm trên Stack. Trình biên dịch có quyền giữ biến cục bộ ngay trong thanh ghi lõi CPU (`R0–R12`) để tăng tốc, hoặc thậm chí tối ưu hóa bỏ hẳn biến nếu không cần cấp phát địa chỉ. Stack là cách bố trí thường gặp khi biến cần có địa chỉ trên bộ nhớ (ví dụ khi lấy `&x`) hoặc khi số lượng biến vượt quá số thanh ghi rảnh.
+
+Bản đồ phân vùng bộ nhớ điển hình của một chương trình nhúng biên dịch cho STM32F407 được tổng hợp trên **Hình 3.3**:
+
+<div align="center">
+
+![Mô hình bố trí các phân vùng bộ nhớ Flash, SRAM và Ngoại vi trên STM32F407](assets/ch03/fig_03_3_memory_layout_stm32f4.png)
+
+*Hình 3.3 – Mô hình bố trí điển hình các phân vùng bộ nhớ chương trình trên STM32F407: Flash (`.text`, `.rodata`), SRAM (`.data`, `.bss`, Heap, Stack) và không gian thanh ghi ngoại vi (Peripheral).*
+
+</div>
+
+---
+
+## 3.5 Con trỏ và địa chỉ bộ nhớ
+
+Con trỏ (*Pointer*) là nền tảng trực tiếp của toàn bộ cơ chế truy cập thanh ghi trên STM32. Trước khi áp dụng cho địa chỉ thanh ghi phần cứng, ta xây dựng khái niệm con trỏ theo 5 bước cơ bản trên biến thông thường.
+
+### 3.5.1 Biến, địa chỉ và khai báo con trỏ
+
+**Bước 1 – Biến và toán tử lấy địa chỉ `&`:** Khi khai báo `uint32_t x = 10U;`, `x` là một đối tượng kiểu `uint32_t` chiếm 4 byte tại một địa chỉ trong bộ nhớ. Toán tử `&x` trả về địa chỉ bắt đầu của đối tượng đó.
+
+**Bước 2 – Khai báo con trỏ:** Câu lệnh `uint32_t *ptr = &x;` gồm bốn thành phần rõ ràng:
+- `uint32_t`: kiểu dữ liệu của đối tượng đích mà con trỏ sẽ đọc/ghi (quy định kích thước truy xuất là 4 byte).
+- `*` (trong khai báo): xác nhận `ptr` là biến con trỏ.
+- `ptr`: bản thân biến con trỏ (trên ARM Cortex-M4 32-bit, mọi con trỏ đều chiếm **4 byte** để lưu đủ địa chỉ 32-bit).
+- `&x`: giá trị địa chỉ gán ban đầu cho `ptr`.
+
+**Bước 3 – Phân biệt ba biểu thức `ptr`, `&ptr` và `*ptr`:**
+
+| Biểu thức | Ý nghĩa chính xác | Ví dụ minh họa (theo Hình 3.4) |
+|:---:|:---|:---|
+| **`ptr`** | Giá trị **địa chỉ đích** đang lưu bên trong biến con trỏ | `0x2000 0004` (địa chỉ của `x`) |
+| **`&ptr`** | Địa chỉ của **chính biến con trỏ `ptr`** trong bộ nhớ | `0x2000 000C` |
+| **`*ptr`** | **Nội dung đối tượng** tại địa chỉ mà `ptr` đang trỏ tới (giải tham chiếu) | `10` (chính là giá trị của `x`) |
+
+*Bảng 3.5 – Phân biệt ba biểu thức cơ bản khi thao tác với con trỏ.*
+
+### 3.5.2 Thay đổi dữ liệu, chuyển hướng con trỏ và truyền con trỏ vào hàm
+
+**Bước 4 – Phân biệt thay đổi dữ liệu (`*ptr = ...`) và chuyển hướng trỏ (`ptr = ...`):** Quan sát **Hình 3.4** (lưu ý các địa chỉ `0x2000 0004`, `0x2000 0008`, `0x2000 000C` là **địa chỉ minh họa** để dễ hình dung; thực tế vị trí biến cục bộ do trình biên dịch và Stack quyết định).
 
 <div align="center">
 
 ![Nguyên lý biến con trỏ trong bộ nhớ SRAM, phép gán và truyền con trỏ vào hàm](assets/ch03/fig_03_3_pointer_memory_basics.png)
 
-*Hình 3.3 – Nguyên lý biến con trỏ trên bộ nhớ SRAM của STM32F407 (A), phân biệt hai phép gán `*ptr = ...` và `ptr = ...` (B), và cơ chế truyền con trỏ vào hàm để tác động trực tiếp lên ô nhớ gốc (C).*
+*Hình 3.4 – Nguyên lý biến con trỏ trên bộ nhớ SRAM minh họa (A), phân biệt phép thay đổi dữ liệu `*ptr = 25` với phép chuyển hướng `ptr = &y` (B), và cơ chế truyền con trỏ vào hàm để tác động trực tiếp lên ô nhớ gốc (C).*
 
 </div>
 
-Quan sát phần A của Hình 3.3, mỗi biến khai báo trong C đều được cấp phát tại một địa chỉ xác định trên SRAM (vùng `0x2000 0000` trở đi trên STM32F407): giả sử để minh họa, biến `x` nằm tại `0x2000 0004` lưu giá trị `10`, biến `y` nằm tại `0x2000 0008` lưu giá trị `99`. *(Lưu ý: Các địa chỉ `0x2000 0004`, `0x2000 0008`, `0x2000 000C` trong hình và đoạn mã chỉ là **địa chỉ minh họa**; trên thực tế, biến cục bộ trong hàm được trình biên dịch đặt trên vùng Stack hoặc giữ tạm trực tiếp trong thanh ghi lõi `R0–R3` của CPU.)* Khác với biến thường, biến con trỏ được khai báo theo cú pháp `kiểu_dữ_liệu *tên_con_trỏ;` (ví dụ `uint32_t *ptr = &x;`) dùng để lưu **địa chỉ** của ô nhớ đích chứ không lưu giá trị dữ liệu trực tiếp: ô nhớ `0x2000 000C` của `ptr` chứa con số `0x2000 0004` chính là địa chỉ lấy từ toán tử `&x`. Trên kiến trúc ARM Cortex-M4 32-bit, bản thân mọi biến con trỏ đều chiếm đúng **4 byte** để chứa đủ địa chỉ 32-bit; còn kiểu dữ liệu khai báo kèm theo (`uint8_t *`, `uint16_t *`, `uint32_t *`) quy định độ rộng dữ liệu mỗi lần CPU truy xuất ô nhớ đích (với thanh ghi STM32F407 rộng 32 bit, ta dùng `uint32_t *`).
+Phép gán `*ptr = 25U;` giữ nguyên hướng trỏ của `ptr` nhưng ghi đè `25` vào ô nhớ của `x`. Ngược lại, phép gán `ptr = &y;` chỉ đổi địa chỉ lưu bên trong `ptr` sang `y` mà không làm thay đổi giá trị của `x`.
 
-Khi thao tác với con trỏ, ta cần phân biệt rạch ròi ba biểu thức `ptr`, `&ptr` và `*ptr`, cũng như hai dạng phép gán minh họa ở phần B của Hình 3.3. Biểu thức `ptr` trả về địa chỉ đang được lưu bên trong con trỏ (`0x2000 0004`); `&ptr` là địa chỉ riêng của chính biến con trỏ (`0x2000 000C`); còn toán tử giải tham chiếu `*ptr` cho phép đọc hoặc ghi thẳng vào nội dung ô nhớ mà `ptr` đang trỏ tới. Do đó, phép gán **`*ptr = 25;`** giữ nguyên hướng trỏ của `ptr` nhưng ghi đè giá trị `25` xuống ô nhớ `0x2000 0004`, khiến biến `x` lập tức đổi từ `10` thành `25`. Ngược lại, phép gán **`ptr = &y;`** (hoặc gán hai con trỏ cùng kiểu `p2 = ptr;`) chỉ thay đổi địa chỉ lưu trong biến con trỏ để trỏ sang ô nhớ mới (`0x2000 0008`), hoàn toàn không làm thay đổi dữ liệu cũ của `x`.
-
-Đặc điểm cốt lõi nhất của con trỏ trong lập trình nhúng nằm ở kỹ thuật **truyền con trỏ vào hàm (Pass-by-Pointer)** ở phần C của Hình 3.3. Nếu ta truyền một biến hoặc giá trị thanh ghi theo kiểu tham trị (`void Set_Bit(uint32_t r)`), hàm chỉ nhận một bản sao tạm trên Stack nên mọi thay đổi lên `r` đều bị hủy khi thoát hàm, không làm đổi ô nhớ gốc. Trái lại, khi truyền **địa chỉ** qua tham số con trỏ (`void Set_Bit(volatile uint32_t *reg, uint8_t bit)`), câu lệnh giải tham chiếu `*reg |= (1U << bit);` bên trong hàm sẽ ghi xuyên qua địa chỉ thực xuống đúng ô nhớ gốc. Nhờ kiến trúc Memory-Mapped I/O của STM32F407, chỉ cần địa chỉ truyền vào là địa chỉ của một thanh ghi ngoại vi, mọi thao tác thay đổi nội dung con trỏ (`*reg = ...`) sẽ lập tức làm trạng thái mạch phần cứng thay đổi theo:
+**Bước 5 – Truyền tham trị so với truyền con trỏ vào hàm:** Trong lập trình driver nhúng, hàm cấu hình cần ghi thay đổi vào biến gốc hoặc thanh ghi gốc của người gọi. Xét đối chiếu hai hàm dưới đây:
 
 ```c
-/* Hàm dùng chung đặt 1 bit lên mức 1 thông qua con trỏ */
-void Set_Bit(volatile uint32_t *reg, uint8_t bit) {
-    *reg |= (1U << bit);   /* Ghi trực tiếp vào ô nhớ/thanh ghi mà reg đang trỏ tới */
+/* Truyền tham trị (Pass-by-Value): chỉ sửa bản sao cục bộ, KHÔNG đổi biến gốc */
+void Set_Value(uint32_t value) {
+    value = 100U;
 }
 
-void Pointer_Demo(void) {
-    uint32_t x = 10, y = 99;
-    uint32_t *ptr = &x;    /* Khai báo con trỏ và gán địa chỉ biến x (0x2000 0004) */
+/* Truyền địa chỉ qua con trỏ (Pass-by-Pointer): ghi trực tiếp vào ô nhớ gốc */
+void Set_Value_By_Pointer(uint32_t *pValue) {
+    *pValue = 100U;
+}
 
-    *ptr = 25;             /* Đổi NỘI DUNG tại địa chỉ đích -> x đổi thành 25 */
-    ptr  = &y;             /* Đổi HƯỚNG TRỎ sang y (0x2000 0008) -> x vẫn là 25 */
+void Pointer_Basic_Demo(void) {
+    uint32_t x = 10U;
+    uint32_t y = 20U;
+    uint32_t *ptr = &x;
 
-    /* Truyền địa chỉ biến (hoặc địa chỉ thanh ghi) vào hàm để sửa trực tiếp ô nhớ gốc */
-    volatile uint32_t sim_reg = 0;
-    Set_Bit(&sim_reg, 6);  /* sim_reg đổi trực tiếp thành 0x0000 0040 (bit 6 = 1) */
+    *ptr = 15U;               /* Đổi dữ liệu tại đích -> x trở thành 15 */
+    ptr  = &y;                /* Chuyển hướng con trỏ sang y -> x vẫn là 15 */
+
+    Set_Value(x);             /* Sau dòng này, x VẪN là 15 */
+    Set_Value_By_Pointer(&x); /* Sau dòng này, x đổi thành 100 */
 }
 ```
 
-### 3.5.2 Kỹ thuật ép kiểu địa chỉ tuyệt đối thành con trỏ phần cứng
+Khi đã hiểu cơ chế truyền con trỏ để sửa trực tiếp ô nhớ đích, ta có đủ nền tảng để tiếp cận từ khóa `volatile` và kỹ thuật ép kiểu địa chỉ thanh ghi phần cứng.
+
+---
+
+## 3.6 Từ khóa `volatile`, `const` và truy cập bộ nhớ
+
+### 3.6.1 Bản chất chuẩn xác của từ khóa `volatile`
+
+Trong ngôn ngữ C, **`volatile`** là một bộ chỉ định kiểu (*type qualifier*) gửi yêu cầu trực tiếp tới trình biên dịch: **phải bảo toàn đầy đủ các lần truy cập đọc/ghi quan sát được đến đối tượng `volatile` theo đúng thứ tự trong chương trình C, không được tùy tiện loại bỏ, gộp hoặc giữ lại giá trị cũ trong thanh ghi CPU như đối với biến thông thường**.
+
+> [!IMPORTANT] **Hiểu đúng về `volatile` và giới hạn của nó:**
+> - `volatile` điều khiển **hành vi tối ưu hóa của trình biên dịch**, không phải cơ chế tắt bộ nhớ đệm phần cứng (CPU Cache).
+> - `volatile` **không bảo đảm tính nguyên tử (Atomicity)**: biểu thức như `flag++` hay `reg |= mask` vẫn gồm chuỗi nhiều lệnh *đọc – sửa – ghi* và vẫn có thể bị ngắt xen ngang làm hỏng dữ liệu.
+> - `volatile` **không tạo cơ chế đồng bộ đa luồng** và không thay thế được đoạn găng khóa ngắt (`__disable_irq()`), thanh ghi ghi nguyên tử (`BSRR`) hay Mutex/Semaphore trong RTOS.
+
+Ba tình huống cần dùng `volatile` trong lập trình STM32:
+1. **Thanh ghi ngoại vi (Memory-Mapped I/O):** Giá trị trong `GPIOA->IDR`, `USART1->SR`, `TIM6->CNT` thay đổi bởi mạch phần cứng ngoài tầm quan sát của trình biên dịch.
+2. **Biến chia sẻ giữa trình phục vụ ngắt (ISR) và luồng `main()`:** Hàm ngắt kích hoạt bất đồng bộ, nằm ngoài luồng gọi tuần tự của `main()`.
+3. **Biến cờ trạng thái chia sẻ giữa các tác vụ:** Vẫn cần kết hợp thêm cơ chế đồng bộ thích hợp (Mutex, Atomic, Critical Section) khi có thao tác đọc–sửa–ghi hoặc cấu trúc nhiều trường.
+
+### 3.6.2 Ví dụ phân tích tối ưu hóa và kiểm chứng bằng Disassembly
+
+Xét hai phiên bản hàm chờ cờ sự kiện được cập nhật bởi một hàm ngắt nút nhấn:
+
+```c
+/* Phiên bản A: KHÔNG có volatile */
+uint8_t flag_normal = 0U;
+void Wait_Normal(void) {
+    while (flag_normal == 0U) { }
+}
+
+/* Phiên bản B: CÓ từ khóa volatile */
+volatile uint8_t flag_vol = 0U;
+void Wait_Volatile(void) {
+    while (flag_vol == 0U) { }
+}
+```
+
+Khi biên dịch ở mức tối ưu hóa cao (như `-O2`), vì thân vòng lặp `Wait_Normal()` không có câu lệnh nào ghi vào `flag_normal`, trình biên dịch có thể sinh mã máy chỉ đọc `flag_normal` **một lần duy nhất** trước vòng lặp rồi nhảy quẩn vô hạn ngay cả khi ISR đã ghi `flag_normal = 1U`. Một dạng mã hợp ngữ **có thể sinh ra** *(mã cụ thể phụ thuộc trình biên dịch GCC/ArmClang, phiên bản và cờ tối ưu)* minh họa sự khác biệt này:
+
+```assembly
+; Dạng mã có thể sinh ra với Wait_Normal ở mức -O2 (chỉ đọc 1 lần):
+LDRB  R0, [R1]          ; Đọc flag_normal một lần duy nhất
+CMP   R0, #0
+LOOP_A:
+BEQ   LOOP_A            ; Kẹt vô hạn nếu R0 == 0, không bao giờ đọc lại bộ nhớ!
+
+; Dạng mã có thể sinh ra với Wait_Volatile ở mức -O2 (bảo toàn lệnh đọc mỗi vòng):
+LOOP_B:
+LDRB  R0, [R1]          ; Bảo toàn lệnh đọc lại đối tượng volatile mỗi chu kỳ lặp
+CMP   R0, #0
+BEQ   LOOP_B            ; Thoát ngay khi ISR cập nhật flag_vol = 1
+```
+
+> [!TIP] **Thí nghiệm Debugger bắt buộc (C3-11 & C3-12):**
+> Sinh viên biên dịch hai hàm `Wait_Normal()` và `Wait_Volatile()` ở hai mức tối ưu **`-O0`** và **`-O2`**, mở cửa sổ **Disassembly** trên Keil MDK hoặc STM32CubeIDE, đối chiếu lệnh `LDRB` trong vòng lặp và giải thích vì sao `volatile` ngăn được lỗi vòng lặp vô hạn nhưng vẫn không làm `flag_vol++` trở thành thao tác nguyên tử.
+
+### 3.6.3 Kết hợp `const`, `volatile` và con trỏ
+
+Khi đọc tệp tiêu đề chuẩn CMSIS (`core_cm4.h`, `stm32f407xx.h`), người học sẽ gặp thường xuyên các macro `__I` (`volatile const`), `__O` (`volatile`) và `__IO` (`volatile`) kết hợp với con trỏ. Quy tắc đọc nhanh là đọc **từ tên biến sang trái**:
+
+| Cách khai báo | Ý nghĩa chính xác | Trường hợp áp dụng trong CMSIS / Driver |
+|:---|:---|:---|
+| `uint32_t *p` | Con trỏ thông thường trỏ tới dữ liệu `uint32_t` thay đổi được | Con trỏ làm việc với biến/mảng RAM bình thường. |
+| `const uint32_t *p` | Không được ghi sửa dữ liệu đích thông qua con trỏ `p` | Truyền mảng hằng hoặc bảng tra cứu vào hàm chỉ đọc. |
+| `volatile uint32_t *p` | Đối tượng đích là `volatile`; bản thân `p` có thể đổi địa chỉ trỏ | Con trỏ duyệt qua nhiều thanh ghi ngoại vi liên tiếp. |
+| `uint32_t * const p` | Địa chỉ lưu trong `p` cố định; dữ liệu tại đích thay đổi được | Con trỏ cố định gắn với một bộ đệm RAM duy nhất. |
+| `volatile uint32_t * const p` | **Địa chỉ `p` cố định** và **đối tượng tại đích là `volatile`** | Gắn cố định một con trỏ vào đúng địa chỉ một thanh ghi phần cứng. |
+
+*Bảng 3.6 – Phân biệt năm dạng khai báo kết hợp `const`, `volatile` và con trỏ.*
+
+Ví dụ:
+
+```c
+volatile uint32_t * const pGPIOA_ODR = (volatile uint32_t *)0x40020014UL;
+```
+
+Ở khai báo trên, `pGPIOA_ODR` luôn cố định trỏ tới địa chỉ `0x4002 0014` (trình biên dịch báo lỗi nếu ta vô tình viết `pGPIOA_ODR = ...`), nhưng nội dung thanh ghi tại địa chỉ đó (`*pGPIOA_ODR`) vẫn đọc/ghi được và được bảo vệ bằng `volatile`.
+
+---
+
+## 3.7 Truy cập thanh ghi bằng con trỏ địa chỉ tuyệt đối
+
+Khác với biến trên SRAM phải lấy địa chỉ bằng `&x`, mỗi thanh ghi ngoại vi của STM32F407 có địa chỉ vật lý cố định theo bảng *Memory Map* của RM0090 — ví dụ thanh ghi xuất dữ liệu `GPIOA_ODR` nằm tại `0x4002 0014` (`Base 0x4002 0000 + Offset 0x14`).
 
 <div align="center">
 
 ![Từ hằng số địa chỉ đến điều khiển chân phần cứng bằng con trỏ ép kiểu](assets/ch03/fig_03_4_pointer_to_hardware_reg.png)
 
-*Hình 3.4 – Quy trình 4 bước chuyển hằng số địa chỉ `0x4002 0014` thành con trỏ `volatile uint32_t *` để ghi trực tiếp xuống thanh ghi `GPIOA_ODR` và làm thay đổi mức điện áp trên chân `PA6`.*
+*Hình 3.5 – Quy trình 4 bước chuyển hằng địa chỉ hợp lệ `0x4002 0014` thành con trỏ `volatile uint32_t *` để thao tác thanh ghi `GPIOA_ODR` điều khiển chân `PA6`.*
 
 </div>
 
-Khi đã nắm cơ chế truy cập ô nhớ bằng con trỏ ở Mục 3.5.1, ta áp dụng trực tiếp lên thanh ghi phần cứng của STM32F407. Khác với biến nằm trên SRAM có thể lấy địa chỉ bằng toán tử `&x`, các thanh ghi ngoại vi đã được nhà sản xuất cố định tại các địa chỉ tuyệt đối trong bản đồ bộ nhớ RM0090 — ví dụ thanh ghi xuất dữ liệu `GPIOA_ODR` nằm cố định tại `0x4002 0014`. Vì con số `0x40020014UL` ban đầu chỉ là một hằng số nguyên 32-bit, ta cần ép kiểu nó thành con trỏ `volatile uint32_t *` (kèm từ khóa `volatile` để cấm trình biên dịch tối ưu hóa bỏ qua thao tác phần cứng), sau đó dùng toán tử giải tham chiếu `*` hoặc truyền con trỏ đó vào hàm `Set_Bit()` như trên Hình 3.4:
+Vì `0x40020014UL` ban đầu chỉ là một hằng nguyên 32-bit, ta ép kiểu thành con trỏ `volatile uint32_t *` rồi giải tham chiếu bằng `*`:
 
 ```c
-/* Cách 1: Khai báo con trỏ trỏ thẳng vào địa chỉ thanh ghi GPIOA_ODR (0x4002 0014) */
-volatile uint32_t *pGPIOA_ODR = (volatile uint32_t *) 0x40020014UL;
+#define GPIOA_ODR_ADDR   (0x40020014UL)   /* Địa chỉ xác minh theo RM0090 Rev 21 */
 
-*pGPIOA_ODR |= (1U << 6);      /* Ghi bit 6 = 1 vào GPIOA_ODR -> chân PA6 lên 3,3 V */
-Set_Bit(pGPIOA_ODR, 6);        /* Hoặc truyền con trỏ thanh ghi vào hàm điều khiển dùng chung */
+/* Cách 1: Con trỏ hằng trỏ tới thanh ghi volatile */
+volatile uint32_t * const pGPIOA_ODR = (volatile uint32_t *)GPIOA_ODR_ADDR;
+*pGPIOA_ODR |=  (1UL << 6);               /* Đặt bit 6 = 1 -> mức HIGH (3,3 V) trên PA6 */
+*pGPIOA_ODR &= ~(1UL << 6);               /* Xóa bit 6 = 0 -> mức LOW  (0 V)   trên PA6 */
 
-/* Cách 2: Đóng gói phép ép kiểu và giải tham chiếu thành Macro gọn nhẹ */
-#define MY_GPIOA_ODR    (*((volatile uint32_t *) 0x40020014UL))
-
-MY_GPIOA_ODR |= (1U << 6);     /* Xuất mức HIGH (3,3 V) ra chân PA6 */
-MY_GPIOA_ODR &= ~(1U << 6);    /* Kéo mức LOW (0 V) trên chân PA6 */
+/* Cách 2: Đóng gói bằng macro giải tham chiếu */
+#define MY_GPIOA_ODR     (*((volatile uint32_t *)GPIOA_ODR_ADDR))
+MY_GPIOA_ODR |= (1UL << 6);
 ```
 
-Ở cả hai cách viết trên, khi CPU thực thi phép ghi vào nội dung mà con trỏ trỏ tới (`*pGPIOA_ODR` hay `MY_GPIOA_ODR`), lệnh ghi `STR` đi qua bus AHB1 tới đúng ô địa chỉ `0x4002 0014`, làm lật flip-flop bit 6 của thanh ghi `GPIOA_ODR` và thay đổi ngay điện áp trên chân vật lý `PA6`. Kỹ thuật ép kiểu địa chỉ này hoàn toàn chính xác, nhưng khi cần quản lý hàng trăm thanh ghi khác nhau, ta sẽ kết hợp con trỏ với cấu trúc `struct` theo chuẩn CMSIS ở Mục 3.6 để mã nguồn gọn và an toàn hơn.
+> [!WARNING] **Hai nguyên tắc an toàn khi thao tác qua địa chỉ tuyệt đối:**
+> 1. **Chỉ truy cập địa chỉ đã xác minh trong RM0090:** Tuyệt đối không đọc/ghi thử vào địa chỉ tùy ý hoặc vùng Reserved vì có thể gây ngoại lệ `BusFault`/`HardFault` hoặc làm treo ngoại vi.
+> 2. **Hiểu rõ bản chất đọc–sửa–ghi (Read-Modify-Write):** Câu lệnh `*pGPIOA_ODR |= (1UL << 6);` không phải một lệnh ghi đơn lẻ mà gồm 3 bước (đọc thanh ghi, sửa bit, ghi lại). Thao tác ghi vào `ODR` làm thay đổi mức logic ngõ ra theo đặc tính điện và thời gian đáp ứng của chân I/O. Với một số thanh ghi cờ có tác dụng phụ khi đọc/ghi, không dùng `|=`; riêng với GPIO, khi chỉ cần đặt hoặc xóa một chân độc lập, ta ưu tiên thanh ghi `BSRR` (học chi tiết ở Chương 4) để tránh Read-Modify-Write trên `ODR`.
 
 ---
 
-## 3.6 Ánh xạ thanh ghi bằng struct theo chuẩn CMSIS-Device
+## 3.8 Ánh xạ thanh ghi bằng cấu trúc `struct` và CMSIS-Device
 
-Nếu một vi điều khiển có hàng trăm thanh ghi, việc dùng `#define` cho từng địa chỉ riêng lẻ sẽ làm mã nguồn khó kiểm soát và dễ sai lệch địa chỉ. Chuẩn **ARM CMSIS** giải quyết vấn đề này bằng cách kết hợp **cấu trúc dữ liệu `struct`** và **phép ép kiểu con trỏ**.
+Khai báo rời rạc hàng trăm macro địa chỉ tuyệt đối rất dễ nhầm lẫn và khó bảo trì. Chuẩn **CMSIS-Device** (`stm32f407xx.h`) đóng gói toàn bộ nhóm thanh ghi của mỗi ngoại vi vào một `struct` trong ngôn ngữ C rồi ánh xạ lên địa chỉ cơ sở phần cứng. Cần phân biệt rõ bốn thành phần trong biểu thức `GPIOA->ODR`:
+- `struct`: từ khóa định nghĩa kiểu dữ liệu bản ghi của ngôn ngữ C (bản thân ngôn ngữ C không tự biết địa chỉ thanh ghi STM32).
+- `GPIO_TypeDef`: tên kiểu cấu trúc do tệp `stm32f407xx.h` của **CMSIS-Device** định nghĩa mô tả bố trí 10 thanh ghi GPIO.
+- `GPIOA`: macro con trỏ ép kiểu `((GPIO_TypeDef *)GPIOA_BASE)` trỏ tới địa chỉ cơ sở `0x4002 0000`.
+- `->`: toán tử truy cập thành viên của `struct` thông qua con trỏ.
 
-> [!IMPORTANT] **Phân biệt CMSIS-Core, CMSIS-Device và Thư viện HAL:**
-> - **Bare-metal** là phương pháp lập trình thao tác trực tiếp thanh ghi, không phải tên một bộ thư viện.
-> - **CMSIS-Core** (`core_cm4.h`) do ARM cung cấp: định nghĩa các cấu trúc thanh ghi lõi Cortex-M4 như `SysTick`, `NVIC`, `SCB`.
-> - **CMSIS-Device** (`stm32f407xx.h`, gọi qua `#include "stm32f4xx.h"`) do ST cung cấp: định nghĩa sẵn các cấu trúc thanh ghi ngoại vi (`GPIO_TypeDef`, `RCC_TypeDef`, `TIM_TypeDef`...) và con trỏ gốc (`GPIOA`, `RCC`, `TIM2`...). Khi dùng CMSIS-Device, người học **vẫn đang lập trình Bare-metal trực tiếp trên thanh ghi** với tên gọi chuẩn hóa.
-> - **HAL** (`stm32f4xx_hal.h`) mới là thư viện trừu tượng hóa phần cứng cung cấp các hàm API cấp cao (`HAL_GPIO_Init`, `HAL_GPIO_WritePin`...) được xây dựng đè lên CMSIS-Device.
->
-> Trong các đoạn mã minh họa cơ chế bên dưới, ta cố ý đặt tiền tố **`MY_`** (`MY_GPIO_TypeDef`, `MY_GPIOA`, `MY_RCC_TypeDef`, `MY_RCC`) để không xung đột tên với `stm32f407xx.h` nếu biên dịch trong cùng một dự án. Trong dự án thực tế, chỉ cần `#include "stm32f4xx.h"` và dùng trực tiếp `GPIOA`, `RCC` có sẵn.
+### 3.8.1 Cấu trúc thanh ghi liền kề và kiểm chứng bằng `offsetof`
 
-### 3.6.1 Nguyên lý hình học của Struct trong bộ nhớ
-
-Trong ngôn ngữ C, các thành viên khai báo bên trong một `struct` được trình biên dịch bố trí **liên tiếp nhau trong bộ nhớ** theo đúng thứ tự từ trên xuống dưới. Theo tài liệu **RM0090 (GPIO register map)**, 10 thanh ghi điều khiển của một cổng GPIO (ví dụ `GPIOA` bắt đầu tại địa chỉ cơ sở `0x4002 0000`) đều có độ rộng 32 bit và nằm liền kề nhau, cách đều đúng **4 byte** (`0x00`, `0x04`, `0x08`, ..., `0x24`), như minh họa trên Hình 3.5:
+Theo RM0090 Rev 21 (Chương 8, Bảng 40), 10 thanh ghi của cổng GPIO đều rộng 32 bit và nằm liên tiếp nhau cách đều đúng `+0x04` byte (`0x00` đến `0x24`), như minh họa trên **Hình 3.6**.
 
 <div align="center">
 
 ![Ánh xạ cấu trúc GPIO_TypeDef lên không gian địa chỉ thanh ghi GPIOA](assets/ch03/fig_03_5_gpio_struct_memory_map.png)
 
-*Hình 3.5 – Ánh xạ từng thành viên của cấu trúc `GPIO_TypeDef` (kích thước 4 byte/thành viên) lên không gian địa chỉ thanh ghi phần cứng của `GPIOA` (`0x4002 0000` – `0x4002 0024`) theo RM0090.*
+*Hình 3.6 – Ánh xạ từng thành viên của cấu trúc thanh ghi GPIO (4 byte/thành viên) lên không gian địa chỉ phần cứng của `GPIOA` (`0x4002 0000` – `0x4002 0024`) theo RM0090.*
 
 </div>
 
-Quan sát Hình 3.5, để ghi cấu hình vào thanh ghi `GPIOA_MODER` (tại địa chỉ `0x4002 0000`) hay xuất mức logic ra thanh ghi `GPIOA_ODR` (tại địa chỉ `0x4002 0014`), ta hoàn toàn có thể thao tác trực tiếp thông qua địa chỉ tuyệt đối bằng con trỏ ép kiểu, chẳng hạn `*(volatile uint32_t *)0x40020014`. Tuy nhiên, cách làm này rất bất tiện trong thực tế: một vi điều khiển STM32F407 có hàng trăm thanh ghi trải khắp nhiều ngoại vi, việc phải ghi nhớ và khai báo rời rạc từng địa chỉ cụ thể khiến mã nguồn dài dòng, khó bảo trì và rất dễ nhầm lẫn.
-
-Vì các thanh ghi của `GPIOA` đều rộng 32 bit (`uint32_t`, 4 byte) và xếp liền kề nhau theo độ lệch (`Offset`) tăng đều từng bước `+0x04`, ta có thể mô phỏng cách CMSIS-Device gom trọn khối thanh ghi đó vào một cấu trúc dữ liệu (đặt tên minh họa là `MY_GPIO_TypeDef`, giữ đúng thứ tự theo RM0090, dùng `volatile` để CPU luôn truy xuất trực tiếp phần cứng, và gom hai thanh ghi kề nhau `AFRL`/`AFRH` thành mảng `AFR[2]`). Khi đó, ta chỉ cần nhớ **duy nhất địa chỉ cơ sở** `0x4002 0000` của cổng `GPIOA` và ép kiểu địa chỉ này thành con trỏ cấu trúc `MY_GPIO_TypeDef *`:
-
-```c
-/* Mô phỏng cấu trúc 10 thanh ghi liên tiếp của một cổng GPIO (dùng tiền tố MY_ tránh trùng CMSIS) */
-typedef struct {
-    volatile uint32_t MODER;    /* Offset: 0x00 (Thanh ghi chế độ) */
-    volatile uint32_t OTYPER;   /* Offset: 0x04 (Thanh ghi kiểu ngõ ra) */
-    volatile uint32_t OSPEEDR;  /* Offset: 0x08 (Thanh ghi tốc độ) */
-    volatile uint32_t PUPDR;    /* Offset: 0x0C (Thanh ghi trở kéo) */
-    volatile uint32_t IDR;      /* Offset: 0x10 (Thanh ghi đọc dữ liệu vào) */
-    volatile uint32_t ODR;      /* Offset: 0x14 (Thanh ghi xuất dữ liệu ra) */
-    volatile uint32_t BSRR;     /* Offset: 0x18 (Thanh ghi đặt/xóa bit nguyên tử) */
-    volatile uint32_t LCKR;     /* Offset: 0x1C (Thanh ghi khóa cấu hình) */
-    volatile uint32_t AFR[2];   /* Offset: 0x20 - 0x24 (AFRL và AFRH) */
-} MY_GPIO_TypeDef;
-
-#define MY_GPIOA  ((MY_GPIO_TypeDef *) 0x40020000UL)
-
-/* Ví dụ ghi thanh ghi ODR (xuất mức 1 ra chân PA6) và đọc thanh ghi IDR */
-MY_GPIOA->ODR |= (1U << 6);          /* Trình biên dịch tự tính: 0x40020000 + 0x14 = 0x40020014 */
-uint32_t pin_state = MY_GPIOA->IDR;  /* Trình biên dịch tự tính: 0x40020000 + 0x10 = 0x40020010 */
-
-/* Trong dự án thực tế khi đã #include "stm32f4xx.h", dùng trực tiếp định nghĩa chuẩn CMSIS-Device:
- * GPIOA->ODR |= (1U << 6);
- * uint32_t pin_state = GPIOA->IDR;
- */
-```
-
-Trong hai câu lệnh minh họa trên, khi ta viết `MY_GPIOA->ODR |= (1U << 6);` (hoặc `GPIOA->ODR |= (1U << 6);` theo CMSIS-Device), trình biên dịch dựa vào thứ tự thành viên trong cấu trúc (5 thành viên `uint32_t` đứng trước, tương ứng `5 × 4 = 20 = 0x14` byte) để tự động cộng địa chỉ cơ sở với độ lệch thành `0x4002 0014` (dòng tô vàng trên Hình 3.5) rồi ghi giá trị trực tiếp xuống thanh ghi phần cứng `GPIOA_ODR`. Tương tự, phép đọc `GPIOA->IDR` tự động trỏ đúng về địa chỉ `0x4002 0010` để lấy trạng thái logic hiện tại trên các chân của cổng `GPIOA`. Nhờ cách tổ chức này, toàn bộ các cổng khác như `GPIOB`, `GPIOC`,... trong `stm32f407xx.h` cũng chỉ cần tái sử dụng đúng một cấu trúc `GPIO_TypeDef` duy nhất với địa chỉ cơ sở tương ứng của từng cổng.
-
-### 3.6.2 Kỹ thuật mảng đệm (Padding bytes)
-
-Không phải mọi khối ngoại vi đều có các thanh ghi xếp khít liên tục như GPIO. Trên thực tế, khi tra cứu bản đồ thanh ghi khối **RCC** trong tài liệu **RM0090** (bắt đầu từ `RCC_BASE = 0x4002 3800`), giữa các thanh ghi chức năng xuất hiện những khoảng trống không sử dụng gọi là vùng **Reserved**, như minh họa trên Hình 3.6:
-
-<div align="center">
-
-![Vai trò mảng đệm Padding trong cấu trúc RCC_TypeDef](assets/ch03/fig_03_6_rcc_padding_memory_map.png)
-
-*Hình 3.6 – Bản đồ bộ nhớ khối RCC (`0x4002 3800` – `0x4002 3830`) minh họa vai trò của vùng đệm `RESERVED0` và `RESERVED1[2]` để căn chỉnh đúng địa chỉ thanh ghi `RCC_AHB1ENR` (`+0x30`).*
-
-</div>
-
-Quan sát Hình 3.6, thanh ghi `RCC_AHB3RSTR` nằm ở độ lệch `+0x18`, nhưng thanh ghi kế tiếp `RCC_APB1RSTR` lại nằm ở `+0x20` (bỏ trống 4 byte tại `+0x1C`); tương tự, sau `RCC_APB2RSTR` (`+0x24`) có khoảng trống 8 byte (`+0x28` và `+0x2C`) trước khi đến thanh ghi `RCC_AHB1ENR` (`+0x30`). Để đọc hoặc ghi vào `RCC_AHB1ENR`, ta vẫn có thể dùng địa chỉ tuyệt đối `0x4002 3830`, nhưng nếu muốn tận dụng sự tiện lợi của cấu trúc `RCC_TypeDef` mà chỉ khai báo các thanh ghi có thật, trình biên dịch sẽ xếp chúng liên tiếp nhau và đẩy `AHB1ENR` trượt sai về `+0x24` (`0x4002 3824`), khiến lệnh bật clock vô tình ghi đè sang `RCC_APB2RSTR`.
-
-Để khắc phục hoàn toàn lỗi lệch địa chỉ này, ta chèn thêm các biến hoặc mảng đệm (Padding) đúng bằng kích thước vùng trống phần cứng — cụ thể là `uint32_t RESERVED0` (lấp 4 byte tại `+0x1C`) và `uint32_t RESERVED1[2]` (lấp 8 byte tại `+0x28` – `+0x2C`), đồng thời có thể dùng `_Static_assert` kết hợp `offsetof()` của chuẩn C11 để trình biên dịch tự kiểm tra độ lệch ngay lúc biên dịch:
+Khi tự viết cấu trúc mô phỏng để học cơ chế ánh xạ, ta dùng tiền tố **`MY_`** (`MY_GPIO_TypeDef`, `MY_GPIOA`) để **không xung đột tên** với `GPIO_TypeDef`/`GPIOA` đã có sẵn trong `stm32f4xx.h`. Đồng thời, mọi cấu trúc ánh xạ thanh ghi đều nên được **kiểm chứng tĩnh ngay lúc biên dịch** bằng `sizeof`, `offsetof` (`<stddef.h>`) và `_Static_assert` (chuẩn C11):
 
 ```c
 #include <stddef.h>
 #include <stdint.h>
 
-/* Mô phỏng cấu trúc RCC có mảng đệm Padding (dùng tiền tố MY_ tránh trùng stm32f407xx.h) */
+/* Cấu trúc tự định nghĩa minh họa cơ chế ánh xạ (dùng tiền tố MY_ tránh trùng stm32f4xx.h) */
+typedef struct {
+    volatile uint32_t MODER;    /* Offset: 0x00 */
+    volatile uint32_t OTYPER;   /* Offset: 0x04 */
+    volatile uint32_t OSPEEDR;  /* Offset: 0x08 */
+    volatile uint32_t PUPDR;    /* Offset: 0x0C */
+    volatile uint32_t IDR;      /* Offset: 0x10 */
+    volatile uint32_t ODR;      /* Offset: 0x14 */
+    volatile uint32_t BSRR;     /* Offset: 0x18 */
+    volatile uint32_t LCKR;     /* Offset: 0x1C */
+    volatile uint32_t AFR[2];   /* Offset: 0x20 - 0x24 (AFRL và AFRH) */
+} MY_GPIO_TypeDef;
+
+/* Kiểm chứng độ lệch và kích thước ngay lúc biên dịch */
+_Static_assert(offsetof(MY_GPIO_TypeDef, ODR) == 0x14U, "Sai offset thanh ghi ODR!");
+_Static_assert(offsetof(MY_GPIO_TypeDef, AFR) == 0x20U, "Sai offset thanh ghi AFR!");
+_Static_assert(sizeof(MY_GPIO_TypeDef) == 0x28U,        "Sai tong kich thuoc struct GPIO!");
+
+#define MY_GPIOA  ((MY_GPIO_TypeDef *)0x40020000UL)
+
+/* Trong dự án thật khi đã #include "stm32f4xx.h", dùng trực tiếp định nghĩa chuẩn CMSIS-Device:
+ * GPIOA->BSRR = (1UL << 6);
+ * uint32_t state = GPIOA->IDR;
+ */
+```
+
+### 3.8.2 Trường `Reserved` giữ đúng độ lệch và phân biệt với Padding của Compiler
+
+Trên nhiều ngoại vi (như khối `RCC` bắt đầu tại `0x4002 3800`), giữa các thanh ghi chức năng có các khoảng trống không sử dụng trong bản đồ địa chỉ RM0090 (**Hình 3.7**). Cần phân biệt rõ hai khái niệm khác nhau:
+- **Padding của trình biên dịch (*Compiler padding*):** Các byte đệm ẩn mà trình biên dịch có thể tự chèn giữa các thành viên có kích thước khác nhau (ví dụ `uint8_t` đứng trước `uint32_t`) để bảo đảm căn chỉnh bộ nhớ (*alignment*).
+- **Trường `Reserved` khai báo tường minh:** Các thành viên giả như `uint32_t RESERVED0;` hoặc `uint32_t RESERVED1[2];` do người thiết kế cấu trúc **chủ động khai báo** nhằm lấp đúng vùng địa chỉ trống của phần cứng để thanh ghi đứng sau rơi khớp đúng Offset.
+
+<div align="center">
+
+![Vai trò trường Reserved trong cấu trúc ánh xạ thanh ghi RCC](assets/ch03/fig_03_6_rcc_padding_memory_map.png)
+
+*Hình 3.7 – Bản đồ thanh ghi khối RCC (`0x4002 3800` – `0x4002 3830`) minh họa vai trò trường khai báo tường minh `RESERVED0` và `RESERVED1[2]` để căn chỉnh đúng độ lệch `+0x30` của `RCC_AHB1ENR`.*
+
+</div>
+
+```c
 typedef struct {
     volatile uint32_t CR;            /* Offset: 0x00 */
     volatile uint32_t PLLCFGR;       /* Offset: 0x04 */
@@ -337,303 +475,316 @@ typedef struct {
     volatile uint32_t AHB1RSTR;      /* Offset: 0x10 */
     volatile uint32_t AHB2RSTR;      /* Offset: 0x14 */
     volatile uint32_t AHB3RSTR;      /* Offset: 0x18 */
-    uint32_t RESERVED0;              /* Offset: 0x1C (Đệm 4 byte lấp vùng trống) */
+    uint32_t RESERVED0;              /* Offset: 0x1C (Trường Reserved 4 byte) */
     volatile uint32_t APB1RSTR;      /* Offset: 0x20 */
     volatile uint32_t APB2RSTR;      /* Offset: 0x24 */
-    uint32_t RESERVED1[2];           /* Offset: 0x28 - 0x2C (Đệm 8 byte lấp vùng trống) */
+    uint32_t RESERVED1[2];           /* Offset: 0x28 - 0x2C (Trường Reserved 8 byte) */
     volatile uint32_t AHB1ENR;       /* Offset: 0x30 (Khớp chính xác 0x4002 3830) */
 } MY_RCC_TypeDef;
 
-/* Kiểm tra căn chỉnh ngay lúc biên dịch (C11): báo lỗi ngay nếu thiếu hoặc thừa byte đệm */
-_Static_assert(offsetof(MY_RCC_TypeDef, AHB1ENR) == 0x30U, "Sai offset thanh ghi AHB1ENR!");
-
-#define MY_RCC  ((MY_RCC_TypeDef *) 0x40023800UL)
-
-/* Ví dụ ghi thanh ghi AHB1ENR (bật xung nhịp GPIOA) và đọc cờ ổn định HSE trong CR */
-MY_RCC->AHB1ENR |= (1U << 0);                   /* Ghi đúng vào 0x4002 3800 + 0x30 = 0x4002 3830 */
-uint32_t hse_ready = (MY_RCC->CR & (1U << 17)); /* Đọc bit HSERDY tại 0x4002 3800 + 0x00 */
-
-/* Trong dự án thực tế khi đã #include "stm32f4xx.h", dùng trực tiếp: RCC->AHB1ENR |= RCC_AHB1ENR_GPIOAEN; */
+_Static_assert(offsetof(MY_RCC_TypeDef, AHB1ENR) == 0x30U, "Sai offset RCC_AHB1ENR!");
+#define MY_RCC  ((MY_RCC_TypeDef *)0x40023800UL)
 ```
 
-Nhờ hai trường đệm `RESERVED0` và `RESERVED1[2]`, tổng độ lệch các thành viên đứng trước `AHB1ENR` đạt đúng `12 × 4 = 48 = 0x30` byte (được xác nhận tĩnh bởi `_Static_assert`), bảo đảm CPU ghi chính xác vào thanh ghi vật lý `0x4002 3830` (dòng tô vàng trên Hình 3.6) mà không ảnh hưởng tới các thanh ghi lân cận.
+### 3.8.3 Cơ chế giải mã toán tử mũi tên `->`
 
-### 3.6.3 Ánh xạ địa chỉ gốc và cú pháp toán tử mũi tên `->`
-
-Khi đã có khung cấu trúc dữ liệu (`GPIO_TypeDef`, `RCC_TypeDef` trong tệp chuẩn `stm32f407xx.h` của CMSIS-Device), bước cuối cùng là gắn khung cấu trúc đó vào đúng địa chỉ cơ sở phần cứng thông qua phép ép kiểu con trỏ và truy xuất từng thanh ghi bằng toán tử mũi tên (`->`), theo luồng giải mã minh họa trên Hình 3.7:
+Khi viết `GPIOA->ODR` (hoặc `MY_GPIOA->ODR`), trình biên dịch không tìm chuỗi tên `"ODR"` lúc chạy mà cộng tĩnh địa chỉ cơ sở với độ lệch thành viên ngay lúc biên dịch (`0x4002 0000 + 0x14 = 0x4002 0014`), rồi sinh lệnh truy xuất bộ nhớ tương ứng qua bus AHB1 (**Hình 3.8**). Cách tổ chức này vừa tường minh theo tên thanh ghi của RM0090, vừa không tốn thêm RAM cho biến con trỏ trung gian.
 
 <div align="center">
 
 ![Cơ chế giải mã địa chỉ của toán tử mũi tên trong CMSIS](assets/ch03/fig_03_7_pointer_arrow_decode.png)
 
-*Hình 3.7 – Cơ chế giải mã địa chỉ của toán tử mũi tên (`->`) từ mã nguồn C chuẩn CMSIS xuống lệnh đọc/ghi thanh ghi phần cứng qua bus AHB1.*
+*Hình 3.8 – Cơ chế giải mã địa chỉ của toán tử mũi tên (`->`) từ mã nguồn C chuẩn CMSIS-Device xuống lệnh đọc/ghi thanh ghi phần cứng trên bus AHB1.*
 
 </div>
 
-Thay vì tự cộng tay từng địa chỉ vật lý mỗi lần đọc hoặc ghi một thanh ghi mới, tệp `stm32f407xx.h` định nghĩa địa chỉ cơ sở của ngoại vi một lần duy nhất (`GPIOA_BASE = 0x40020000UL`) rồi ép kiểu thành con trỏ cấu trúc `((GPIO_TypeDef *) GPIOA_BASE)`. Khi chương trình dùng cú pháp mũi tên `->`, toàn bộ phép tính địa chỉ được trình biên dịch xử lý ngay tại thời điểm biên dịch:
-
-```c
-/* Trích nguyên lý định nghĩa chuẩn bên trong tệp stm32f407xx.h (CMSIS-Device) — không tự khai báo lại: */
-// #define GPIOA_BASE  (0x40020000UL)
-// #define GPIOA       ((GPIO_TypeDef *) GPIOA_BASE)
-
-/* Thao tác ghi và đọc trực tiếp trong mã nguồn dự án (sau khi #include "stm32f4xx.h"): */
-GPIOA->ODR |= (1U << 6);            /* Ghi bit 6 vào GPIOA_ODR (0x4002 0014) */
-uint32_t input_val = GPIOA->IDR;    /* Đọc trạng thái 16 chân từ GPIOA_IDR (0x4002 0010) */
-```
-
-Như thể hiện trên Hình 3.7, khi gặp biểu thức `GPIOA->ODR`, trình biên dịch không tìm chuỗi ký tự `"ODR"` trong bộ nhớ mà thực hiện phép cộng tĩnh `0x4002 0000 + 0x14 = 0x4002 0014`, sau đó sinh trực tiếp lệnh ghi bộ nhớ `STR` qua bus AHB1 xuống thanh ghi phần cứng `GPIOA_ODR` để đưa tín hiệu ra chân `PA6`. Tương tự, lệnh `GPIOA->IDR` được dịch thẳng thành lệnh đọc `LDR` tại địa chỉ `0x4002 0010`. Cách tiếp cận này vừa giúp mã nguồn rõ ràng, tường minh theo tên thanh ghi của RM0090, vừa không tốn thêm bất kỳ biến trung gian nào trên RAM so với việc dùng con trỏ địa chỉ thô.
-
 ---
 
-## 3.7 Tính địa chỉ thanh ghi từ Base Address và Offset
+## 3.9 Tính toán địa chỉ thanh ghi từ Base Address và Offset
 
-Theo chuẩn thiết kế của STMicroelectronics, không gian địa chỉ ngoại vi 512 MB (`0x4000 0000` đến `0x5FFF FFFF`) được tổ chức theo mô hình phân cấp 4 cấp:
+Khi tra cứu tài liệu **RM0090 Rev 21**, ta áp dụng trực tiếp công thức gọn dùng xuyên suốt giáo trình:
 
-$$
-\text{Địa chỉ thanh ghi} = \text{PERIPH-BASE} + \text{Bus-Offset} + \text{Peripheral-Offset} + \text{Register-Offset}
-$$
+$$\text{Register Address} = \text{Peripheral Base Address} + \text{Register Offset}$$
 
-Sơ đồ Hình 3.8 phóng to tuần tự qua đủ 4 cấp từ toàn bộ không gian nhớ 4 GB của Cortex-M4 → vùng `Peripherals` → trục bus `AHB1` → hai bảng thanh ghi cụ thể của `RCC` (`0x4002 3800`) và `GPIOA` (`0x4002 0000`) theo đúng RM0090 STM32F407:
+Ví dụ, với `GPIOA_BASE = 0x4002 0000` (bảng *Memory Map*, Chương 2 RM0090) và độ lệch `ODR = 0x14` (bảng *GPIO Register Map*, Chương 8 RM0090):
+
+$$\text{Địa chỉ GPIOA ODR} = \text{0x4002 0000} + \text{0x14} = \text{0x4002 0014}$$
+
+Để hiểu nguồn gốc của chính giá trị `Peripheral Base Address` bên trong tệp `stm32f407xx.h`, **Hình 3.9** phân rã theo mô hình phân cấp 4 tầng từ không gian 4 GB → vùng `Peripherals` (`0x4000 0000`) → trục bus (`AHB1`/`APB1`/`APB2`) → khối ngoại vi → từng thanh ghi cụ thể. Khi đã tra được `Peripheral Base Address` từ **Bảng 3.7**, ta chỉ cần cộng trực tiếp `Register Offset` mà không phải cộng lại cả 4 tầng.
 
 <div align="center">
 
 ![Phóng to 4 cấp bản đồ địa chỉ ngoại vi STM32F407 từ không gian nhớ 4 GB đến RCC và GPIOA](assets/ch03/fig_03_8_periph_address_hierarchy.png)
 
-*Hình 3.8 – Phóng to 4 cấp bản đồ bộ nhớ STM32F407 (RM0090): Không gian 4 GB → vùng `Peripherals` (`PERIPH_BASE`) → trục bus `AHB1` → bảng thanh ghi chi tiết của `RCC` (`0x4002 3800`) và `GPIOA` (`0x4002 0000`).*
+*Hình 3.9 – Phóng to 4 tầng bản đồ bộ nhớ STM32F407 (RM0090): Không gian 4 GB → vùng `Peripherals` (`PERIPH_BASE`) → trục bus `AHB1` → bảng thanh ghi chi tiết của `RCC` (`0x4002 3800`) và `GPIOA` (`0x4002 0000`).*
 
 </div>
 
-Lần theo các vùng phóng to từ trái sang phải trên Hình 3.8, trong không gian nhớ 4 GB, vùng `Peripherals` bắt đầu tại `PERIPH_BASE = 0x4000 0000` (Cấp 1), bên trong chia thành các trục bus `APB1`, `APB2`, `AHB1` (`+0x0002 0000` → `0x4002 0000`) và `AHB2` (`+0x1000 0000` → `0x5000 0000`) (Cấp 2). Phóng to trục `AHB1`, mỗi ngoại vi chiếm một dải địa chỉ ranh giới cố định: `GPIOA_BASE` nằm ở `0x4002 0000` (`+0x0000`), tiếp theo là `GPIOB`..`GPIOI`, `CRC`, rồi `RCC_BASE` tại `0x4002 3800` (`+0x3800`) (Cấp 3). Khi phóng to tới Cấp 4, ta xác định ngay địa chỉ tuyệt đối của từng thanh ghi bằng cách cộng độ lệch (`Offset`), chẳng hạn `RCC_AHB1ENR` tại `0x4002 3800 + 0x30 = 0x4002 3830` và `GPIOA_ODR` tại `0x4002 0000 + 0x14 = 0x4002 0014`.
+| Trục Bus | Base Address của Bus | Ngoại vi | Offset so với Bus | Base Address của ngoại vi |
+|:---:|:---:|:---:|:---:|:---:|
+| **AHB1** | `0x4002 0000` | **GPIOA** | `+ 0x0000` | **`0x4002 0000`** |
+| **AHB1** | `0x4002 0000` | **GPIOB** | `+ 0x0400` | **`0x4002 0400`** |
+| **AHB1** | `0x4002 0000` | **GPIOC** | `+ 0x0800` | **`0x4002 0800`** |
+| **AHB1** | `0x4002 0000` | **GPIOD** | `+ 0x0C00` | **`0x4002 0C00`** |
+| **AHB1** | `0x4002 0000` | **GPIOE** | `+ 0x1000` | **`0x4002 1000`** |
+| **AHB1** | `0x4002 0000` | **RCC**   | `+ 0x3800` | **`0x4002 3800`** |
+| **APB1** | `0x4000 0000` | **TIM2**  | `+ 0x0000` | **`0x4000 0000`** |
+| **APB1** | `0x4000 0000` | **USART2**| `+ 0x4400` | **`0x4000 4400`** |
+| **APB2** | `0x4001 0000` | **TIM1**  | `+ 0x0000` | **`0x4001 0000`** |
+| **APB2** | `0x4001 0000` | **USART1**| `+ 0x1000` | **`0x4001 1000`** |
+| **APB2** | `0x4001 0000` | **ADC1**  | `+ 0x2000` | **`0x4001 2000`** |
 
-Ở đây cần phân biệt rõ hai ký hiệu thường gặp trong tệp tiêu đề `stm32f407xx.h`: **`GPIOA_BASE`** chỉ là một **hằng số nguyên 32-bit** mang giá trị địa chỉ bắt đầu của cổng A (`0x4002 0000`), chưa thể dùng trực tiếp để truy xuất thành viên bằng dấu `->`; còn **`GPIOA`** là **con trỏ cấu trúc** thu được sau khi ép kiểu `((GPIO_TypeDef *) GPIOA_BASE)`, cho phép ta đọc/ghi ngay các thanh ghi như `GPIOA->MODER` (`0x4002 0000`) hay `GPIOA->ODR` (`0x4002 0014`):
+*Bảng 3.7 – Tra cứu nhanh Base Address các khối ngoại vi chính trên STM32F407 (theo RM0090 Rev 21).*
+
+---
+
+## 3.10 Các phép toán bit và thao tác trường bit (Bit Field)
+
+Một thanh ghi 32-bit của STM32F407 chứa nhiều bit hoặc nhóm bit điều khiển các chân/tính năng khác nhau. Nếu dùng phép gán trực tiếp `GPIOA->MODER = (1U << 12);`, toàn bộ 30 bit còn lại (bao gồm cả cấu hình chân SWD `PA13/PA14`) sẽ bị xóa về `0`. Vì vậy ta phải dùng kỹ thuật **mặt nạ bit (*Bit-masking*)** để chỉ tác động đúng bit mục tiêu.
+
+### 3.10.1 Sáu phép thao tác bit và trường bit chuẩn
+
+| STT | Phép thao tác | Cú pháp chuẩn C (kiểu không dấu) | Mục đích & Ví dụ áp dụng |
+|:-:|:---|:---|:---|
+| **a** | **Đặt 1 bit (SET)** | `reg \|= (1U << bit);` | Bật xung `GPIOA`: `RCC->AHB1ENR \|= (1U << 0);` |
+| **b** | **Xóa 1 bit (CLEAR)** | `reg &= ~(1U << bit);` | Chọn Push-Pull cho `PA6`: `GPIOA->OTYPER &= ~(1U << 6);` |
+| **c** | **Đảo 1 bit (TOGGLE)** | `reg ^= (1U << bit);` | Đảo nhanh mức logic trong ví dụ đơn giản: `GPIOA->ODR ^= (1U << 6);` *(lưu ý là phép đọc–sửa–ghi)* |
+| **d** | **Kiểm tra 1 bit (CHECK)** | `if ((reg & (1U << bit)) != 0U)` | Đọc nút `WK_UP` (`PA0`): `if ((GPIOA->IDR & (1U << 0)) != 0U)` |
+| **e** | **Xóa trường nhiều bit** | `reg &= ~(mask << pos);` | Xóa trường 2-bit `PA6` trong `MODER`: `GPIOA->MODER &= ~(3U << 12);` |
+| **f** | **Cập nhật trường bit** | `reg = (reg & ~(mask << pos)) \| ((val & mask) << pos);` | Xóa trường cũ rồi nạp giá trị mới trong cùng biểu thức chuẩn (giống macro `MODIFY_REG` của HAL) |
+
+*Bảng 3.8 – Sáu phép toán bit và trường bit nền tảng dùng xuyên suốt các chương ngoại vi STM32.*
+
+### 3.10.2 Cấu hình trường nhiều bit (`Bit Field`): Giải mã `GPIOA->MODER` cho chân `PA6`
+
+Các thanh ghi như `MODER`, `OSPEEDR`, `PUPDR` sử dụng **2 bit liên tiếp** cho mỗi chân `Pin` (`0..15`). Bốn mã nhị phân của trường 2-bit trong `MODER` quy định chế độ chân: `00` (Input), `01` (General-purpose Output), `10` (Alternate Function), `11` (Analog).
+
+Vị trí bắt đầu trường bit của chân thứ `Pin` được tính theo công thức:
+
+$$\text{Position} = \text{Pin} \times 2$$
+
+Với chân **`PA6`** ($\text{Pin} = 6$):
+- Vị trí trường bit: $\text{Position} = 6 \times 2 = 12$ → trường 2-bit nằm tại **`MODER[13:12]`**.
+- Mặt nạ 2 bit: `3U` (`0b11`) dịch trái 12 bit → `3U << 12` (`0x0000 3000`).
+- Quy trình hai bước bắt buộc (**Hình 3.10**): xóa sạch trường `[13:12]` về `00` trước, rồi mới nạp mã `01` (`Output`) để tránh tình huống trường cũ đang là `10` (`AF`) bị OR thành `11` (`Analog`)!
 
 ```c
-#define PERIPH_BASE       0x40000000UL                 /* Cấp 1: Gốc vùng ngoại vi */
-#define AHB1PERIPH_BASE   (PERIPH_BASE + 0x00020000UL) /* Cấp 2: Bus AHB1 = 0x4002 0000 */
-#define GPIOA_BASE        (AHB1PERIPH_BASE + 0x0000UL) /* Cấp 3: Hằng địa chỉ cơ sở GPIOA */
-#define GPIOA             ((GPIO_TypeDef *) GPIOA_BASE)/* Ép kiểu thành con trỏ cấu trúc */
-/* Cấp 4: Truy xuất thanh ghi -> GPIOA->ODR tương ứng địa chỉ 0x4002 0000 + 0x14 = 0x4002 0014 */
+GPIOA->MODER &= ~(3U << (6U * 2U));   /* Bước 1: Xóa sạch bit [13:12] về 00, giữ nguyên 30 bit khác */
+GPIOA->MODER |=  (1U << (6U * 2U));   /* Bước 2: Ghi mã 01 (Output) vào bit [13:12] */
 ```
-
-### 3.7.1 Bảng tra cứu Base Address các khối ngoại vi chính trên STM32F407
-
-| Trục Bus | Base Address của Bus | Ngoại vi | Offset ngoại vi so với Bus | Base Address của ngoại vi |
-|:---:|:---:|:---:|:---:|:---:|
-| **AHB1** | `0x40020000` | **GPIOA** | `+ 0x0000` | **`0x40020000`** |
-| **AHB1** | `0x40020000` | **GPIOB** | `+ 0x0400` | **`0x40020400`** |
-| **AHB1** | `0x40020000` | **GPIOC** | `+ 0x0800` | **`0x40020800`** |
-| **AHB1** | `0x40020000` | **GPIOD** | `+ 0x0C00` | **`0x40020C00`** |
-| **AHB1** | `0x40020000` | **GPIOE** | `+ 0x1000` | **`0x40021000`** |
-| **AHB1** | `0x40020000` | **RCC**   | `+ 0x3800` | **`0x40023800`** |
-| **APB1** | `0x40000000` | **TIM2**  | `+ 0x0000` | **`0x40000000`** |
-| **APB1** | `0x40000000` | **USART2**| `+ 0x4400` | **`0x40004400`** |
-| **APB2** | `0x40010000` | **TIM1**  | `+ 0x0000` | **`0x40010000`** |
-| **APB2** | `0x40010000` | **USART1**| `+ 0x1000` | **`0x40011000`** |
-| **APB2** | `0x40010000` | **ADC1**  | `+ 0x2000` | **`0x40012000`** |
-
----
-
-## 3.8 Thao tác bit trên thanh ghi 32 bit
-
-> [!NOTE] **Vì sao ghi |= và &= ~, không ghi thẳng =**
-> Một thanh ghi 32 bit chứa các trường điều khiển của nhiều chân ngoại vi khác nhau. Nếu ghi trực tiếp `MODER = (1 << 12)`, toàn bộ các bit còn lại sẽ bị xóa về 0, làm sai lệch cấu hình của các chân khác trên cùng Port. Do đó, quy trình chuẩn gồm hai bước độc lập: sử dụng phép toán `&= ~(3 << 12)` để xóa riêng hai bit [13:12] của chân PA6 về 00, sau đó dùng phép toán `|= (1 << 12)` để thiết lập giá trị mới. Toàn bộ các bit của các chân khác được bảo toàn tuyệt đối.
-
-Mỗi thanh ghi 32-bit của STM32F407 được cấu thành từ 32 bit điều khiển phần cứng độc lập. Khi cần thay đổi trạng thái của một bit chức năng, **nguyên tắc cốt lõi là tuyệt đối không được làm ảnh hưởng đến trạng thái của các bit còn lại trong cùng thanh ghi**.
-
-Để đảm bảo nguyên tắc này, 4 kỹ thuật mặt nạ bit cơ bản được áp dụng:
-
-### 3.8.1 Đặt bit lên mức 1 (SET BIT) — phép toán OR `|=`
-- **Mục đích:** Kích hoạt một tính năng phần cứng mà vẫn giữ nguyên các cấu hình khác.
-- **Cú pháp:** `Thanh_Ghi |= (1UL << Vị_Trí_Bit);`
-- **Ví dụ:** Cấp xung nhịp cho PORTA bằng cách bật Bit 0 trong `RCC_AHB1ENR`:
-  ```c
-  RCC->AHB1ENR |= (1UL << 0); // Chỉ có Bit 0 bị ép lên 1, các bit khác giữ nguyên
-  ```
-
-### 3.8.2 Xóa bit về mức 0 (CLEAR BIT) — phép toán AND kết hợp đảo `&= ~`
-- **Mục đích:** Tắt một tính năng hoặc xóa cấu hình cũ về 0 trước khi nạp giá trị mới.
-- **Cú pháp:** `Thanh_Ghi &= ~(1UL << Vị_Trí_Bit);`
-- **Ví dụ:** Tắt đèn LED1 Onboard trên chân PA6 (Active-LOW: mức 1 tắt, mức 0 sáng) bằng cách kéo PA6 lên mức 1:
-  ```c
-  GPIOA->ODR |= (1UL << 6);   // Tắt LED1 PA6
-  GPIOA->ODR &= ~(1UL << 6);  // Bật LED1 PA6 (Kéo về 0)
-  ```
-- **Xóa một cụm 2-bit (Field Clear):** Thanh ghi `MODER` dùng 2 bit liên tiếp để quản lý chế độ của mỗi chân. Để xóa 2 bit cấu hình của chân PA6 (Bits [13:12]) về `00`, mặt nạ số 3 (nhị phân `0b11`) được áp dụng kết hợp phép đảo bit và phép AND:
-  ```c
-  GPIOA->MODER &= ~(3UL << (6 * 2)); // Xóa sạch 2 bit 13 và 12 về 00
-  ```
-
-### 3.8.3 Đảo trạng thái bit (TOGGLE BIT) — phép toán XOR `^=`
-- **Mục đích:** Đảo trạng thái logic của chân I/O ($0 \rightarrow 1$ hoặc $1 \rightarrow 0$) để làm nhấp nháy đèn LED.
-- **Cú pháp:** `Thanh_Ghi ^= (1UL << Vị_Trí_Bit);`
-- **Ví dụ:** Đảo trạng thái đèn LED1 Onboard (PA6):
-  ```c
-  GPIOA->ODR ^= (1UL << 6); // Đảo trạng thái chân PA6 sau mỗi chu kỳ
-  ```
-
-### 3.8.4 Kiểm tra trạng thái bit (CHECK BIT) — phép toán AND `&`
-- **Mục đích:** Đọc trạng thái nút bấm từ thanh ghi `IDR` hoặc kiểm tra cờ báo trong thanh ghi `SR`.
-- **Cú pháp:** `if ((Thanh_Ghi & (1UL << Vị_Trí_Bit)) != 0)`
-- **Ví dụ:** Kiểm tra nút nhấn WK_UP trên chân PA0 (Active-HIGH: nhấn = 1):
-  ```c
-  if ((GPIOA->IDR & (1UL << 0)) != 0) {
-      // Nút nhấn WK_UP đang được nhấn!
-  }
-  ```
-
----
-
-## 3.9 Chia chương trình thành mô-đun `.h` và `.c`
-
-Trong các dự án kỹ thuật chuyên nghiệp, toàn bộ mã nguồn không bao giờ được viết dồn vào một file `main.c` duy nhất. Chương trình bắt buộc phải được chia nhỏ thành các **Mô-đun chức năng (Modules)** độc lập (ví dụ: mô-đun `led`, mô-đun `button`, mô-đun `uart`).
-
-Mỗi mô-đun luôn bao gồm một cặp file song hành:
-- **File tiêu đề (`.h` - Interface):** Đóng vai trò là bản giao diện lập trình. Chỉ chứa các khai báo nguyên mẫu hàm (Function Prototypes), các hằng số `#define`, và kiểu dữ liệu `struct`. Tuyệt đối không chứa phần thân hàm thực thi.
-- **File nguồn (`.c` - Implementation):** Chứa các dòng mã thuật toán chi tiết, phần thân thực thi của hàm, và các biến lưu trữ cục bộ.
 
 <div align="center">
 
-![Sơ đồ quy trình biên dịch Compile và liên kết Link](assets/ch02/fig_050.png)
+![Minh họa 4 bước xóa và nạp trường 2-bit MODER[13:12] của chân PA6 trên thanh ghi 32-bit](assets/ch03/fig_03_10_bit_field_moder_pa6.png)
 
-*Hình 3.9 – Sơ đồ quy trình biên dịch (Compile) độc lập từng file .c và liên kết (Link) tạo file firmware.*
+*Hình 3.10 – Quá trình xóa và cập nhật trường 2-bit `MODER[13:12]` của chân `PA6` trên thanh ghi 32-bit `GPIOA->MODER` mà vẫn bảo toàn nguyên vẹn 30 bit còn lại.*
 
 </div>
 
-### 3.9.1 Cơ chế bảo vệ file tiêu đề (Header Guard)
-
-Khi nhiều file `.c` cùng gọi `#include "led.h"`, nội dung của file tiêu đề có thể bị nhân bản nhiều lần, gây ra lỗi nghiêm trọng `Redefinition of struct` khi biên dịch. Mọi file `.h` chuẩn bắt buộc phải được bọc trong bộ ba chỉ thị tiền xử lý **Header Guard**:
-
-```c
-#ifndef __LED_H
-#define __LED_H
-
-#include <stdint.h>
-
-// Các khai báo nguyên mẫu hàm:
-void LED_Init(void);
-void LED1_Toggle(void);
-
-#endif /* __LED_H */
-```
-
-### 3.9.2 Phân biệt Định nghĩa (Definition) và Khai báo tham chiếu (`extern`)
-
-- **Định nghĩa (Definition):** Là hành vi yêu cầu trình biên dịch cấp phát một ô nhớ vật lý thực sự trong RAM. **Chỉ được phép xuất hiện duy nhất 1 lần trong toàn bộ dự án** tại một file `.c`:
-  ```c
-  // Trong file led.c:
-  uint8_t g_led_blink_mode = 1; // Cấp phát 1 byte ô nhớ trên RAM
-  ```
-- **Khai báo tham chiếu (`extern`):** Báo cho các file khác biết rằng ô nhớ này đã tồn tại ở một nơi khác trong hệ thống mà không xin cấp phát thêm RAM:
-  ```c
-  // Trong file led.h:
-  extern uint8_t g_led_blink_mode; // Cho phép file main.c đọc/ghi biến này an toàn
-  ```
+> [!CAUTION] **Không phải mọi thanh ghi đều dùng `|=` hoặc `&= ~` an toàn:**
+> - **Thanh ghi xóa cờ bằng cách ghi 1 (`W1C` / `rc_w1`):** Ví dụ `EXTI->PR` ở Chương 6. Nếu viết `EXTI->PR |= (1U << 3);`, CPU sẽ đọc mọi cờ khác đang bằng `1` rồi ghi trả `1` khiến các ngắt đang chờ khác bị xóa oan. Với thanh ghi `W1C`, bắt buộc gán trực tiếp `EXTI->PR = (1U << 3);`.
+> - **Thanh ghi SET/RESET độc lập (`BSRR`):** Trong Chương 4, ghi trực tiếp `GPIOA->BSRR = (1U << 6);` hoặc `GPIOA->BSRR = (1U << 22);` thực hiện bằng một lệnh ghi đơn không cần đọc–sửa–ghi `ODR`.
 
 ---
 
-## 3.10 Ví dụ hoàn chỉnh trên kit F4VE
+## 3.11 Tổ chức chương trình nhiều mô-đun (`.h` và `.c`)
 
-Chương trình mẫu dưới đây minh họa sự kết hợp hoàn hảo giữa kỹ thuật ép kiểu con trỏ CMSIS, thao tác bit-masking và phần cứng thực tế của **Kit STM32F407VET6**:
-- **Nút nhấn WK_UP (PA0):** Cấu hình ngõ vào Input, mức tích cực HIGH (nhấn = 1, nhả = 0).
-- **Đèn LED1 Onboard (PA6):** Cấu hình ngõ ra Output Push-Pull, **mức tích cực LOW (kéo về 0 là SÁNG, kéo lên 1 là TẮT)**.
+Khi dự án tăng lên nhiều ngoại vi (LED, nút nhấn, Timer, UART), viết dồn toàn bộ mã vào `main.c` khiến chương trình khó đọc, khó gỡ lỗi và không thể tái sử dụng. Một dự án C nhúng chuẩn được tổ chức theo các nguyên tắc sau:
+
+1. **Phân biệt khai báo (*Declaration*) và định nghĩa (*Definition*):** Khai báo nguyên mẫu hàm `void LED_Init(void);` chỉ báo cho trình biên dịch biết tên, tham số và kiểu trả về; còn định nghĩa hàm chứa phần thân mã thực thi và chỉ được xuất hiện **một lần duy nhất** trong dự án.
+2. **Vai trò cặp tệp `.h` và `.c`:** Tệp tiêu đề (`.h` – *Header*) công bố giao diện của mô-đun (nguyên mẫu hàm, kiểu `struct`, hằng `#define`); tệp nguồn (`.c` – *Source*) chứa phần cài đặt chi tiết và các biến nội bộ (`static`).
+3. **Cơ chế tiền xử lý `#include` và Header Guard:** Khi biên dịch một tệp `.c`, bộ tiền xử lý sao chép nguyên văn nội dung tệp `.h` vào tệp `.c` đó tạo thành một **đơn vị biên dịch (*Translation Unit*)** độc lập. **Header Guard** (`#ifndef / #define / #endif`) có tác dụng **ngăn nội dung cùng một tệp `.h` bị chèn lặp lại nhiều lần trong cùng một đơn vị biên dịch** (chẳng hạn khi `main.c` nạp cả `app.h` và `led.h`, mà `app.h` lại nạp `led.h`), giúp tránh lỗi biên dịch định nghĩa trùng kiểu dữ liệu — chứ không phải để ngăn nhiều tệp `.c` khác nhau cùng dùng một tệp `.h`.
+4. **Phân biệt biến `global`, `static` cấp file và `extern`:**
+   - Định nghĩa biến toàn cục (cấp phát RAM duy nhất 1 lần trong tệp `.c`): `uint32_t g_counter = 0U;`
+   - Khai báo tham chiếu trong tệp `.h` để tệp `.c` khác truy cập: `extern uint32_t g_counter;`
+   - Biến nội bộ chỉ dùng riêng trong một tệp `.c`: `static uint32_t s_private_state = 0U;`
+   - *Khuyến nghị thiết kế:* Hạn chế chia sẻ biến toàn cục tràn lan qua `extern`; nên giữ biến là `static` trong tệp `.c` và cung cấp hàm giao tiếp (`Get`/`Set`) trong tệp `.h`.
+5. **Quá trình biên dịch (*Compile*) và liên kết (*Link*):** Trình biên dịch dịch độc lập từng tệp `.c` thành tệp đối tượng `.o`; sau đó bộ liên kết (*Linker*) ghép toàn bộ các tệp `.o`, mã khởi động `startup_stm32f407xx.s` và phân bổ địa chỉ bộ nhớ theo *Linker Script* để tạo tệp firmware `.elf`/`.hex` (**Hình 3.11**).
+
+<div align="center">
+
+![Sơ đồ tổ chức dự án đa mô-đun gồm main.c, led.c/h, button.c/h qua quá trình Compile và Link](assets/ch03/fig_03_11_modular_compile_link.png)
+
+*Hình 3.11 – Sơ đồ tổ chức dự án nhúng đa mô-đun (`main.c`, `led.h/.c`, `button.h/.c`), cơ chế tiền xử lý `#include` và quy trình biên dịch độc lập – liên kết tạo tệp firmware.*
+
+</div>
+
+---
+
+## 3.12 Ví dụ tổng hợp Bare-metal trên STM32F407 (4 cấp độ tăng tiến)
+
+Các ví dụ dưới đây sử dụng trực tiếp tệp tiêu đề chuẩn **CMSIS-Device** (`#include "stm32f4xx.h"`) trên **Kit F4VE** (`LED1 = PA6`, `LED2 = PA7` tích cực mức thấp Active-Low; `WK_UP = PA0` tích cực mức cao Active-High). Để tránh bước nhảy quá lớn, bài toán được tách dần thành 4 cấp độ.
+
+### 3.12.1 Cấp độ 1 – Điều khiển một LED (`PA6`) bằng thao tác bit và `BSRR`
+
+Tập trung vào 3 thao tác tối thiểu: cấp xung clock (kèm lệnh đọc lại `(void)RCC->AHB1ENR;` bảo đảm đồng bộ trễ bus theo RM0090), nạp sẵn mức tắt `HIGH` qua `BSRR` trước khi đổi chế độ để tránh nháy LED giả, rồi cấu hình trường 2-bit `MODER[13:12] = 01`:
 
 ```c
-/**
- * ============================================================================
- * @file    main_baremetal.c
- * @brief   Chương trình mẫu Bare-Metal đọc nút nhấn PA0 điều khiển LED PA6
- *          trên Kit phát triển STM32F407VET6 (ARM Cortex-M4)
- * ============================================================================
- */
-
-#include <stdint.h>
-
-/* ========================================================================== */
-/* BƯỚC 1: ĐỊNH NGHĨA CẤU TRÚC ÁNH XẠ THANH GHI CHUẨN CMSIS                   */
-/* ========================================================================== */
-
-typedef struct {
-    volatile uint32_t MODER;    /*!< Chế độ hoạt động của chân,          Offset: 0x00 */
-    volatile uint32_t OTYPER;   /*!< Kiểu ngõ ra (Push-Pull/Open-Drain), Offset: 0x04 */
-    volatile uint32_t OSPEEDR;  /*!< Tốc độ chuyển mạch,                 Offset: 0x08 */
-    volatile uint32_t PUPDR;    /*!< Cấu hình điện trở kéo nội bộ,       Offset: 0x0C */
-    volatile uint32_t IDR;      /*!< Đọc mức logic ngõ vào,              Offset: 0x10 */
-    volatile uint32_t ODR;      /*!< Xuất mức logic ngõ ra,              Offset: 0x14 */
-    volatile uint32_t BSRR;     /*!< Thiết lập/xóa bit nhanh nguyên tử,  Offset: 0x18 */
-    volatile uint32_t LCKR;     /*!< Khóa cấu hình chân,                 Offset: 0x1C */
-    volatile uint32_t AFR[2];   /*!< Chức năng thay thế AFRL và AFRH,   Offset: 0x20 */
-} GPIO_TypeDef;
-
-typedef struct {
-    volatile uint32_t CR;            /*!< Điều khiển dao động,           Offset: 0x00 */
-    volatile uint32_t PLLCFGR;       /*!< Cấu hình bộ PLL,               Offset: 0x04 */
-    volatile uint32_t CFGR;          /*!< Cấu hình phân phối xung,       Offset: 0x08 */
-    volatile uint32_t CIR;           /*!< Quản lý ngắt xung,             Offset: 0x0C */
-    volatile uint32_t AHB1RSTR;      /*!< Reset ngoại vi AHB1,           Offset: 0x10 */
-    volatile uint32_t AHB2RSTR;      /*!< Reset ngoại vi AHB2,           Offset: 0x14 */
-    volatile uint32_t AHB3RSTR;      /*!< Reset ngoại vi AHB3,           Offset: 0x18 */
-    uint32_t RESERVED0;              /*!< Đệm canh chỉnh,                Offset: 0x1C */
-    volatile uint32_t APB1RSTR;      /*!< Reset ngoại vi APB1,           Offset: 0x20 */
-    volatile uint32_t APB2RSTR;      /*!< Reset ngoại vi APB2,           Offset: 0x24 */
-    uint32_t RESERVED1[2];           /*!< Đệm canh chỉnh,                Offset: 0x28 */
-    volatile uint32_t AHB1ENR;       /*!< Bật xung ngoại vi AHB1,        Offset: 0x30 */
-} RCC_TypeDef;
-
-/* ========================================================================== */
-/* BƯỚC 2: ĐỊNH VỊ TỌA ĐỘ VẬT LÝ VÀ ÉP KIỂU CON TRỎ CẤU TRÚC                  */
-/* ========================================================================== */
-
-#define GPIOA_BASE          (0x40020000UL)  /*!< Base Address của cổng GPIOA trên AHB1 */
-#define RCC_BASE            (0x40023800UL)  /*!< Base Address của khối RCC trên AHB1   */
-
-#define GPIOA               ((GPIO_TypeDef *) GPIOA_BASE)
-#define RCC                 ((RCC_TypeDef *) RCC_BASE)
-
-/* ========================================================================== */
-/* BƯỚC 3: CHƯƠNG TRÌNH ĐIỀU KHIỂN CHÍNH (MAIN)                               */
-/* ========================================================================== */
+#include "stm32f4xx.h"
 
 int main(void) {
-    /* ---------------------------------------------------------------------- */
-    /* 1. CẤP XUNG CLOCK: Bật bit 0 (GPIOAEN) trong thanh ghi RCC_AHB1ENR     */
-    /* ---------------------------------------------------------------------- */
+    /* 1. Bật clock cho GPIOA (Bit 0 của RCC_AHB1ENR) và đọc lại để đồng bộ bus */
     RCC->AHB1ENR |= (1UL << 0);
+    (void)RCC->AHB1ENR;
 
-    /* ---------------------------------------------------------------------- */
-    /* 2. CẤU HÌNH CHÂN PA0 (Nút nhấn WK_UP Onboard - Active HIGH):           */
-    /*    - Chế độ Input Mode (00) tại cặp bit MODER[1:0]                     */
-    /* ---------------------------------------------------------------------- */
-    GPIOA->MODER &= ~(3UL << (0 * 2));   // Xóa 2 bit MODER0 về 00: Chế độ Input
-
-    /* ---------------------------------------------------------------------- */
-    /* 3. CẤU HÌNH CHÂN PA6 (Đèn LED1 Onboard - Active LOW):                  */
-    /*    - Chế độ Output Mode (01) tại cặp bit MODER[13:12]                  */
-    /*    - Kiểu Push-Pull tại bit OTYPER[6] (Mức 0)                          */
-    /*    - Khởi tạo ban đầu: TẮT LED (kéo PA6 lên mức cao 1)                 */
-    /* ---------------------------------------------------------------------- */
-    GPIOA->MODER &= ~(3UL << (6 * 2));   // Xóa sạch 2 bit MODER6
-    GPIOA->MODER |=  (1UL << (6 * 2));   // Ghi 01: Chế độ General Purpose Output
-    GPIOA->OTYPER &= ~(1UL << 6);        // Ghi 0: Kiểu Push-Pull
-
-    // Tắt LED1 ban đầu: Ghi 1 vào bit 6 (Active-LOW: 1 là Tắt)
+    /* 2. Nạp sẵn mức HIGH (tắt LED1 Active-Low) qua BSRR bit 6 (BS6) trước khi đổi sang Output */
     GPIOA->BSRR = (1UL << 6);
 
-    /* ---------------------------------------------------------------------- */
-    /* 4. VÒNG LẶP ĐIỀU KHIỂN THỜI GIAN THỰC (SUPER LOOP)                     */
-    /* ---------------------------------------------------------------------- */
+    /* 3. Cấu hình PA6 làm General-Purpose Output (MODER[13:12] = 01) và Push-Pull (OTYPER6 = 0) */
+    GPIOA->MODER  &= ~(3UL << (6U * 2U));
+    GPIOA->MODER  |=  (1UL << (6U * 2U));
+    GPIOA->OTYPER &= ~(1UL << 6);
+
+    /* 4. Bật sáng LED1 bằng cách kéo PA6 xuống LOW qua BSRR bit 22 (BR6 = 6 + 16) */
+    GPIOA->BSRR = (1UL << (6U + 16U));
+
+    while (1) { }
+}
+```
+
+### 3.12.2 Cấp độ 2 – Đọc trạng thái nút nhấn `WK_UP` (`PA0`) từ thanh ghi `IDR`
+
+Đọc mức logic trên chân `PA0` bằng phép AND với mặt nạ `(1UL << 0)` và lưu vào biến `volatile bool` để quan sát trực tiếp trên cửa sổ *Watch / Live Expressions* của Debugger:
+
+```c
+#include <stdbool.h>
+#include "stm32f4xx.h"
+
+volatile bool g_btn_pressed = false;
+
+int main(void) {
+    RCC->AHB1ENR |= (1UL << 0);
+    (void)RCC->AHB1ENR;
+
+    /* Cấu hình PA0 làm Input (MODER[1:0] = 00) và bật Pull-down nội (PUPDR[1:0] = 10) */
+    GPIOA->MODER &= ~(3UL << (0U * 2U));
+    GPIOA->PUPDR &= ~(3UL << (0U * 2U));
+    GPIOA->PUPDR |=  (2UL << (0U * 2U));
+
     while (1) {
-        // Kiểm tra bit 0 trong thanh ghi IDR để đọc trạng thái chân PA0
-        if ((GPIOA->IDR & (1UL << 0)) != 0) {
-            /* NÚT NHẤN WK_UP ĐANG ĐƯỢC NHẤN (PA0 ở mức cao 1):
-             * -> BẬT SÁNG LED1 Onboard: Kéo chân PA6 xuống mức thấp 0.
-             * Sử dụng thanh ghi BSRR ghi bit BR6 (Bit 6 + 16 = 22) nguyên tử: */
-            GPIOA->BSRR = (1UL << (6 + 16));
+        g_btn_pressed = ((GPIOA->IDR & (1UL << 0)) != 0UL);
+    }
+}
+```
+
+### 3.12.3 Cấp độ 3 – Kết hợp nút nhấn `PA0` điều khiển LED `PA6`
+
+Ghép Cấp độ 1 và Cấp độ 2: khi nhấn `WK_UP` (`IDR[0] == 1`) thì kéo `PA6` xuống mức thấp (`BSRR` bit `22`) để bật sáng LED1; khi nhả nút thì kéo `PA6` lên mức cao (`BSRR` bit `6`) để tắt LED1:
+
+```c
+#include "stm32f4xx.h"
+
+int main(void) {
+    RCC->AHB1ENR |= (1UL << 0);
+    (void)RCC->AHB1ENR;
+
+    /* PA0: Input + Pull-down (Active-High) */
+    GPIOA->MODER &= ~(3UL << (0U * 2U));
+    GPIOA->PUPDR &= ~(3UL << (0U * 2U));
+    GPIOA->PUPDR |=  (2UL << (0U * 2U));
+
+    /* PA6: Tắt sẵn -> Output Push-Pull (Active-Low) */
+    GPIOA->BSRR   =  (1UL << 6);
+    GPIOA->MODER &= ~(3UL << (6U * 2U));
+    GPIOA->MODER |=  (1UL << (6U * 2U));
+    GPIOA->OTYPER &= ~(1UL << 6);
+
+    while (1) {
+        if ((GPIOA->IDR & (1UL << 0)) != 0UL) {
+            GPIOA->BSRR = (1UL << (6U + 16U));   /* Nhấn WK_UP -> Bật sáng LED1 */
         } else {
-            /* NÚT NHẤN ĐANG ĐƯỢC NHẢ (PA0 ở mức thấp 0):
-             * -> TẮT LED1 Onboard: Kéo chân PA6 lên mức cao 1.
-             * Sử dụng thanh ghi BSRR ghi bit BS6 (Bit 6) nguyên tử: */
-            GPIOA->BSRR = (1UL << 6);
+            GPIOA->BSRR = (1UL << 6);            /* Nhả WK_UP  -> Tắt LED1 */
+        }
+    }
+}
+```
+
+### 3.12.4 Cấp độ 4 – Tách chương trình thành các mô-đun `.h` / `.c`
+
+Tách mã điều khiển phần cứng thành hai mô-đun độc lập `led` và `button` để `main.c` chỉ gọi các hàm giao diện ở mức ngữ nghĩa cao:
+
+```c
+/* ==================== FILE: led.h ==================== */
+#ifndef LED_H
+#define LED_H
+
+void LED_Init(void);
+void LED1_On(void);
+void LED1_Off(void);
+void LED2_Toggle(void);
+
+#endif /* LED_H */
+```
+
+```c
+/* ==================== FILE: led.c ==================== */
+#include "led.h"
+#include "stm32f4xx.h"
+
+#define LED1_PIN  6U
+#define LED2_PIN  7U
+
+void LED_Init(void) {
+    RCC->AHB1ENR |= (1UL << 0);
+    (void)RCC->AHB1ENR;
+
+    GPIOA->BSRR    = (1UL << LED1_PIN) | (1UL << LED2_PIN);              /* Tắt sẵn cả 2 LED */
+    GPIOA->MODER  &= ~((3UL << (LED1_PIN * 2U)) | (3UL << (LED2_PIN * 2U)));
+    GPIOA->MODER  |=  ((1UL << (LED1_PIN * 2U)) | (1UL << (LED2_PIN * 2U)));
+    GPIOA->OTYPER &= ~((1UL << LED1_PIN) | (1UL << LED2_PIN));
+}
+
+void LED1_On(void)     { GPIOA->BSRR = (1UL << (LED1_PIN + 16U)); }      /* Mức 0: Sáng */
+void LED1_Off(void)    { GPIOA->BSRR = (1UL << LED1_PIN); }              /* Mức 1: Tắt */
+void LED2_Toggle(void) { GPIOA->ODR ^= (1UL << LED2_PIN); }              /* Minh họa RMW đơn giản */
+```
+
+```c
+/* ==================== FILE: button.h ==================== */
+#ifndef BUTTON_H
+#define BUTTON_H
+
+#include <stdbool.h>
+
+void Button_Init(void);
+bool Button_WKUP_IsPressed(void);
+
+#endif /* BUTTON_H */
+```
+
+```c
+/* ==================== FILE: button.c ==================== */
+#include "button.h"
+#include "stm32f4xx.h"
+
+void Button_Init(void) {
+    RCC->AHB1ENR |= (1UL << 0);
+    (void)RCC->AHB1ENR;
+
+    GPIOA->MODER &= ~(3UL << (0U * 2U));
+    GPIOA->PUPDR &= ~(3UL << (0U * 2U));
+    GPIOA->PUPDR |=  (2UL << (0U * 2U));
+}
+
+bool Button_WKUP_IsPressed(void) {
+    return ((GPIOA->IDR & (1UL << 0)) != 0UL);
+}
+```
+
+```c
+/* ==================== FILE: main.c ==================== */
+#include "led.h"
+#include "button.h"
+
+int main(void) {
+    LED_Init();
+    Button_Init();
+
+    while (1) {
+        if (Button_WKUP_IsPressed()) {
+            LED1_On();
+        } else {
+            LED1_Off();
         }
     }
 }
@@ -641,111 +792,110 @@ int main(void) {
 
 ---
 
-## 3.11 Tóm tắt chương
+## 3.13 Tóm tắt chương, Tiêu chí năng lực và Câu hỏi ôn tập
 
-> [!NOTE]
-> Chương này chưa có bài thực hành riêng. Bài thực hành đầu tiên của giáo trình là **Lab 04 (nhấp nháy LED1 trên PA6)**. Các kiến thức của chương này được dùng ở mọi bài thực hành sau đó.
+### 3.13.1 Tóm tắt kiến thức trọng tâm và tiêu chí hoàn thành
 
-1. **Bản chất Bare-metal:** Là phương pháp can thiệp trực tiếp vào các thanh ghi chức năng phần cứng (SFR) được ánh xạ trong không gian địa chỉ phẳng 4GB của lõi Cortex-M4 mà không qua hệ điều hành.
-2. **Kiểu dữ liệu `<stdint.h>`:** Bắt buộc sử dụng các kiểu dữ liệu kích thước cố định (`uint8_t`, `uint16_t`, `uint32_t`) để đảm bảo tính chính xác tuyệt đối về độ rộng thanh ghi phần cứng khi biên dịch.
-3. **Phân vùng bộ nhớ biến:** Biến toàn cục và biến tĩnh (`static`) lưu tại RAM Data/BSS tồn tại suốt chương trình; biến cục bộ lưu tại Stack tự động giải phóng khi hàm kết thúc.
-4. **Từ khóa `volatile`:** Ngăn chặn trình biên dịch tự ý tối ưu hóa đọc từ thanh ghi cache CPU, bắt buộc CPU phải đọc/ghi trực tiếp vào ô nhớ RAM thật trong mọi lần truy xuất. Bắt buộc dùng cho thanh ghi phần cứng, biến chia sẻ trong ngắt ISR và biến chia sẻ giữa các task RTOS.
-5. **Cấu trúc Struct Mapping:** Tận dụng tính chất sắp xếp liên tiếp của `struct` trong ngôn ngữ C kết hợp ép kiểu con trỏ hằng `((GPIO_TypeDef *) GPIOA_BASE)` để ánh xạ toàn bộ cụm thanh ghi ngoại vi, cho phép truy xuất trực quan qua toán tử `->`.
-6. **Công thức tính địa chỉ tuyệt đối:** $\text{Address} = \text{PERIPH-BASE} + \text{Bus-Offset} + \text{Peripheral-Offset} + \text{Register-Offset}$.
-7. **Thao tác bit-masking:** Nắm vững công thức SET bit (`|=`), CLEAR bit (`&= ~`), TOGGLE bit (`^=`) và CHECK bit (`&`) để kiểm soát chính xác từng chân I/O mà không làm thay đổi các chân lân cận.
-8. **Quy chuẩn kit F4VE:** LED1 (PA6) và LED2 (PA7) có mức tích cực **Active-LOW** (kéo về 0 là sáng, kéo lên 1 là tắt); Nút nhấn WK_UP (PA0) có mức tích cực **Active-HIGH**.
+Sau khi kết thúc Chương 3, người học phải giải mã trọn vẹn ý nghĩa từng thành phần của một câu lệnh cấu hình thanh ghi chuẩn như `GPIOA->MODER &= ~(3U << (6U * 2U));` và đáp ứng đầy đủ 10 tiêu chí năng lực cốt lõi sau:
 
----
+| Năng lực | Yêu cầu đầu ra cần chứng minh |
+|:---|:---|
+| **C cơ bản** | Đọc và viết chương trình C có hàm, điều kiện, vòng lặp, mảng và phân biệt toán tử logic/bit. |
+| **Kiểu dữ liệu** | Chọn đúng kiểu `<stdint.h>`, `<stdbool.h>` và giải thích lưu trữ Little-Endian 4 byte. |
+| **Bộ nhớ** | Phân biệt `Scope` và `Storage duration`; giải thích `.text`, `.rodata`, `.data`, `.bss`, Heap, Stack. |
+| **Con trỏ** | Phân biệt `ptr`, `&ptr`, `*ptr`; đọc/ghi qua con trỏ và truyền địa chỉ vào hàm. |
+| **`volatile` & `const`** | Giải thích đúng vai trò `volatile` với compiler, giới hạn không atomic, và các dạng con trỏ `const`/`volatile`. |
+| **Địa chỉ thanh ghi** | Tính địa chỉ thanh ghi từ `Peripheral Base Address + Register Offset` theo RM0090. |
+| **Ánh xạ `struct`** | Xây dựng `MY_GPIO_TypeDef`/`MY_RCC_TypeDef`, phân biệt `Reserved` với padding và kiểm chứng bằng `offsetof`/`_Static_assert`. |
+| **Thao tác trường bit** | Thực hiện thành thạo `SET`, `CLEAR`, `TOGGLE`, `CHECK` và cập nhật trường nhiều bit (`Bit Field`). |
+| **Debugger** | Quan sát địa chỉ/nội dung biến trên cửa sổ *Memory*, *Watch* và đối chiếu *Disassembly* ở `-O0`/`-O2`. |
+| **Tổ chức mã nguồn** | Tách chương trình thành các mô-đun `.h`/`.c` đúng cơ chế Header Guard và `extern`. |
 
-## 3.12 Câu hỏi ôn tập lý thuyết
+*Bảng 3.9 – Tiêu chí đánh giá năng lực hoàn thành Chương 3 trước khi bước sang Chương 4 (GPIO).*
 
-1. Phân tích sự khác biệt về mặt cấu trúc phần cứng giữa việc điều khiển cổng I/O trên vi điều khiển 8-bit (8051) và vi điều khiển 32-bit (STM32F4). Tại sao STM32 bắt buộc phải dùng kiểu cấu trúc `struct` để quản lý cổng?
-2. Tại sao trong lập trình nhúng chuyên nghiệp, việc sử dụng các kiểu dữ liệu như `int`, `unsigned long` lại bị coi là thực hành xấu? Nêu ưu điểm của thư viện `<stdint.h>`.
-3. Phân biệt sự khác nhau giữa biến toàn cục (`global`), biến cục bộ (`local`) và biến tĩnh (`static` trong hàm) về: vị trí cấp phát trên bộ nhớ RAM, thời gian tồn tại và phạm vi truy cập.
-4. Trình bày chi tiết cơ chế tối ưu hóa của trình biên dịch có thể gây ra lỗi treo hệ thống như thế nào nếu lập trình viên quên khai báo từ khóa `volatile` cho một cờ sự kiện được cập nhật bên trong hàm ngắt.
-5. Giải thích ý nghĩa của từng thành phần trong câu lệnh macro kinh điển:  
-   `#define GPIOA ((GPIO_TypeDef *) 0x40020000UL)`
-6. Kỹ thuật mảng đệm (Padding array) trong `struct` giải quyết vấn đề gì khi ánh xạ các thanh ghi phần cứng có khoảng cách ô nhớ bị phân mảnh (Reserved memory)?
-7. Viết các biểu thức C thao tác bit trên thanh ghi `GPIOA->MODER` (32-bit) để:
-   - Xóa cấu hình cũ của chân PA7 (Bits [15:14]) về `00`.
-   - Cấu hình chân PA7 thành chế độ General Purpose Output (`01`).
-8. Phân biệt sự khác nhau giữa file tiêu đề `.h` và file nguồn `.c`. Giải thích cơ chế bảo vệ của bộ ba chỉ thị Header Guard (`#ifndef`, `#define`, `#endif`).
+### 3.13.2 Câu hỏi ôn tập và phân tích
 
----
-
-## 3.13 Bài tập áp dụng và Lập trình Driver
-
-### 3.13.1 Tính toán địa chỉ thanh ghi bằng tay
-
-Biết rằng trong tài liệu STMicroelectronics RM0090:
-- Địa chỉ gốc của phân vùng ngoại vi: `PERIPH_BASE = 0x40000000UL`.
-- Bus AHB1 nằm cách `PERIPH_BASE` một khoảng `0x00020000UL`.
-- Khối ngoại vi cổng GPIOD nằm cách bus AHB1 một khoảng `0x0C00UL`.
-- Thanh ghi xuất dữ liệu ra `ODR` nằm ở độ lệch `Offset = 0x14`.
-1. Hãy tính toán địa chỉ vật lý tuyệt đối dạng số Hex của thanh ghi `GPIOD->ODR`.
-2. Viết câu lệnh C sử dụng con trỏ hằng để ghi giá trị `0x00001000UL` (bật chân PD12) vào ô nhớ trên mà không dùng bất kỳ file header thư viện nào.
-
-### 3.13.2 Xây dựng Driver Module điều khiển 2 LED Onboard
-
-Hãy viết một mô-đun phần mềm chuẩn gồm cặp file:
-- File `led_driver.h`: Chứa Header Guard, định nghĩa macro và các nguyên mẫu hàm `LED_Init()`, `LED1_On()`, `LED1_Off()`, `LED2_Toggle()`.
-- File `led_driver.c`: Chứa mã nguồn Bare-metal CMSIS cài đặt các hàm trên để điều khiển LED1 (PA6) và LED2 (PA7) trên Kit STM32F407VET6 (Lưu ý: cả hai LED đều là Active-LOW).
-
-> [!TIP] **Đáp án gợi ý:**
-> - **Bài tập 1:**
->   1. Địa chỉ $\text{GPIOD->ODR} = 0x40000000 + 0x00020000 + 0x0C00 + 0x14 = \mathbf{0x40020C14UL}$.
->   2. `*(volatile uint32_t *)0x40020C14UL = 0x00001000UL;`
->
-> - **Bài tập 2:**
->   ```c
->   /* led_driver.h */
->   #ifndef LED_DRIVER_H
->   #define LED_DRIVER_H
->
->   void LED_Init(void);
->   void LED1_On(void);     /* PA6: mức 0 là sáng */
->   void LED1_Off(void);
->   void LED2_Toggle(void); /* PA7 */
->
->   #endif /* LED_DRIVER_H */
->   ```
->   ```c
->   /* led_driver.c */
->   #include "led_driver.h"
->   #include "stm32f4xx.h"
->
->   #define LED1_PIN    6
->   #define LED2_PIN    7
->
->   void LED_Init(void) {
->       RCC->AHB1ENR |= RCC_AHB1ENR_GPIOAEN;
->       GPIOA->BSRR = (1U << LED1_PIN) | (1U << LED2_PIN); /* Tắt cả hai LED trước */
->       GPIOA->MODER &= ~((3U << (LED1_PIN * 2)) | (3U << (LED2_PIN * 2)));
->       GPIOA->MODER |=  ((1U << (LED1_PIN * 2)) | (1U << (LED2_PIN * 2)));
->   }
->
->   void LED1_On(void) {
->       GPIOA->BSRR = (1U << (LED1_PIN + 16));
->   }
->
->   void LED1_Off(void) {
->       GPIOA->BSRR = (1U << LED1_PIN);
->   }
->
->   void LED2_Toggle(void) {
->       GPIOA->ODR ^= (1U << LED2_PIN);
->   }
->   ```
+1. Phân biệt bốn khái niệm: **Bare-metal**, lập trình mức thanh ghi, **CMSIS-Device** và **HAL**. Vì sao không nên khẳng định mã Bare-metal luôn thực thi trong 1 chu kỳ xung nhịp?
+2. Cho `uint32_t value = 0x12345678U;` lưu từ địa chỉ minh họa `0x2000 0010` trên Cortex-M4 Little-Endian. Liệt kê giá trị tại từng địa chỉ `0x2000 0010` đến `0x2000 0013`.
+3. Phân biệt `Scope` và `Storage duration` của 3 biến: `uint32_t a;`, `static uint32_t b;` (ngoài hàm) và `static uint32_t c;` (trong hàm). Biến cục bộ thông thường có bắt buộc luôn nằm trên Stack không?
+4. Giải thích vì sao thiếu `volatile` có thể làm vòng lặp chờ cờ ngắt bị treo khi biên dịch ở `-O2`, và giải thích vì sao `volatile uint32_t cnt;` vẫn không làm phép `cnt++` trở thành thao tác nguyên tử.
+5. Phân biệt sự khác nhau giữa `const uint32_t *p`, `uint32_t * const p` và `volatile uint32_t * const p`.
+6. Giải mã đầy đủ từng thành phần của hai câu lệnh sau (gồm `GPIOA`, `->`, `MODER`, `6U * 2U`, `3U`, `~`, `&=`, `|=` và tác động lên phần cứng):
+   ```c
+   GPIOA->MODER &= ~(3U << (6U * 2U));
+   GPIOA->MODER |=  (1U << (6U * 2U));
+   ```
+7. Phân biệt *Compiler padding* với trường `Reserved` khai báo tường minh trong `MY_RCC_TypeDef`. Vai trò của `_Static_assert(offsetof(...))` là gì?
+8. Giải thích đúng bản chất của **Header Guard** theo khái niệm đơn vị biên dịch (*Translation Unit*) và phân biệt `extern uint32_t g_x;` với `uint32_t g_x = 0U;`.
 
 ---
 
-## 3.14 Tài liệu tham khảo
+## 3.14 Bài tập vận dụng và thực hành Debugger (`C3-01` đến `C3-24`)
 
-1. STMicroelectronics, *RM0090 Reference Manual: STM32F405/415, STM32F407/417, STM32F427/437 and STM32F429/439 advanced Arm®-based 32-bit MCUs*, Chapter 2: Memory map & Chapter 8: General-purpose I/Os (GPIO).
-2. ARM Limited, *Cortex Microcontroller Software Interface Standard (CMSIS) Core Management*, CMSIS-Core Documentation.
-3. ISO/IEC, *ISO/IEC 9899:1999 - Programming languages — C (C99 Standard)*, Section 7.18: Integer types `<stdint.h>`.
-4. Michael Barr, *Embedded C Coding Standard*, Barr Group, 2018.
-5. STMicroelectronics, *STM32F407xx Datasheet: Arm Cortex-M4 32-bit MCU+FPU*, Section 4: Memory mapping.
+Các bài từ **`C3-01` đến `C3-19`** thực hiện trên biến thông thường hoặc cấu trúc thanh ghi giả lập (trên SRAM) để kiểm chứng tư duy ngôn ngữ C độc lập trước; từ **`C3-20` đến `C3-24`** mới kết nối và kiểm chứng trực tiếp trên phần cứng Kit STM32F407VET6 (F4VE).
+
+### Nhóm 1 – Bài tập C cơ bản (`C3-01` đến `C3-05`)
+
+| Mã | Chủ đề | Yêu cầu thực hiện |
+|:-:|:---|:---|
+| **C3-01** | Chuyển đổi hệ cơ số | Cho các số thập phân `12`, `45`, `168`, `4095`; biểu diễn sang dạng nhị phân và hệ thập lục phân (Hex). |
+| **C3-02** | Kiểu dữ liệu & miền giá trị | Dùng toán tử `sizeof()` kiểm tra kích thước của `bool`, `uint8_t`, `int16_t`, `uint32_t`, `uint64_t`, `uint32_t *` trên STM32F407. |
+| **C3-03** | Rẽ nhánh điều kiện | Viết hàm kiểm tra mã chế độ `mode` (`0..3`) bằng `switch-case` trả về mức ưu tiên tương ứng. |
+| **C3-04** | Vòng lặp & mảng | Viết hàm dùng vòng lặp `for` duyệt mảng 8 phần tử `uint16_t`, tìm giá trị lớn nhất và tính trung bình cộng. |
+| **C3-05** | Hàm thao tác bit cơ bản | Viết 3 hàm `SetBit(uint32_t val, uint8_t bit)`, `ClearBit(...)`, `CheckBit(...)` (trả về `bool`); thử với `val = 0x0000 00A5U` và giải thích kết quả bằng nhị phân. |
+
+### Nhóm 2 – Bài tập biểu diễn bộ nhớ và con trỏ (`C3-06` đến `C3-10`)
+
+| Mã | Chủ đề | Yêu cầu thực hiện & Minh chứng Debugger |
+|:-:|:---|:---|
+| **C3-06** | Địa chỉ biến & Little-Endian | Khai báo `volatile uint32_t val = 0x12345678U;` và lưu địa chỉ vào `uintptr_t addr = (uintptr_t)&val;`. |
+| **C3-07** | Đọc/ghi qua con trỏ | Khai báo `uint32_t x = 10U; uint32_t *ptr = &x;`, đổi `x` thành `55U` thông qua `*ptr`. |
+| **C3-08** | Chuyển hướng con trỏ | Tạo thêm `y = 20U;`, chuyển `ptr = &y;` rồi ghi `*ptr = 99U;`; kiểm chứng `x` không đổi. |
+| **C3-09** | Truyền địa chỉ vào hàm | Viết hàm `void Swap_U32(uint32_t *a, uint32_t *b)` hoán đổi hai biến gốc và đối chiếu với bản truyền tham trị. |
+| **C3-10** | Quan sát bộ nhớ Debugger | Mở cửa sổ **Memory** và **Watch** (*Keil MDK*) hoặc **Memory Browser** và **Expressions** (*STM32CubeIDE*) cho `C3-06..C3-09`; nộp ảnh chụp chú thích rõ: địa chỉ biến, 4 byte Little-Endian, giá trị `ptr` và `&ptr`. |
+
+### Nhóm 3 – Bài tập `volatile` và tối ưu hóa trình biên dịch (`C3-11` đến `C3-14`)
+
+| Mã | Chủ đề | Yêu cầu thực hiện & Phân tích |
+|:-:|:---|:---|
+| **C3-11** | So sánh `-O0` và `-O2` | Biên dịch hai hàm `Wait_Normal()` và `Wait_Volatile()` (Mục 3.6.2) ở hai cấu hình tối ưu `-O0` và `-O2`. |
+| **C3-12** | Quan sát Disassembly | Mở cửa sổ **Disassembly**, chụp và đối chiếu lệnh đọc bộ nhớ (`LDRB`) trong vòng lặp của cả hai phiên bản. |
+| **C3-13** | Biến chia sẻ ISR | Giải thích kịch bản vì sao chương trình chạy đúng ở `-O0` nhưng lại treo cứng khi chuyển sang `-O2` nếu quên `volatile`. |
+| **C3-14** | Giới hạn tính nguyên tử | Phân tích mã Assembly của `g_vol_counter++;` để chứng minh `volatile` vẫn sinh chuỗi `LDR → ADD → STR` (không nguyên tử). |
+
+### Nhóm 4 – Bài tập thanh ghi giả lập và thao tác trường bit (`C3-15` đến `C3-19`)
+
+| Mã | Chủ đề | Yêu cầu thực hiện |
+|:-:|:---|:---|
+| **C3-15** | SET / CLEAR / TOGGLE | Trên biến giả lập `uint32_t sim_reg = 0x0000 0000U;`, lần lượt bật bit `0`, `6`, `7`, đảo bit `6`, xóa bit `7` và kiểm chứng giá trị Hex từng bước. |
+| **C3-16** | Tạo mặt nạ trường 2-bit | Viết macro `PIN_MASK_2BIT(pin)` và `PIN_VAL_2BIT(pin, mode)` tạo đúng mặt nạ 2-bit cho bất kỳ chân `0..15`. |
+| **C3-17** | Cập nhật trường bit an toàn | Cho thanh ghi giả lập `sim_moder = 0xA800 2004U;` (trong đó `PA6` đang ở `10b`). Cập nhật `PA6` sang `01b` và `PA7` sang `01b`; chứng minh 28 bit còn lại (gồm cả `0xA800...` của chân SWD và `PA1`) không hề bị thay đổi. |
+| **C3-18** | Tra RM0090 tính địa chỉ | Từ Bảng 3.7 và RM0090 Rev 21: (a) Tìm địa chỉ `GPIOA_MODER`, `IDR`, `ODR`, `BSRR`; (b) Tìm địa chỉ `GPIOD_ODR` (`GPIOD_BASE = 0x4002 0C00`, Offset `0x14` → `0x4002 0C14`); (c) Cho `0x4002 3830` và `RCC_BASE = 0x4002 3800`, tìm Offset và tên thanh ghi. |
+| **C3-19** | Ánh xạ `struct` & `offsetof` | Khai báo `MY_GPIO_TypeDef` và `MY_RCC_TypeDef`, viết các câu lệnh `_Static_assert(offsetof(...))` cho `IDR`, `ODR`, `BSRR`, `AFR`, `AHB1ENR` và biên dịch kiểm chứng. |
+
+### Nhóm 5 – Bài tập tổng hợp trên phần cứng STM32F407 và Debugger (`C3-20` đến `C3-24`)
+
+| Mã | Chủ đề | Yêu cầu thực hiện |
+|:-:|:---|:---|
+| **C3-20** | Truy cập địa chỉ thanh ghi | Dùng con trỏ địa chỉ tuyệt đối (đã xác minh từ `C3-18`) cấp xung `GPIOA`, cấu hình `PA6` Output và bật/tắt LED1 bằng `BSRR` (giải thích vì sao không ghi đè toàn bộ `ODR`). |
+| **C3-21** | Xây dựng mô-đun LED | Tổ chức cặp tệp `led.h` / `led.c` điều khiển cả hai LED onboard `D1 (PA6)` và `D3 (PA7)` (Active-Low, khởi tạo tắt sẵn tránh lóe sáng). |
+| **C3-22** | Xây dựng mô-đun Button | Tổ chức cặp tệp `button.h` / `button.c` đọc `WK_UP (PA0)` (Active-High, Pull-down) trả về `bool`. |
+| **C3-23** | Tích hợp LED & Button | Ghép trong `main.c`: giữ `WK_UP` bật sáng `D1` tắt `D3`; nhả `WK_UP` bật sáng `D3` tắt `D1`. |
+| **C3-24** | Kiểm chứng toàn diện Debugger | Đặt Breakpoint trong `main()`, mở *System Viewer / SFRs* kiểm chứng `RCC->AHB1ENR`, `GPIOA->MODER`, `GPIOA->PUPDR`, `GPIOA->IDR`, `GPIOA->ODR` trước và sau từng dòng lệnh cấu hình. |
+
+> [!NOTE] **Định hướng bài kiểm tra đánh giá đầu ra Chương 3 (không cần kit phần cứng):**
+> Sinh viên nhận một biến cấu trúc thanh ghi giả lập `MY_GPIO_TypeDef sim_gpioa = { .MODER = 0xA8000000U };` trên SRAM, viết các hàm cấu hình trường 2-bit `MODER`/`PUPDR` và hàm thao tác bit thông qua con trỏ `MY_GPIO_TypeDef *`, sau đó chạy trên Debugger và chứng minh trên cửa sổ *Watch/Memory* rằng đúng các bit đích thay đổi còn các bit chân SWD (`0xA800 0000`) được bảo toàn tuyệt đối.
+
+---
+
+## 3.15 Tài liệu tham khảo
+
+1. STMicroelectronics, *RM0090 Reference Manual (Rev 21, June 2024): STM32F405/415, STM32F407/417, STM32F427/437 and STM32F429/439 advanced Arm®-based 32-bit MCUs*, Chapter 2 (Memory and bus architecture), Chapter 7 (RCC for STM32F405xx/07xx) & Chapter 8 (General-purpose I/Os – Table 40).
+2. STMicroelectronics, *PM0214 Programming Manual: STM32 Cortex-M4 MCUs and MPUs programming manual*, Section 2.2 (Memory model – Little-endian format).
+3. ARM Limited, *Cortex Microcontroller Software Interface Standard (CMSIS)* — CMSIS-Core & CMSIS-Device Documentation.
+4. ISO/IEC, *ISO/IEC 9899:1999 / ISO/IEC 9899:2011 (C99 / C11 Standard)* — `<stdint.h>`, `<stdbool.h>`, `volatile`, `offsetof`, `_Static_assert`.
+5. STMicroelectronics, *STM32F407xx Datasheet (DS8626)*, Section 4 (Memory mapping).
+6. Michael Barr, *Embedded C Coding Standard*, Barr Group, 2018.
 
 ---
 
@@ -754,4 +904,4 @@ Hãy viết một mô-đun phần mềm chuẩn gồm cặp file:
 
 ---
 
-**Thẻ liên kết chủ đề**: #stm32f4 #arm_cortex_m4 #giao_trinh #chuong_03 #bare_metal #stdint #volatile #con_tro #struct_mapping #cmsis #bit_masking #header_guard #kit_vet6 #pa6 #pa0 #rm0090
+**Thẻ liên kết chủ đề**: #stm32f4 #arm_cortex_m4 #giao_trinh #chuong_03 #bare_metal #stdint #stdbool #little_endian #volatile #const #con_tro #struct_mapping #offsetof #cmsis #bit_field #header_guard #debugger #kit_f4ve #rm0090
