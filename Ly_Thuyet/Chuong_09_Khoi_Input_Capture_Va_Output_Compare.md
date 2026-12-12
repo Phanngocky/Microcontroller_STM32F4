@@ -82,7 +82,7 @@ Tín hiệu số từ chân vật lý `TIx` (cấu hình GPIO ở chế độ Al
 
 ![Tầng tiền xử lý ngõ vào Kênh 1 khối Capture/Compare theo RM0090 Figure 159](assets/ch09/fig_159_cc_input_stage.png)
 
-*Hình 9.2 – Sơ đồ tầng tiền xử lý ngõ vào Kênh 1 (`TI1 → IC1F → Edge Detector → CC1S → IC1PSC → IC1PS`) (Nguồn: RM0090 Rev 21, Figure 159).*
+*Hình 9.2 – Sơ đồ tầng tiền xử lý ngõ vào Kênh 1 (`TI1 → IC1F → Edge Detector → CC1S → IC1PSC → IC1PS`) (Phỏng theo RM0090 Rev 21, Figure 159).*
 
 </div>
 
@@ -90,7 +90,7 @@ Tín hiệu số từ chân vật lý `TIx` (cấu hình GPIO ở chế độ Al
 
 ![Mạch chính Kênh 1 khối Capture/Compare theo RM0090 Figure 160](assets/ch09/fig_160_cc_main_circuit.png)
 
-*Hình 9.3 – Sơ đồ mạch chính Kênh 1: tập trung vào nhánh Input Capture chốt `CNT → CCR1` khi có xung `IC1PS` và quản lý cờ `CC1IF`/`CC1OF` (Nguồn: RM0090 Rev 21, Figure 160).*
+*Hình 9.3 – Sơ đồ mạch chính Kênh 1, tô sáng nhánh Input Capture chốt `CNT → CCR1` khi có xung `IC1PS` và quản lý cờ `CC1IF`/`CC1OF` (Phỏng theo RM0090 Rev 21, Figure 160).*
 
 </div>
 
@@ -311,7 +311,7 @@ Tại mỗi sườn lên mới của tín hiệu vào, phần cứng **chốt `C
 
 ![Giản đồ thời gian chế độ PWM Input Mode theo RM0090 Figure 162](assets/ch09/fig_162_pwm_input_timing.png)
 
-*Hình 9.6 – Giản đồ thời gian đo đồng thời chu kỳ (`CCR1`) và độ rộng xung (`CCR2`) trong chế độ PWM Input Mode (Nguồn: RM0090 Rev 21, Figure 162).*
+*Hình 9.6 – Giản đồ thời gian đo đồng thời chu kỳ (`CCR1`) và độ rộng xung (`CCR2`) trong chế độ PWM Input Mode (Phỏng theo RM0090 Rev 21, Figure 162).*
 
 </div>
 

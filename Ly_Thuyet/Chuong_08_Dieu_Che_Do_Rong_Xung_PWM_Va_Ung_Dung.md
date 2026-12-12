@@ -50,7 +50,7 @@ Sơ đồ phần cứng kênh Capture/Compare số 1 trích từ RM0090 được
 
 ![Mạch chính của kênh Capture/Compare số 1 theo RM0090 Figure 160](assets/ch08/fig_160_capture_compare_channel1_main_circuit.png)
 
-*Hình 8.1 – Mạch chính của kênh Capture/Compare số 1 trên General-Purpose Timer (Nguồn: RM0090 Rev 21, Figure 160).*
+*Hình 8.1 – Mạch chính của kênh Capture/Compare số 1 trên General-Purpose Timer, tô sáng nhánh Output Compare / PWM (Phỏng theo RM0090 Rev 21, Figure 160).*
 
 </div>
 
@@ -224,7 +224,7 @@ Trong chế độ **PWM Mode 1, đếm lên (Up-counting)**:
 
 ![Dạng sóng PWM căn cạnh Edge-aligned theo RM0090 Figure 164](assets/ch08/fig_164_edge_aligned_pwm_waveforms.png)
 
-*Hình 8.4 – Dạng sóng PWM căn cạnh (Edge-aligned), `ARR = 8`, với các giá trị `CCR = 4`, `8`, `> 8` và `0` (Nguồn: RM0090 Rev 21, Figure 164).*
+*Hình 8.4 – Dạng sóng PWM căn cạnh (Edge-aligned), `ARR = 8`, với đầy đủ bốn trường hợp `CCR = 4`, `8`, `> 8` và `0` (Phỏng theo RM0090 Rev 21, Figure 164).*
 
 </div>
 
@@ -232,7 +232,7 @@ Trong chế độ **PWM Mode 1, đếm lên (Up-counting)**:
 
 ![Khối tầng ngõ ra của kênh Capture/Compare theo RM0090 Figure 161](assets/ch08/fig_161_output_stage_capture_compare.png)
 
-*Hình 8.5 – Sơ đồ tầng ngõ ra kênh Capture/Compare điều khiển bởi `OCxM`, `CCxP` và `CCxE` (Nguồn: RM0090 Rev 21, Figure 161).*
+*Hình 8.5 – Sơ đồ tầng ngõ ra kênh Capture/Compare điều khiển bởi `OCxM`, `CCxP` và `CCxE` (Phỏng theo RM0090 Rev 21, Figure 161).*
 
 </div>
 
@@ -386,7 +386,7 @@ Trong chế độ **Center-aligned** (hỗ trợ trên **`TIM1`, `TIM8`, `TIM2�
 
 ![Dạng sóng PWM căn giữa Center-aligned ARR bằng 8 theo RM0090 Figure 165](assets/ch08/fig_165_center_aligned_pwm_waveforms.png)
 
-*Hình 8.7 – Dạng sóng PWM căn giữa (`Center-aligned`), `ARR = 8` (Nguồn: RM0090 Rev 21, Figure 165).*
+*Hình 8.7 – Dạng sóng PWM căn giữa (`Center-aligned`), `ARR = 8` (Phỏng theo RM0090 Rev 21, Figure 165).*
 
 </div>
 
@@ -432,7 +432,7 @@ Kế thừa cách truy cập thanh ghi CMSIS (Chương 3) và cấu hình Altern
 
 ![Bản đồ bit thanh ghi TIMx_CCMR1 chế độ Output Compare theo RM0090 Mục 18.4.7](assets/ch08/fig_124.png)
 
-*Hình 8.8 – Cấu trúc thanh ghi `TIMx_CCMR1` ở chế độ Output Compare / PWM (Nguồn: RM0090 Rev 21, Mục 18.4.7).*
+*Hình 8.8 – Bản đồ 16-bit thanh ghi `TIMx_CCMR1` trong hai ngữ cảnh Output Compare / PWM và Input Capture (Phỏng theo RM0090 Rev 21, Mục 18.4.7).*
 
 </div>
 
