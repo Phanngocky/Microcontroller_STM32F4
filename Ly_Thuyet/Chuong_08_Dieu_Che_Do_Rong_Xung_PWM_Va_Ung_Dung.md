@@ -1,862 +1,715 @@
 > **ĐIỀU HƯỚNG GIÁO TRÌNH STM32F407**
 > [← Chương 7: Bộ định thời Timers (Cơ bản, Đa năng, Bộ đếm Counter)](Chuong_07_Bo_Dinh_Thoi_Timers_Co_Ban_Va_Da_Nang.md) | [🏠 Mục lục Giáo trình](README.md) | [Chương 9: Khối Input Capture và Output Compare →](Chuong_09_Khoi_Input_Capture_Va_Output_Compare.md)
 
+---
+
 # Chương 8: Điều chế độ rộng xung (PWM) và Ứng dụng
 
 
 > [!NOTE]
 > **Tóm tắt nội dung chương:**
-> - Khối Capture/Compare (CCU) của Timer STM32F407 và bốn chế độ vận hành.
-> - Nguyên lý PWM: quan hệ giữa CNT, ARR và CCR; tần số, chu kỳ, hệ số đầy (Duty Cycle), độ phân giải và các giá trị CCR đặc biệt (0%, 100%).
-> - PWM Mode 1, PWM Mode 2 và cực tính ngõ ra CCxP (Active High, Active Low); PWM căn cạnh (Edge-aligned) và PWM căn giữa (Center-aligned).
-> - Lập trình bằng thanh ghi CMSIS: cấu hình GPIO Alternate Function, các thanh ghi CCMRx, CCER, CCRx, EGR và bit MOE của TIM1/TIM8.
-> - Lập trình bằng HAL: 10 hàm API PWM, cấu trúc TIM_OC_InitTypeDef, các macro thông dụng và các lỗi thường gặp.
-> - Sáu bài ứng dụng trên kit F4VE: Fade LED D1, PWM nhiều kênh, LED RGB, servo SG90, động cơ DC qua cầu H và còi buzzer.
+> Kế thừa trực tiếp khối **Time-Base Unit** của Chương 7, chương này trình bày nhánh ngõ ra **Vùng C (PWM Generation)** của khối Capture/Compare Unit (**CCU**) trên STM32F407VET6. Nội dung đi theo trình tự **bản chất PWM → tính toán `PSC`/`ARR`/`CCR` → cấu hình thanh ghi CMSIS → đối chiếu STM32Cube HAL → kiểm chứng bằng Oscilloscope → ứng dụng phân tầng trên Kit F4VE**: phân biệt 3 chức năng của kênh CCU, tách bạch mức tích cực (`Active Level`) với mức điện áp `HIGH`/`LOW`, PWM Mode 1/2, cực tính `CCxP`, PWM căn giữa (`Center-aligned`), lập trình Bare-metal chuẩn (`TIM3_CH1`, `PA6`), API/Macro HAL an toàn và 6 bài ứng dụng (Fade LED, PWM nhiều kênh, LED RGB, Servo SG90, động cơ DC qua cầu H và Passive Buzzer).
 
 > [!NOTE] **Mục tiêu học tập**
-> Sau khi học xong chương này, người học có thể:
-> 1. Giải thích nguyên lý PWM và vì sao thay đổi hệ số đầy làm thay đổi độ sáng LED hoặc tốc độ động cơ.
-> 2. Tính PSC, ARR, CCR theo tần số và hệ số đầy yêu cầu.
-> 3. Phân biệt PWM Mode 1, Mode 2, cực tính CCxP và PWM căn giữa; chọn cấu hình cho LED sink (D1, D3) của kit.
-> 4. Dùng các hàm API và macro HAL cho PWM; nhận biết các lỗi thường gặp.
-> 5. Xuất PWM bằng thanh ghi và bằng HAL; biết khi nào cần bật bit MOE (TIM1, TIM8).
-> 6. Làm sáu bài ứng dụng PWM, chọn chân phù hợp trên kit F4VE.
+> Sau khi hoàn thành chương này, sinh viên có thể thực hiện trọn vẹn một bài toán PWM từ yêu cầu ứng dụng đến đo kiểm thực tế:
+> 1. Giải thích cấu trúc kênh **Capture/Compare Unit (CCU)**, phân biệt 3 chức năng (Input Capture, Output Compare, PWM) và phân biệt rõ **One-Pulse Mode (`OPM`)** là chế độ cấp Timer.
+> 2. Tính đúng `PSC`, `ARR`, `CCR` theo tần số, độ phân giải và hệ số đầy (`Duty Cycle`) cho PWM căn cạnh (`Edge-aligned`) và căn giữa (`Center-aligned`), kèm điều kiện giới hạn phần cứng cho `0%` và `100%`.
+> 3. Tách bạch hoàn toàn hai tầng **PWM Mode 1/2 (`OCxM`)** và **cực tính (`CCxP`)**, phân biệt mức tích cực (`Active Level`) với mức điện áp `HIGH`/`LOW` để cấu hình đúng LED đấu kiểu Sink (`PA6`, `PA7`) trên Kit F4VE.
+> 4. Tự cấu hình xuất xung PWM bằng thanh ghi **CMSIS** (`GPIO AF`, `PSC`, `ARR`, `CCMRx`, `CCER`, `CCRx`, `EGR`, `SR`, `CR1`) và đối chiếu trực tiếp với thư viện **STM32Cube HAL** (nhận biết vai trò `MOE` trên `TIM1`/`TIM8`).
+> 5. Triển khai các ứng dụng thực hành trọng tâm (Fade LED, PWM nhiều kênh dùng chung Timer, Servo SG90 có hiệu chỉnh xung) cùng các ứng dụng mở rộng (LED RGB, động cơ DC qua cầu H, Passive Buzzer) và **đo kiểm đối chiếu dạng sóng trên Oscilloscope / Logic Analyzer**.
 
-> [!NOTE] **Kiến thức cần có**
-> - Chương 1: Kiến trúc bus APB1/APB2 và xung nhịp phân phối tới các ngoại vi.
-> - Chương 2: Quản lý nguồn xung Clock Tree và cơ chế nhân đôi tần số Timer Clock Doubler ($84\text{ MHz}$ / $168\text{ MHz}$).
-> - Chương 4: Cấu hình chân GPIO ở chế độ chức năng thay thế Alternate Function (AF).
-> - Chương 7: Nguyên lý hoạt động của khối Time-Base Unit (CNT, PSC, ARR) và sự kiện cập nhật Update Event (UEV).
+> [!NOTE] **Kiến thức kế thừa và liên kết Chương 7 – Chương 8 – Chương 9**
+> - **Chương 3 & 4:** Truy cập thanh ghi CMSIS và cấu hình chân GPIO ở chế độ **Alternate Function (`MODER`, `AFR`, `OTYPER`, `OSPEEDR`, `PUPDR`)**.
+> - **Chương 7 (Nền tảng Time-Base):** `TIMCLK → PSC → CNT → ARR → UEV`.
+> - **Chương 8 (Tạo tín hiệu PWM – Vùng C):** `CNT` so sánh với `CCR` → tạo xung PWM qua `OCxM`, `CCxP`, `CCxE` → chân `GPIO AF`.
+> - **Chương 9 (Đo tín hiệu Input Capture – Vùng D):** Cạnh tín hiệu ngoài → chốt `CNT` vào `CCR` → đo chu kỳ, tần số, độ rộng xung.
+> - **Điểm thống nhất:** **PWM và Input Capture không phải hai ngoại vi độc lập** mà là hai hướng khai thác (xuất và thu) của **cùng một khối Capture/Compare Unit**.
 
 ---
 
-## 8.1 Cấu tạo của khối Capture/Compare (CCU)
+## 8.1 Cấu tạo của khối Capture/Compare Unit (CCU)
 
-Ở chế độ Time Base (Chương 7), bộ đếm `TIMx_CNT` đếm theo xung nhịp và tạo sự kiện cập nhật (Update Event - UEV) khi chạm giá trị `TIMx_ARR`. Ở chế độ này Timer chỉ hoạt động bên trong chip, chưa tác động lên các chân I/O.
+Ở chế độ Time-Base (Chương 7), `TIMx_CNT` chỉ đếm nội bộ để tạo mốc thời gian hoặc ngắt `UEV`. Để trực tiếp tương tác tín hiệu với chân vật lý của vi điều khiển, các Timer đa năng (`TIM2–TIM5`, `TIM9–TIM14`) và Timer nâng cao (`TIM1`, `TIM8`) tích hợp từ 1 đến 4 kênh **Capture/Compare Unit (CCU)** (mỗi kênh gắn với thanh ghi `TIMx_CCRx`).
 
-Để điều khiển chân I/O, các Timer đa năng (TIM2 đến TIM5, TIM9 đến TIM14) và Timer nâng cao (TIM1, TIM8) có thêm khối Capture/Compare Unit (CCU).
+### 8.1.1 Ba chức năng chính của một kênh Capture/Compare
 
-### 8.1.1 Bốn chế độ vận hành chính của khối CCU
+Về mặt kiến trúc phần cứng, một kênh Capture/Compare đảm nhiệm **ba chức năng chính** tùy theo hướng tín hiệu và cấu hình thanh ghi:
+1. **Bắt giữ tín hiệu ngõ vào (`Input Capture – IC`, Chương 9):** Kênh cấu hình làm ngõ vào (`CCxS ≠ 00b`). Khi có cạnh tín hiệu hợp lệ trên chân Timer Input, phần cứng chốt giá trị tức thời của `TIMx_CNT` vào `TIMx_CCRx` để đo chu kỳ, tần số, độ rộng xung hoặc khoảng thời gian giữa hai sự kiện.
+2. **So sánh ngõ ra (`Output Compare – OC`, Chương 9):** Kênh cấu hình làm ngõ ra (`CCxS = 00b`). Bộ so sánh liên tục đối chiếu `TIMx_CNT` với `TIMx_CCRx`; khi khớp giá trị, phần cứng tạo sự kiện hoặc đổi trạng thái ngõ ra (Set, Clear, Toggle) tại mốc thời gian xác định.
+3. **Điều chế độ rộng xung (`PWM Generation`, Trọng tâm Chương 8):** **PWM là một chế độ hoạt động chuyên biệt của Output Compare.** Thay vì chỉ đổi trạng thái một lần tại mốc khớp, phần cứng dùng kết quả so sánh `CNT` với `CCR` xuyên suốt mỗi chu kỳ đếm để tạo chuỗi xung vuông tuần hoàn có chu kỳ cố định (`ARR`) và thời gian tích cực điều chỉnh được (`CCR`).
 
-Một kênh Capture/Compare có thể hoạt động ở một trong bốn chế độ, tùy cấu hình thanh ghi:
+> [!NOTE] **Phân biệt với chế độ Một xung (`One-Pulse Mode – OPM`):**
+> **One-Pulse Mode (`OPM`) không phải là chế độ thứ tư ngang hàng với Input Capture, Output Compare và PWM của riêng một kênh CCU.** `OPM` là chế độ hoạt động ở cấp **toàn bộ bộ định thời**, được bật bằng bit `OPM` trong `TIMx_CR1` (thường phối hợp với Trigger/Slave Mode) để Timer phát một xung đơn rồi tự dừng bộ đếm.
 
-1. **So sánh ngõ ra (Output Compare - OC):** Mạch so sánh phần cứng đối chiếu `TIMx_CNT` với giá trị trong `TIMx_CCRx`. Khi hai giá trị bằng nhau (Compare Match), phần cứng đổi trạng thái chân ngõ ra (Set lên High, Clear về Low hoặc Toggle) và đặt cờ `CCxIF`. Chế độ này dùng để phát xung có tần số xác định hoặc tạo khoảng trễ theo mốc thời gian.
-2. **Điều chế độ rộng xung (PWM Generation):** Một biến thể đặc biệt của Output Compare. Bộ so sánh liên tục giám sát tương quan giữa `CNT` và `CCR`, tạo ra tín hiệu sóng vuông có chu kỳ cố định (xác định bởi `ARR`) và độ rộng xung tích cực biến thiên (xác định bởi `CCR`).
-3. **Bắt giữ tín hiệu ngõ vào (Input Capture - IC):** Kênh được đặt làm ngõ vào. Khi có sườn xung (lên hoặc xuống) trên chân I/O, phần cứng chép (latch) giá trị `TIMx_CNT` vào `TIMx_CCRx` và đặt cờ báo. Chế độ này dùng để đo tần số, chu kỳ và độ rộng xung (xem Chương 9).
-4. **Chế độ một xung (One-Pulse Mode - OPM):** Timer phát ra duy nhất một xung có độ rộng và thời gian trễ xác định sau khi nhận được một tín hiệu kích hoạt Trigger từ bên ngoài, sau đó tự động dừng bộ đếm.
+### 8.1.2 Cấu trúc phần cứng của kênh Capture/Compare và cơ chế Preload
 
-> [!NOTE] **Lưu ý:**
-> PWM không phải là ngoại vi riêng. PWM là một chế độ ngõ ra của khối Capture/Compare Unit.
-
-### 8.1.2 Cấu trúc phần cứng của một kênh Capture/Compare
-
-Về mặt vật lý, mỗi kênh Capture/Compare bao gồm:
-- **Thanh ghi `TIMx_CCRx`:** Có hai tầng: thanh ghi Preload (phần mềm ghi vào) và thanh ghi Shadow (mạch so sánh phần cứng đang dùng).
-- **Bộ so sánh số học (Digital Comparator):** Liên tục đối chiếu từng bước nhảy của `CNT` với giá trị `CCR` trong từng chu kỳ xung nhịp của Timer.
-- **Mạch điều khiển logic ngõ ra (Output Control Logic):** Bật/tắt kênh (`CCxE`), chọn cực tính (`CCxP`) và đưa tín hiệu ra chân GPIO ở chế độ Alternate Function.
+Sơ đồ phần cứng kênh Capture/Compare số 1 trích từ RM0090 được trình bày trên Hình 8.1:
 
 <div align="center">
 
-![fig_160_capture_compare_channel1_main_circuit.png](assets/ch08/fig_160_capture_compare_channel1_main_circuit.png)
+![Mạch chính của kênh Capture/Compare số 1 theo RM0090 Figure 160](assets/ch08/fig_160_capture_compare_channel1_main_circuit.png)
 
-*Hình 8.1 – Mạch chính của kênh Capture/Compare số 1 (Nguồn: RM0090, Figure 160).*
+*Hình 8.1 – Mạch chính của kênh Capture/Compare số 1 trên General-Purpose Timer (Nguồn: RM0090 Rev 21, Figure 160).*
 
 </div>
 
-Bộ so sánh và việc đảo chân ngõ ra đều do mạch phần cứng làm. CPU không tốn lệnh nào, nên xung không bị lệch vì chương trình đang chạy chậm hay đang trong hàm ngắt.
+Cần hiểu chính xác vai trò hai tầng Preload/Shadow của `TIMx_CCRx` — **không phải mọi chế độ hay cấu hình đều dùng Preload giống nhau** (Bảng 8.1):
 
-> [!TIP] **Tóm lại mục 8.1**
-> Khối CCU cho phép Timer tương tác trực tiếp với các chân GPIO. Tín hiệu PWM được tạo hoàn toàn bằng phần cứng mà không tốn tài nguyên xử lý của CPU.
+| Chế độ / Cấu hình kênh | Vai trò thực tế của thanh ghi `TIMx_CCRx` |
+| :--- | :--- |
+| **Input Capture (`CCxS ≠ 00b`)** | Chốt và lưu giá trị `CNT` tại thời điểm có cạnh tín hiệu đầu vào *(không dùng cơ chế Preload kiểu PWM)* |
+| **Output Compare (`CCxS = 00b`)** | Lưu mốc so sánh đối chiếu với `CNT` để tạo sự kiện / đổi mức ngõ ra |
+| **PWM với `OCxPE = 1`** *(Khuyến nghị)* | Bật đệm Preload: giá trị mới ghi vào `CCRx` tạm giữ ở Preload và chỉ chuyển sang tầng hoạt động khi có `UEV`, tránh méo xung giữa chu kỳ |
+| **PWM với `OCxPE = 0`** | Giá trị ghi vào `CCRx` tác động trực tiếp vào mạch so sánh ngay trong chu kỳ đang chạy (dễ gây xung méo nếu `CNT` đã vượt `CCR` mới) |
+
+*Bảng 8.1 – Vai trò và hành vi Preload của `TIMx_CCRx` theo từng chế độ hoạt động.*
+
+#### Bản chất tạo xung bằng phần cứng của PWM
+
+Sau khi cấu hình xong Timer và kênh PWM, **việc tạo các cạnh chuyển mức trong từng chu kỳ do mạch phần cứng Timer đảm nhiệm**. CPU không cần chạy lệnh để đảo chân ở từng chu kỳ, nên thời điểm chuyển mức không chịu ảnh hưởng trực tiếp từ tốc độ vòng lặp chính hay độ trễ của ISR (khác hẳn tạo xung bằng vòng lặp phần mềm). Tuy nhiên, CPU vẫn tham gia khi khởi tạo, khi thay đổi Duty Cycle hoặc tần số PWM; còn độ chính xác thực tế của tín hiệu vẫn phụ thuộc nguồn clock, cấu hình Timer, đặc tính chân I/O và mạch tải ngoài.
+
+Chuỗi tạo tín hiệu xuyên suốt từ bộ đếm đến chân vật lý (`CNT ↔ CCR → OCxM → CCxP → CCxE → GPIO AF`) cùng ví dụ số minh họa được thể hiện trên Hình 8.2:
+
+<div align="center">
+
+![Chuỗi tạo tín hiệu PWM từ TIMx_CNT qua CCR, OCxM, CCxP, CCxE tới GPIO AF và minh họa số ARR bằng 9, CCR bằng 4](assets/ch08/fig_08_pwm_signal_pipeline_and_cnt.png)
+
+*Hình 8.2 – Chuỗi tạo tín hiệu PWM xuyên suốt từ `TIMx_CNT` đến chân `GPIO AF` (trên) và minh họa số PWM Mode 1 đếm lên với `ARR = 9`, `CCR = 4` cho thấy tổng số bước là `ARR + 1 = 10` và `D = 40%` (dưới).*
+
+</div>
 
 ---
 
 ## 8.2 Nguyên lý PWM
 
-Phương pháp điều chế độ rộng xung (PWM - Pulse Width Modulation) là kỹ thuật điều khiển mức công suất trung bình cung cấp cho tải bằng cách đóng/ngắt điện áp nguồn liên tục ở tần số cao. Nhờ quán tính quang học của mắt người (đối với đèn LED) hoặc quán tính cơ học/điện cảm của cuộn dây (đối với động cơ), tải chỉ phản ứng với giá trị điện áp hiệu dụng trung bình thay vì điện áp tức thời. Biên độ điện áp cấp không đổi, chỉ có tỷ lệ giữa thời gian bật (dẫn dòng) và tổng chu kỳ sóng được điều chỉnh. Tỷ lệ phần trăm này được gọi là hệ số đầy (Duty Cycle).
+**Điều chế độ rộng xung (PWM – Pulse Width Modulation)** điều khiển công suất trung bình cấp cho tải bằng cách đóng/ngắt nguồn điện áp ở tần số cao, giữ nguyên biên độ nhưng thay đổi tỷ lệ thời gian mức tích cực trong mỗi chu kỳ (**Duty Cycle**).
 
-### 8.2.1 Cơ chế so sánh phần cứng giữa bộ đếm CNT và thanh ghi CCR
+### 8.2.1 Cơ chế so sánh `CNT`, `ARR`, `CCR` và phân biệt mức tích cực với mức điện áp
 
-Trong chế độ tạo xung PWM đếm lên (Up-counting mode):
-1. Bộ đếm `TIMx_CNT` đếm tăng tuần tự từ $0$ lên đến giá trị tự nạp lại `TIMx_ARR`.
-2. Đồng thời, bộ so sánh số học liên tục so sánh giá trị tức thời của `TIMx_CNT` với ngưỡng nạp trước trong thanh ghi `TIMx_CCRx`:
-   - Khi $\text{CNT} < \text{CCR}$: Phần cứng giữ chân ngõ ra ở mức logic tích cực (**Active Level**).
-   - Khi $\text{CNT} \ge \text{CCR}$: Phần cứng đưa chân ngõ ra sang mức không tích cực (**Inactive Level**).
-3. Khi `CNT` đạt `ARR`, xung nhịp kế tiếp đưa `CNT` về $0$ và tạo Sự kiện Cập nhật (UEV). Ngõ ra trở lại mức tích cực và chu kỳ PWM mới bắt đầu.
+Trong chế độ **PWM Mode 1, đếm lên (Up-counting)**:
+- `TIMx_CNT` tăng lần lượt từ `0` đến `ARR` (tổng cộng `ARR + 1` bước đếm), sau đó quay về `0` và tạo sự kiện cập nhật `UEV`.
+- Khi `CNT < CCR`: ngõ ra ở **mức tích cực (`Active Level`)**.
+- Khi `CNT ≥ CCR`: ngõ ra ở **mức không tích cực (`Inactive Level`)**.
 
-<div align="center">
-
-![fig_164_edge_aligned_pwm_waveforms.png](assets/ch08/fig_164_edge_aligned_pwm_waveforms.png)
-
-*Hình 8.2 – Dạng sóng PWM căn cạnh (Edge-aligned), $ARR = 8$, với các giá trị $CCR = 4$, $8$, lớn hơn $8$ và $0$ (Nguồn: RM0090, Figure 164).*
-
-</div>
-
-#### Nguyên lý hoạt động và chức năng các khối bên trong kênh PWM Output Compare:
-Sơ đồ khối ngõ ra (Hình 8.3) cho thấy một kênh PWM gồm năm khối chức năng phối hợp đồng bộ:
-1. **Bộ đếm (TIMx_CNT) và thanh ghi nạp lại (TIMx_ARR):** Bộ đếm `TIMx_CNT` nhận xung nhịp `CK_CNT` từ bộ chia Prescaler và đếm tuần tự (từ 0 lên ARR trong chế độ Up-counting, hoặc đếm đối xứng tâm trong chế độ Center-aligned). Thanh ghi `TIMx_ARR` quy định chu kỳ và tần số của sóng PWM ($f_{\text{PWM}} = \frac{F_{\text{TIMCLK}}}{(PSC+1)(ARR+1)}$).
-2. **Khối thanh ghi so sánh bắt giữ kênh (TIMx_CCRx):** Có hai tầng: thanh ghi Preload (CPU hoặc DMA ghi vào) và thanh ghi Shadow (mạch so sánh đang dùng). Bit `OCxPE` (Output Compare Preload Enable) trong `TIMx_CCMRx` quyết định thời điểm nạp. Khi `OCxPE = 1`, giá trị CCR mới chỉ chép sang Shadow khi có UEV, nên chu kỳ đang chạy không bị thay đổi giữa chừng.
-3. **Mạch so sánh (Comparator):** So sánh giá trị `TIMx_CNT` với giá trị trong thanh ghi Shadow của `CCRx`. Kết quả là một trong ba trường hợp: bằng nhau (`CNT == CCR`), nhỏ hơn (`CNT < CCR`), lớn hơn hoặc bằng (`CNT >= CCR`).
-4. **Khối chọn chế độ ngõ ra (OCxM[2:0]):** Được cấu hình bởi 3 bit `OCxM[2:0]` trong thanh ghi `TIMx_CCMRx`:
-   - *PWM Mode 1 (`110b`):* Ngõ ra tích cực khi $\text{CNT} < \text{CCR}$, không tích cực khi $\text{CNT} \ge \text{CCR}$.
-   - *PWM Mode 2 (`111b`):* Ngõ ra không tích cực khi $\text{CNT} < \text{CCR}$, tích cực khi $\text{CNT} \ge \text{CCR}$.
-5. **Khối chọn cực tính và bộ đệm tầng ngõ ra (Output Polarity & Buffer Stage):** Bit `CCxP` trong thanh ghi `TIMx_CCER` chọn cực tính: thiết lập `CCxP = 0` quy định mức tích cực là mức cao (Active-High, 3.3V); thiết lập `CCxP = 1` quy định mức tích cực là mức thấp (Active-Low, 0V - phù hợp khi điều khiển LED đấu kiểu Sink trên kit). Bit `CCxE` trong `TIMx_CCER` đóng vai trò cổng cho phép xuất tín hiệu ra chân vật lý GPIO (Alternate Function). Với TIM1 và TIM8, tín hiệu ngõ ra còn đi qua khối bảo vệ công suất. Khi lập trình bằng thanh ghi phải đặt `MOE = 1` (Main Output Enable trong `TIMx_BDTR`) thì chân mới xuất xung.
+**Ví dụ số minh họa (Hình 8.2 – dưới):** Với `ARR = 9` và `CCR = 4`, bộ đếm đi qua đúng `10` trạng thái `0, 1, 2, 3, 4, 5, 6, 7, 8, 9`. Có `4` tick thỏa `CNT < 4` (`0, 1, 2, 3` → mức tích cực) và `6` tick thỏa `CNT ≥ 4` (`4..9` → mức không tích cực). Vì vậy tổng chu kỳ là `ARR + 1 = 10` tick và hệ số đầy là `D = 4 / 10 × 100% = 40%`. Hình 8.3 và Hình 8.4 trình bày dạng sóng chuẩn và tầng ngõ ra trích từ RM0090:
 
 <div align="center">
 
-![fig_161_output_stage_capture_compare.png](assets/ch08/fig_161_output_stage_capture_compare.png)
+![Dạng sóng PWM căn cạnh Edge-aligned theo RM0090 Figure 164](assets/ch08/fig_164_edge_aligned_pwm_waveforms.png)
 
-*Hình 8.3 – Khối ngõ ra của kênh Capture/Compare (Nguồn: RM0090, Figure 161).*
+*Hình 8.3 – Dạng sóng PWM căn cạnh (Edge-aligned), `ARR = 8`, với các giá trị `CCR = 4`, `8`, `> 8` và `0` (Nguồn: RM0090 Rev 21, Figure 164).*
 
 </div>
 
-### 8.2.2 Các thông số đặc trưng của tín hiệu PWM
+<div align="center">
 
-Tín hiệu PWM được mô tả bằng bốn đại lượng:
+![Khối tầng ngõ ra của kênh Capture/Compare theo RM0090 Figure 161](assets/ch08/fig_161_output_stage_capture_compare.png)
 
-1. **Chu kỳ xung ($T_{\text{PWM}}$):** Khoảng thời gian để tín hiệu hoàn thành một chu kỳ sóng đầy đủ (gồm cả thời gian mức cao và mức thấp):
-   $$T_{\text{PWM}} = (ARR + 1) \times T_{\text{tick}} = \frac{(PSC + 1) \times (ARR + 1)}{F_{\text{TIMCLK}}}$$
+*Hình 8.4 – Sơ đồ tầng ngõ ra kênh Capture/Compare điều khiển bởi `OCxM`, `CCxP` và `CCxE` (Nguồn: RM0090 Rev 21, Figure 161).*
 
-2. **Tần số xung ($f_{\text{PWM}}$):** Số chu kỳ PWM xuất hiện trong 1 giây:
-   $$f_{\text{PWM}} = \frac{1}{T_{\text{PWM}}} = \frac{F_{\text{TIMCLK}}}{(PSC + 1) \times (ARR + 1)}$$
+</div>
 
-3. **Thời gian xung tích cực ($T_{\text{on}}$):** Khoảng thời gian tín hiệu duy trì ở mức tích cực trong một chu kỳ:
-   $$T_{\text{on}} = CCRx \times T_{\text{tick}} = \frac{CCRx \times (PSC + 1)}{F_{\text{TIMCLK}}}$$
+> [!IMPORTANT] **Không đồng nhất `Active Level` với mức `HIGH` (`3,3 V`)!**
+> Mức điện áp thực tế trên chân GPIO phụ thuộc vào bit cực tính **`CCxP`** trong thanh ghi `TIMx_CCER` (Bảng 8.2):
+> - Công thức **Duty Cycle** luôn tính theo tỷ lệ thời gian ở **mức tích cực (`T_active`)**.
+> - Khi đo bằng **Oscilloscope** và đọc tỷ lệ thời gian mức `HIGH`, kết quả hiển thị có thể là **`Duty`** (nếu `CCxP = 0`) hoặc **`100% − Duty`** (nếu `CCxP = 1`, như khi điều khiển LED D1/D3 đấu kiểu Sink trên Kit F4VE).
 
-4. **Hệ số đầy (Duty Cycle - $D$):** Tỷ lệ phần trăm thời gian mức tích cực chiếm trong toàn bộ chu kỳ:
-   $$\text{Duty Cycle } (\%) = \frac{T_{\text{on}}}{T_{\text{PWM}}} \times 100\% = \frac{CCRx}{ARR + 1} \times 100\%$$
+| Cấu hình cực tính (`TIMx_CCER`) | Mức tích cực (`Active Level`) | Mức không tích cực (`Inactive Level`) | Khi `CNT < CCR` (PWM Mode 1) |
+| :-: | :-: | :-: | :-: |
+| `CCxP = 0` (`Active High`) | `HIGH` (`3,3 V`) | `LOW` (`0 V`) | Chân ra **`HIGH`** |
+| `CCxP = 1` (`Active Low`) | `LOW` (`0 V`) | `HIGH` (`3,3 V`) | Chân ra **`LOW`** |
 
-> [!WARNING] **Lỗi hay gặp: quên cộng 1**
-> Thanh ghi ARR bắt đầu đếm từ 0, nên tổng số bước đếm là $ARR + 1$. Ví dụ $ARR = 999$, $CCR = 250$ cho hệ số đầy $250 / (999 + 1) = 250 / 1000 = 25\%$, không phải $250 / 999$.
+*Bảng 8.2 – Phân biệt mức tích cực (`Active Level`) và mức điện áp thực tế theo cực tính `CCxP`.*
 
-**Ví dụ tính toán tần số và Duty Cycle:**
+### 8.2.2 Các thông số đặc trưng và điều kiện áp dụng công thức
 
-Giả sử cần cấu hình bộ định thời TIM3 (nằm trên bus APB1, có $F_{\text{TIMCLK}} = 84\text{ MHz}$) phát xung PWM có tần số $f_{\text{PWM}} = 1\text{ kHz}$ và hệ số đầy $\text{Duty Cycle} = 25\%$:
-- **Bước 1:** Chọn $PSC = 83 \Rightarrow f_{\text{CNT}} = \frac{84\text{ MHz}}{83 + 1} = 1\text{ MHz}$ (mỗi tick của Timer có độ dài thời gian $T_{\text{tick}} = 1\text{ }\mu\text{s}$).
-- **Bước 2:** Để có tần số xung $f_{\text{PWM}} = 1\text{ kHz}$ (chu kỳ $T_{\text{PWM}} = 1000\text{ }\mu\text{s}$), giá trị nạp lại được tính theo công thức:
-  $$ARR = \frac{f_{\text{CNT}}}{f_{\text{PWM}}} - 1 = \frac{1.000.000}{1.000} - 1 = 999$$
-- **Bước 3:** Để đạt $\text{Duty Cycle} = 25\%$, giá trị ngưỡng nạp vào thanh ghi so sánh được xác định bởi:
-  $$CCRx = (ARR + 1) \times 25\% = 1000 \times 0.25 = 250$$
+> [!NOTE] **Điều kiện áp dụng bộ công thức dưới đây:**
+> Các công thức sau áp dụng cho **PWM căn cạnh (`Edge-aligned`), đếm lên (`Up-counting`), dùng xung nhịp nội `TIMCLK`** và không dùng các chế độ làm đổi chu kỳ như Center-aligned hay Repetition Counter (`RCR`):
 
-### 8.2.3 Mối quan hệ tương hỗ giữa ba thanh ghi PSC, ARR và CCR
+$$
+T_{\text{PWM}} = \frac{(\text{PSC} + 1)(\text{ARR} + 1)}{\text{TIMCLK}}, \qquad f_{\text{PWM}} = \frac{\text{TIMCLK}}{(\text{PSC} + 1)(\text{ARR} + 1)}
+$$
 
-| Thanh ghi | Tên gọi | Chức năng quyết định trong PWM | Khi thay đổi tham số |
-|:---|:---|:---|:---|
-| `TIMx_PSC` | Prescaler | Quyết định tốc độ đếm $f_ {\text{CNT}}$ và độ phân giải thời gian của 1 tick ($T_ {\text{tick}}$) | Thay đổi tần số PWM toàn dải |
-| `TIMx_ARR` | Auto-Reload | Quyết định tổng số bước đếm trong 1 chu kỳ $\rightarrow$ Quyết định tần số $f_ {\text{PWM}}$ | Thay đổi chu kỳ và tần số của tất cả các kênh trên cùng Timer |
-| `TIMx_CCRx` | Capture/Compare | Quyết định số bước đếm duy trì mức tích cực $\rightarrow$ Quyết định Duty Cycle | **Chỉ thay đổi Duty Cycle của riêng kênh đó**, giữ nguyên tần số hệ thống |
+$$
+T_{\text{active}} = \frac{\text{CCR}}{\text{TIMCLK} / (\text{PSC} + 1)} = \text{CCR} \times T_{\text{tick}}, \qquad D\ (\%) = \frac{T_{\text{active}}}{T_{\text{PWM}}} \times 100\% = \frac{\text{CCR}}{\text{ARR} + 1} \times 100\%
+$$
 
-### 8.2.4 Lựa chọn tần số PWM theo yêu cầu ứng dụng thực tế
+Trong đó `0 ≤ CCR ≤ ARR + 1` (khi độ rộng thanh ghi `CCR` cho phép biểu diễn `ARR + 1`), và `T_active` là **thời gian ở mức tích cực** (không mặc nhiên là thời gian mức `HIGH`).
 
-Tần số PWM ($f_{\text{PWM}}$) cần chọn theo tải. Tần số quyết định độ mượt, tiếng ồn và hiệu suất của cơ cấu chấp hành:
+**Ví dụ tính toán (`TIM3`, `TIMCLK = 84 MHz` ở cấu hình chuẩn, `f_PWM = 1 kHz`, `D = 25%`):**
+- Chọn `PSC = 83` → `f_CNT = 84 MHz / 84 = 1 MHz` (`T_tick = 1 µs`).
+- `ARR = (1 000 000 / 1 000) - 1 = 999` (tổng `1 000` bước).
+- `CCR1 = 1 000 × 25% = 250` (`T_active = 250 µs`).
 
-| Ứng dụng thực tế | Tần số thường dùng ($f_ {\text{PWM}}$) | Lý do |
-|:---|:---|:---|
-| **LED đơn / LED RGB** | $\ge 100\text{ Hz}$ để không thấy nháy; thường chọn $1\text{ kHz}$ | Mắt người không phân biệt được các xung nhanh hơn khoảng $100\text{ Hz}$ nên chỉ cảm nhận độ sáng trung bình. Chọn $1\text{ kHz}$ để tránh nháy khi quay camera. |
-| **Động cơ RC Servo (SG90, MG996R)** | **$50\text{ Hz}$ cố định** ($T = 20\text{ ms}$) | Chuẩn giao thức điều khiển góc của servo cơ điện ($1.0\text{ ms} - 2.0\text{ ms}$). |
-| **Động cơ DC (qua cầu H)** | $1\text{ kHz}$ đến $20\text{ kHz}$ (ưu tiên $\ge 20\text{ kHz}$) | Dòng qua cuộn dây liên tục hơn. Tần số trên $20\text{ kHz}$ nằm ngoài dải nghe của tai người nên động cơ không phát tiếng rít. Một số mạch cầu H chậm (ví dụ L298N) nên dùng tần số thấp hơn, xem datasheet mạch. |
-| **Còi chíp thụ động (Passive Buzzer)** | Bằng tần số âm thanh ($100\text{ Hz} - 5\text{ kHz}$) | Tần số PWM quyết định trực tiếp tần số rung màng loa, tạo nên cao độ nốt nhạc (ví dụ nốt La $A4 = 440\text{ Hz}$). |
+### 8.2.3 Quan hệ tương hỗ giữa `PSC`, `ARR` và `CCR`
 
-### 8.2.5 Độ phân giải của PWM và các giá trị CCR đặc biệt
+Bảng 8.3 tóm tắt vai trò ba thanh ghi và Bảng 8.4 minh họa tác động khi thay đổi từng thông số từ cấu hình gốc `TIMCLK = 84 MHz`, `PSC = 83`, `ARR = 999`, `CCR1 = 250` (`f_PWM = 1 kHz`, `D_1 = 25%`):
 
-#### Độ phân giải
-Số bước điều chỉnh duty bằng $ARR + 1$. Số bit tương đương là $\log_2(ARR + 1)$. Tần số PWM và số bước liên hệ với nhau qua xung nhịp đếm:
-$$ARR + 1 = \frac{F_{\text{TIMCLK}}}{(PSC + 1) \times f_{\text{PWM}}}$$
+| Thanh ghi | Vai trò trong PWM | Phạm vi ảnh hưởng |
+| :--- | :--- | :--- |
+| `TIMx_PSC` | Quy định tần số đếm `f_CNT` và bước `T_tick` | Toàn bộ các kênh dùng chung Timer |
+| `TIMx_ARR` | Quy định tổng số bước `ARR + 1` → chu kỳ/tần số `f_PWM` | Toàn bộ các kênh dùng chung Timer |
+| `TIMx_CCRx` | Quy định số bước mức tích cực → Duty Cycle kênh `x` | **Chỉ ảnh hưởng riêng kênh `x`**, không đổi tần số chung |
 
-Số bước lớn nhất đạt được khi $PSC = 0$. Tần số PWM càng cao thì số bước càng ít.
+*Bảng 8.3 – Quan hệ vai trò của `PSC`, `ARR` và `CCRx` trong PWM.*
 
-*Bảng 8.1 – Số bước PWM ở $F_{\text{TIMCLK}} = 84\text{ MHz}$ khi $PSC = 0$*
+| Thao tác thay đổi từ cấu hình gốc (`PSC=83, ARR=999, CCR1=250`) | Kết quả đầu ra |
+| :--- | :--- |
+| Đổi `PSC = 167` (giữ `ARR = 999`, `CCR1 = 250`) | `f_CNT` giảm còn `500 kHz` → `f_PWM` giảm còn **`500 Hz`**, `D_1` vẫn `25%` |
+| Đổi `ARR = 1999` (giữ `PSC = 83`, `CCR1 = 250`) | `f_PWM` giảm còn **`500 Hz`**, đồng thời `D_1 = 250 / 2000 = 12,5%` |
+| Đổi `CCR1 = 500` (giữ `PSC = 83`, `ARR = 999`) | `f_PWM` giữ nguyên `1 kHz`, riêng `D_1` tăng lên **`50%`** |
+| Đặt thêm `CCR2 = 750` trên Kênh 2 cùng Timer | Kênh 2 chạy cùng tần số **`1 kHz`** nhưng có `D_2 = 75%` độc lập với Kênh 1 |
 
-| $f_ {\text{PWM}}$ | $ARR + 1$ | Số bit tương đương |
-|:---|:---|:---|
-| $1\text{ kHz}$ | $84.000$ (vượt $65.536$, Timer 16-bit không đạt được) | — |
-| $20\text{ kHz}$ | $4.200$ | Khoảng 12 bit |
-| $100\text{ kHz}$ | $840$ | Khoảng 9,7 bit |
+*Bảng 8.4 – Minh họa định lượng tác động khi thay đổi từng thanh ghi `PSC`, `ARR`, `CCRx`.*
 
-Timer 16-bit chỉ nhận $ARR \le 65.535$. Với $f_{\text{PWM}}$ thấp, tăng PSC để $ARR + 1$ nằm trong giới hạn.
+> [!IMPORTANT] **Nguyên tắc dùng chung Timer:**
+> Mọi kênh PWM trên cùng một Timer dùng chung `PSC` và `ARR`, vì vậy **luôn có cùng tần số PWM** nhưng có thể đặt **Duty Cycle hoàn toàn độc lập** qua các thanh ghi `CCR1..CCR4`. Nếu muốn hai tải chạy ở hai tần số PWM khác nhau, phải dùng **hai Timer riêng biệt**.
 
-#### Các giá trị CCR đặc biệt (PWM Mode 1, đếm lên)
+### 8.2.4 Lựa chọn tần số PWM theo ứng dụng thực tế
 
-*Bảng 8.2 – Hệ số đầy theo giá trị CCR*
+| Ứng dụng | Dải tần số thường chọn | Lưu ý kỹ thuật thực tế |
+| :--- | :--- | :--- |
+| **LED đơn / LED RGB** | Từ vài trăm Hz đến vài kHz *(giáo trình chọn `1 kHz`)* | Cảm nhận nhấp nháy phụ thuộc độ sâu điều chế, cường độ sáng, chuyển động mắt và tốc độ màn trập camera (*rolling shutter*). Độ sáng cảm nhận **không tuyến tính** theo Duty (cần Gamma Correction nếu muốn chuyển mượt). |
+| **Servo hobby (`SG90`)** | Khoảng **`50 Hz`** (`T = 20 ms`), xung tham chiếu quanh `1–2 ms` | Dải xung và giới hạn góc thực tế thay đổi theo từng lô sản phẩm; cần kiểm tra datasheet hoặc hiệu chỉnh trực tiếp, không ép quá giới hạn cơ khí. |
+| **Động cơ DC (qua cầu H)** | Vài kHz đến vài chục kHz | Tần số cao giảm tiếng rít nghe được nhưng tăng tổn hao chuyển mạch; chọn cụ thể theo **datasheet mạch cầu H** và đặc tính động cơ (không mặc định mọi driver đều chạy `≥ 20 kHz`). |
+| **Passive Buzzer** | Bằng tần số âm thanh (`100 Hz – 5 kHz`) | Tần số PWM tạo cao độ nốt nhạc; cần kiểm tra loại module, dòng tải và mạch khuếch đại/transistor trước khi nối vào chân GPIO. |
 
-| Giá trị CCR | Ngõ ra | Duty |
-|:---|:---|:---|
-| $0$ | Luôn ở mức không tích cực | $0\%$ |
-| $1$ đến $ARR$ | Tích cực trong $CCR$ bước đếm | $\dfrac{CCR}{ARR + 1}$ |
-| $\ge ARR + 1$ | Luôn ở mức tích cực | $100\%$ |
+*Bảng 8.5 – Định hướng chọn tần số PWM theo đặc tính tải và linh kiện thực tế.*
 
-Vì vậy, muốn có duty $100\%$ phải nạp $CCR \ge ARR + 1$. Nếu giới hạn $CCR$ tối đa bằng $ARR$ thì duty cao nhất chỉ bằng $\dfrac{ARR}{ARR + 1}$ (ví dụ $99{,}9\%$ khi $ARR = 999$). Hình 8.2 minh họa các trường hợp này.
+### 8.2.5 Độ phân giải PWM và điều kiện giới hạn cho `0%` / `100%`
 
-> [!TIP] **Ghi nhớ mục 8.2**
-> - Hệ số đầy: $\text{Duty} = \frac{\text{CCRx}}{\text{ARR} + 1} \times 100\%$.
-> - Tần số xung: $f_{\text{PWM}} = \frac{F_{\text{TIMCLK}}}{(\text{PSC} + 1)(\text{ARR} + 1)}$.
-> - Giá trị trong ARR và CCR đều tính từ 0.
-> - Chọn tần số theo tải: LED từ $100\text{ Hz}$ (thường $1\text{ kHz}$), Servo đúng $50\text{ Hz}$, động cơ DC ưu tiên $\ge 20\text{ kHz}$, Buzzer bằng tần số nốt nhạc.
+Tổng số bước điều chỉnh Duty bằng `N = ARR + 1`, tương ứng độ phân giải lý thuyết `Resolution = log₂(N)` bit (là số bit tương đương theo số bước, không phải lúc nào cũng là số nguyên). Vì `ARR + 1 = TIMCLK / ((PSC + 1) · f_PWM)`, luôn tồn tại sự **đánh đổi giữa tần số PWM và độ phân giải** (Bảng 8.6):
+
+| Tần số `f_PWM` (`TIMCLK = 84 MHz`, `PSC = 0`) | Số bước `ARR + 1` lý thuyết | Đánh giá trên Timer 16-bit (`ARR ≤ 65 535`) |
+| :-: | :-: | :--- |
+| `1 kHz` | `84 000` | **Vượt giới hạn 16-bit** → tăng `PSC = 1` (`f_CNT = 42 MHz`) → `ARR = 41 999` (`42 000` bước ≈ `15,36` bit) |
+| `20 kHz` | `4 200` | Hợp lệ → `ARR = 4 199` (≈ `12,04` bit) |
+| `100 kHz` | `840` | Hợp lệ → `ARR = 839` (≈ `9,71` bit) |
+
+*Bảng 8.6 – Sự đánh đổi giữa tần số PWM, `PSC` và độ phân giải trên Timer 16-bit tại `TIMCLK = 84 MHz`.*
+
+#### Các giá trị `CCR` đặc biệt và giới hạn thanh ghi 16-bit (PWM Mode 1, đếm lên)
+
+| Giá trị `CCR` | Trạng thái ngõ ra | Duty Cycle tích cực |
+| :-: | :--- | :-: |
+| `0` | Luôn ở mức không tích cực | `0%` |
+| `1 .. ARR` | Tích cực trong `CCR` bước đếm | `CCR / (ARR + 1)` |
+| `≥ ARR + 1` *(nếu biểu diễn được)* | Luôn ở mức tích cực | **`100%`** |
+
+*Bảng 8.7 – Các mốc giá trị `CCR` đặc biệt trong PWM Mode 1 đếm lên.*
+
+> [!WARNING] **Giới hạn biểu diễn Duty `100%` trên Timer 16-bit:**
+> Nếu cấu hình `ARR = 65 535` (cực đại 16-bit), thì giá trị `ARR + 1 = 65 536` **không thể biểu diễn được trong thanh ghi `CCR` 16-bit** (bị cắt tràn về `0`!). Do đó, khi muốn đạt trọn dải `0%` đến `100%` bằng cách ghi `CCR = 0` và `CCR = ARR + 1`, phải chọn `ARR < 65 535` (ví dụ `ARR = 999` → `CCR = 1000` hợp lệ; hoặc dùng Timer 32-bit `TIM2`/`TIM5`).
 
 ---
 
-## 8.3 So sánh chế độ PWM Mode 1 và PWM Mode 2
+## 8.3 PWM Mode 1, PWM Mode 2, Cực tính và PWM căn giữa
 
-Mục này so sánh PWM Mode 1 và PWM Mode 2 khi kết hợp với cực tính Active High hoặc Active Low.
+### 8.3.1 & 8.3.2 Phân tách logic `OCxM` (PWM Mode 1 và Mode 2)
 
-Hai chế độ khác nhau ở quy tắc xác định mức ngõ ra khi so sánh `TIMx_CNT` với `TIMx_CCRx`:
+Không nên đơn giản hóa PWM Mode 2 thành *"PWM ngược pha"*. Hãy tách bạch **hai tầng độc lập**: **(1) `OCxM[2:0]`** quyết định khi nào logic nội bộ ở trạng thái `Active` hay `Inactive` (Bảng 8.8); **(2) `CCxP`** mới quyết định trạng thái `Active` xuất ra điện áp `3,3 V` hay `0 V`.
 
-```
-Dạng sóng ngõ ra của PWM Mode 1 và Mode 2 theo cực tính CCxP:
+| Chế độ (`OCxM[2:0]` trong `TIMx_CCMRx`) | Khi `CNT < CCR` | Khi `CNT ≥ CCR` |
+| :--- | :-: | :-: |
+| **PWM Mode 1 (`110b`)** | **Active** | **Inactive** |
+| **PWM Mode 2 (`111b`)** | **Inactive** | **Active** |
 
-  CNT
-  ARR ┌- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - ┐
-      |                                              /|                        |
-      |                                            /  |                        |
-  CCR |- - - - - - - - - - - - - - - - - - - - - /    |                        |
-      |                                        /      |                        |
-    0 └──────────────────────────────────────/────────┴────────────────────────┘
-      |<────────────── CNT < CCR ───────────>|<────── CNT >= CCR ─────────────>|
+*Bảng 8.8 – Logic nội bộ tầng 1 (`OCxM`) của PWM Mode 1 và PWM Mode 2 trong chế độ đếm lên.*
 
-      ┌──────────────────────────────────────┐
-1.    │ Mức tích cực (HIGH - 3.3V)           │ Mức không tích cực (LOW - 0V)   │ PWM Mode 1, CCxP = 0
-   ───┘                                      └─────────────────────────────────┘ (Active High)
+### 8.3.3 Tác động của cực tính `CCxP` (Ví dụ thực tế với LED D1 trên Kit F4VE)
 
-      ┌──────────────────────────────────────┐
-2.    │ Mức tích cực (LOW - 0V)              │ Mức không tích cực (HIGH - 3.3V)│ PWM Mode 1, CCxP = 1
-   ───┴──────────────────────────────────────┘                                 └─ (Active Low)
+Xét LED D1 (`PA6`, `TIM3_CH1`, đấu kiểu Sink — **sáng khi `PA6 = 0 V`**) với `PWM Mode 1`, `ARR = 999`, `CCR1 = 250`:
+- Nếu `CC1P = 0` (`Active High`): `CNT < 250` → `PA6 = 3,3 V` (LED tắt `25%`), `CNT ≥ 250` → `PA6 = 0 V` (LED sáng `75%`). Khi tăng `CCR1` lên `500`, LED lại tối đi!
+- Nếu `CC1P = 1` (`Active Low`): `CNT < 250` → `PA6 = 0 V` (LED sáng `25%`), `CNT ≥ 250` → `PA6 = 3,3 V` (LED tắt `75%`). Khi tăng `CCR1` lên `500`, thời gian `PA6 = 0 V` tăng lên `50%` → **LED sáng hơn thuận theo `CCR1`**.
 
-                                             ┌─────────────────────────────────┐
-3.    │ Mức không tích cực (LOW - 0V)        │ Mức tích cực (HIGH - 3.3V)      │ PWM Mode 2, CCxP = 0
-   ───┴──────────────────────────────────────┘                                 └─ (Active High)
+Do đó, đối với LED sink trên Kit F4VE, ta chọn **`PWM Mode 1` kết hợp `CCxP = 1` (`TIM_OCPOLARITY_LOW`)** (hoặc một tổ hợp Mode + cực tính khác tạo cùng mức điện áp vật lý; luôn xác định điện áp thực tế tại chân GPIO thay vì chỉ dựa vào tên Mode).
 
-                                             ┌─────────────────────────────────┐
-4.    │ Mức không tích cực (HIGH - 3.3V)     │ Mức tích cực (LOW - 0V)         │ PWM Mode 2, CCxP = 1
-   ───┘                                      └─────────────────────────────────┘ (Active Low)
-```
+### 8.3.4 Dạng sóng và bảng trạng thái 4 tổ hợp (Up-counting)
+
+Hình 8.5 và Bảng 8.9 đối chiếu đầy đủ cả 4 tổ hợp giữa `OCxM` và `CCxP` trên cùng trục thời gian `TIMx_CNT` *(chỉ áp dụng cho chế độ đếm lên chuẩn, chưa xét trạng thái Idle/Break trên Advanced Timer)*:
 
 <div align="center">
 
-*Hình 8.4 – Dạng sóng ngõ ra của PWM Mode 1 và Mode 2 với cực tính Active High và Active Low (theo Bảng 8.3, cùng trục CNT, CCR và ARR).*
+![Dạng sóng 4 tổ hợp của PWM Mode 1, PWM Mode 2 và cực tính CCxP trên cùng trục TIMx_CNT](assets/ch08/fig_08_pwm_modes_polarity.png)
+
+*Hình 8.5 – So sánh trực quan 4 tổ hợp giữa `PWM Mode 1/2` (`OCxM`) và cực tính `CCxP = 0 / 1` trên cùng trục bộ đếm `TIMx_CNT` (đếm lên).*
 
 </div>
 
-### 8.3.1 Chế độ PWM Mode 1 (`OCxM[2:0] = 110b`)
-- Khi $\text{CNT} < \text{CCR}$: Đầu ra ở mức **Tích cực (Active Level)**.
-- Khi $\text{CNT} \ge \text{CCR}$: Đầu ra chuyển sang mức **Không tích cực (Inactive Level)**.
-- *Ứng dụng:* Là chế độ thông dụng nhất, dùng cho điều khiển độ sáng LED, tốc độ động cơ DC và góc quay servo.
+| Chế độ (`OCxM`) | Cực tính (`CCxP`) | Mức chân khi `CNT < CCR` | Mức chân khi `CNT ≥ CCR` | Ứng dụng điển hình |
+| :--- | :-: | :-: | :-: | :--- |
+| **PWM Mode 1** | `0` (`Active High`) | **`HIGH` (`3,3 V`)** | `LOW` (`0 V`) | Tải tích cực mức cao (Servo, cầu H ENA, LED Common Cathode) |
+| **PWM Mode 1** | `1` (`Active Low`) | **`LOW` (`0 V`)** | `HIGH` (`3,3 V`) | **LED D1/D3 (Active-Low) trên Kit F4VE**, LED Common Anode |
+| **PWM Mode 2** | `0` (`Active High`) | `LOW` (`0 V`) | **`HIGH` (`3,3 V`)** | Tín hiệu đảo pha so với PWM Mode 1 Active High |
+| **PWM Mode 2** | `1` (`Active Low`) | `HIGH` (`3,3 V`) | **`LOW` (`0 V`)** | Tín hiệu đảo pha so với PWM Mode 1 Active Low |
 
-### 8.3.2 Chế độ PWM Mode 2 (`OCxM[2:0] = 111b`)
-- Khi $\text{CNT} < \text{CCR}$: Đầu ra ở mức **Không tích cực (Inactive Level)**.
-- Khi $\text{CNT} \ge \text{CCR}$: Đầu ra chuyển sang mức **Tích cực (Active Level)**.
-- *Ứng dụng:* Dùng khi cần dạng sóng ngược pha với Mode 1 mà không đổi cực tính (ví dụ hai kênh PWM ngược nhau trên cùng bộ đếm).
+*Bảng 8.9 – Bảng trạng thái điện áp vật lý của 4 tổ hợp Mode và Cực tính trong chế độ đếm lên.*
 
-### 8.3.3 Tác động của cực tính ngõ ra (`CCxP`)
+### 8.3.5 PWM căn giữa (`Center-aligned`) *(Nguyên lý và công thức)*
 
-Mức logic thực tế xuất hiện tại chân vật lý phụ thuộc đồng thời vào Chế độ PWM và Cực tính ngõ ra (`CCxP` trên thanh ghi `TIMx_CCER`):
-- `CCxP = 0`: Mức tích cực là mức cao (**Active High** — $3.3\text{ V}$).
-- `CCxP = 1`: Mức tích cực là mức thấp (**Active Low** — $0\text{ V}$).
-
-### 8.3.4 Bảng tổng hợp trạng thái logic ngõ ra (Đếm lên - Up-counting)
-
-*Bảng 8.3 – Trạng thái ngõ ra theo chế độ PWM và cực tính (đếm lên).*
-
-| Cấu hình Chế độ | Cực tính `CCxP` | Trạng thái khi $\text{CNT} < \text{CCRx}$ | Trạng thái khi $\text{CNT} \ge \text{CCRx}$ | Dạng sóng ngõ ra |
-|:---|:---:|:---:|:---:|:---|
-| **PWM Mode 1** | `0` (Active High) | **HIGH** ($3.3\text{ V}$) | **LOW** ($0\text{ V}$) | Bắt đầu ở mức HIGH, chuyển sang LOW |
-| **PWM Mode 1** | `1` (Active Low) | **LOW** ($0\text{ V}$) | **HIGH** ($3.3\text{ V}$) | Bắt đầu ở mức LOW, chuyển sang HIGH |
-| **PWM Mode 2** | `0` (Active High) | **LOW** ($0\text{ V}$) | **HIGH** ($3.3\text{ V}$) | Bắt đầu ở mức LOW, chuyển sang HIGH |
-| **PWM Mode 2** | `1` (Active Low) | **HIGH** ($3.3\text{ V}$) | **LOW** ($0\text{ V}$) | Bắt đầu ở mức HIGH, chuyển sang LOW |
-
-### 8.3.5 PWM căn giữa (Center-aligned)
-
-Ở chế độ căn giữa, bộ đếm đếm lên từ $0$ đến $ARR$ rồi đếm xuống về $0$. Chế độ này chọn bằng trường `CMS[1:0]` trong `TIMx_CR1` (TIM1, TIM8 và TIM2 đến TIM5). Xung PWM đối xứng quanh thời điểm $\text{CNT} = 0$.
-
-*Bảng 8.4 – So sánh PWM căn cạnh và PWM căn giữa*
-
-| Tiêu chí | Căn cạnh (Edge-aligned) | Căn giữa (Center-aligned) |
-|:---|:---|:---|
-| **Hướng đếm** | Chỉ đếm lên (DIR = 0, CMS = 00b) | Lên rồi xuống (CMS = 01b, 10b hoặc 11b) |
-| **Chu kỳ PWM** | $(ARR + 1)$ bước đếm | $2 \times ARR$ bước đếm |
-| **Tần số** | $f_ {\text{PWM}} = \dfrac{F_ {\text{TIMCLK}}}{(PSC + 1)(ARR + 1)}$ | $f_ {\text{PWM}} = \dfrac{F_ {\text{TIMCLK}}}{(PSC + 1) \times 2 \times ARR}$ |
-| **Duty** | $\dfrac{CCR}{ARR + 1}$ | $\dfrac{CCR}{ARR}$ |
-| **Dạng xung** | Các kênh cùng bắt đầu ở một cạnh | Các kênh đối xứng quanh $\text{CNT} = 0$ |
-| **Ứng dụng** | LED, servo, động cơ DC thông thường | Điều khiển động cơ ba pha, biến tần |
-
-Ba giá trị `CMS = 01b, 10b, 11b` cho cùng dạng sóng PWM. Chúng chỉ khác nhau ở thời điểm đặt cờ `CCxIF` (khi đếm xuống, khi đếm lên, hoặc cả hai).
+Trong chế độ **Center-aligned** (hỗ trợ trên **`TIM1`, `TIM8`, `TIM2–TIM5`** — **không** có trên `TIM9–TIM14`), bộ đếm tăng từ `0` lên `ARR` rồi giảm ngược từ `ARR` về `0` (Hình 8.6). Do tín hiệu tạo ra từ cùng ngưỡng so sánh `CCR` ở cả hai chiều đếm, dạng sóng có **tính đối xứng theo chu kỳ** (vị trí vùng tích cực nằm quanh đáy `0` hay quanh đỉnh `ARR` tùy thuộc PWM Mode và cực tính `CCxP`).
 
 <div align="center">
 
-![fig_165_center_aligned_pwm_waveforms.png](assets/ch08/fig_165_center_aligned_pwm_waveforms.png)
+![Dạng sóng PWM căn giữa Center-aligned ARR bằng 8 theo RM0090 Figure 165](assets/ch08/fig_165_center_aligned_pwm_waveforms.png)
 
-*Hình 8.5 – Dạng sóng PWM căn giữa, $ARR = 8$ (Nguồn: RM0090, Figure 165).*
+*Hình 8.6 – Dạng sóng PWM căn giữa (`Center-aligned`), `ARR = 8` (Nguồn: RM0090 Rev 21, Figure 165).*
 
 </div>
 
-**Cấu hình bằng thanh ghi và bằng HAL:**
+Với điều kiện **`ARR > 0`** và không xét các yếu tố đặc biệt như `RCR`:
 
-```c
-/* Thanh ghi: PWM căn giữa, CMS = 01b (Ngắt so sánh đếm xuống) */
-TIM3->CR1 &= ~TIM_CR1_CMS;
-TIM3->CR1 |=  TIM_CR1_CMS_0;
+$$
+T_{\text{PWM}} = \frac{2 \times \text{ARR} \times (\text{PSC} + 1)}{\text{TIMCLK}}, \qquad f_{\text{PWM}} = \frac{\text{TIMCLK}}{2 \times \text{ARR} \times (\text{PSC} + 1)}, \qquad D_{\text{cơ bản}} = \frac{\text{CCR}}{\text{ARR}} \times 100\%
+$$
 
-/* Thư viện HAL */
-htim3.Init.CounterMode = TIM_COUNTERMODE_CENTERALIGNED1;
-```
+| Tiêu chí | Căn cạnh (`Edge-aligned`, `CMS = 00b`) | Căn giữa (`Center-aligned`, `CMS = 01b/10b/11b`) |
+| :--- | :--- | :--- |
+| **Hướng đếm** | Chỉ đếm lên (`DIR = 0`) hoặc xuống (`DIR = 1`) | Đếm lên `0 → ARR` rồi đếm xuống `ARR → 0` |
+| **Số bước 1 chu kỳ** | `ARR + 1` | `2 × ARR` (với `ARR > 0`) |
+| **Tần số `f_PWM`** | `TIMCLK / ((PSC + 1)(ARR + 1))` | `TIMCLK / (2 · ARR · (PSC + 1))` |
+| **Duty Cycle cơ bản** | `CCR / (ARR + 1)` | `CCR / ARR` |
+| **Ứng dụng chính** | LED, Servo, động cơ DC thông thường | Biến tần, điều khiển động cơ 3 pha giảm sóng hài |
 
-Khi chuyển sang PWM căn giữa, tính lại ARR theo công thức mới. Ví dụ $F_{\text{TIMCLK}} = 168\text{ MHz}$ (TIM1), $PSC = 0$, $f_{\text{PWM}} = 20\text{ kHz}$ thì:
-$$ARR = \frac{168.000.000}{2 \times 20.000} = 4200$$
+*Bảng 8.10 – Đối chiếu PWM căn cạnh (`Edge-aligned`) và PWM căn giữa (`Center-aligned`).*
 
-> [!TIP] **Tóm lại mục 8.3**
-> - PWM Mode 1 (chuẩn): $\text{CNT} < \text{CCR}$ ngõ ra tích cực, $\text{CNT} \ge \text{CCR}$ ngõ ra không tích cực.
-> - Cực tính `CCxP` quyết định mức tích cực là 3.3V (Active High, `CCxP = 0`) hay 0V (Active Low, `CCxP = 1`).
-> - Với LED sink trên kit (D1 trên PA6, D3 trên PA7), dùng `CCxP = 1` (hoặc Mode 2) để CCR càng lớn thì LED càng sáng.
+Ba giá trị `CMS[1:0]` trong `TIMx_CR1` tạo **cùng tần số và dạng sóng PWM**, chỉ khác nhau ở thời điểm dựng cờ ngắt so sánh `CCxIF` (Bảng 8.11):
+
+| `CMS[1:0]` | Ý nghĩa thời điểm dựng cờ `CCxIF` |
+| :-: | :--- |
+| `01b` (`CENTERALIGNED1`) | Dựng cờ Capture/Compare khi bộ đếm đang **đếm xuống** |
+| `10b` (`CENTERALIGNED2`) | Dựng cờ Capture/Compare khi bộ đếm đang **đếm lên** |
+| `11b` (`CENTERALIGNED3`) | Dựng cờ Capture/Compare khi **đếm lên hoặc đếm xuống** |
+
+*Bảng 8.11 – Sự khác biệt giữa 3 chế độ `CMS[1:0]` của PWM căn giữa.*
+
+**Ví dụ tính toán Center-aligned (`TIM1`, `TIMCLK = 168 MHz`, `PSC = 0`, `f_PWM = 20 kHz`, `D = 25%`):** `ARR = 168 000 000 / (2 × 20 000) = 4 200`; `CCR = 4 200 × 25% = 1 050`. *(Ở học phần cơ sở, Center-aligned học ở mức nguyên lý và tính toán; phần ứng dụng công suất chuyên sâu sẽ mở rộng ở học phần sau.)*
 
 ---
 
-## 8.4 Lập trình PWM bằng thanh ghi
+## 8.4 Lập trình PWM bằng thanh ghi/CMSIS
 
-Mục này trình bày cấu hình các thanh ghi CCMRx, CCER, CCRx, EGR bằng CMSIS và vai trò của bit MOE trên TIM1, TIM8.
+Kế thừa cách truy cập thanh ghi CMSIS (Chương 3) và cấu hình Alternate Function (Chương 4), để xuất PWM bằng thanh ghi ta cấu hình lần lượt 4 nhóm thanh ghi sau khối Time-Base.
 
-Để xuất PWM bằng thanh ghi, cấu hình bốn nhóm thanh ghi chính:
+### 8.4.1 Thanh ghi chế độ kênh `TIMx_CCMR1` và `TIMx_CCMR2`
 
-### 8.4.1 Thanh ghi chế độ ngõ ra `TIMx_CCMR1` / `TIMx_CCMR2`
-
-Thanh ghi `CCMR1` quản lý Kênh 1 và Kênh 2; `CCMR2` quản lý Kênh 3 và Kênh 4. Với Kênh 1:
-- `CC1S[1:0]` (Bits 1:0): Chọn hướng kênh. Ghi `00b` để cấu hình kênh làm Ngõ ra (Output Compare / PWM).
-- `OC1PE` (Bit 3): Output Compare 1 Preload Enable. Ghi `1` để bật Preload cho CCR1. Khi đó giá trị mới ghi vào CCR1 chỉ chép sang thanh ghi Shadow khi có UEV, nên chu kỳ đang chạy không bị méo.
-- `OC1M[2:0]` (Bits 6:4): Output Compare 1 Mode:
-  - `110b` (0x06): Chọn PWM Mode 1.
-  - `111b` (0x07): Chọn PWM Mode 2.
+`TIMx_CCMR1` quản lý Kênh 1 và Kênh 2; `TIMx_CCMR2` quản lý Kênh 3 và Kênh 4 (Hình 8.7 và Bảng 8.12). Lưu ý: đặt `CCxS = 00b` để chọn chế độ **Output** (cấu trúc trường bit của `CCMR1`/`CCMR2` sẽ mang nghĩa khác khi chuyển sang Input Capture ở Chương 9, nên luôn tra đúng bảng thanh ghi tương ứng).
 
 <div align="center">
 
-![fig_124.png](assets/ch08/fig_124.png)
+![Bản đồ bit thanh ghi TIMx_CCMR1 chế độ Output Compare theo RM0090 Mục 18.4.7](assets/ch08/fig_124.png)
 
-*Hình 8.6 – Thanh ghi TIMx_CCMR1 (Nguồn: RM0090, mục 18.4.7).*
+*Hình 8.7 – Cấu trúc thanh ghi `TIMx_CCMR1` ở chế độ Output Compare / PWM (Nguồn: RM0090 Rev 21, Mục 18.4.7).*
 
 </div>
 
-**Ví dụ cấu hình thanh ghi CCMR1 (Bare-Metal):**
+| Thanh ghi | Kênh | Trường chọn hướng (`00b` = Output) | Bit bật Preload | Trường chọn Mode (`110b` = PWM1, `111b` = PWM2) |
+| :-: | :-: | :-: | :-: | :-: |
+| `TIMx_CCMR1` | **CH1** | `CC1S[1:0]` | `OC1PE` | `OC1M[2:0]` |
+| `TIMx_CCMR1` | **CH2** | `CC2S[1:0]` | `OC2PE` | `OC2M[2:0]` |
+| `TIMx_CCMR2` | **CH3** | `CC3S[1:0]` | `OC3PE` | `OC3M[2:0]` |
+| `TIMx_CCMR2` | **CH4** | `CC4S[1:0]` | `OC4PE` | `OC4M[2:0]` |
 
-```c
-/* Cấu hình TIM3 Kênh 1: Ngõ ra PWM Mode 1 có đệm Preload */
-TIM3->CCMR1 &= ~TIM_CCMR1_CC1S;               // CC1S = 00b: Channel 1 là Output
-TIM3->CCMR1 &= ~TIM_CCMR1_OC1M;               // Xóa cấu hình mode cũ
-TIM3->CCMR1 |=  (6U << TIM_CCMR1_OC1M_Pos);   // OC1M = 110b: PWM Mode 1
-TIM3->CCMR1 |=  TIM_CCMR1_OC1PE;              // Bật Preload cho CCR1
-```
+*Bảng 8.12 – Ánh xạ các trường bit cấu hình PWM cho cả 4 kênh trong `TIMx_CCMR1` và `TIMx_CCMR2`.*
 
 ### 8.4.2 Thanh ghi cho phép và cực tính `TIMx_CCER`
 
-Quản lý việc kết nối ngõ ra logic tới chân vật lý của vi điều khiển:
-- `CC1E` (Bit 0): Capture/Compare 1 Output Enable. Ghi `1` để nối ngõ ra PWM vào chân GPIO tương ứng.
-- `CC1P` (Bit 1): Capture/Compare 1 Output Polarity:
-  - `0`: Tích cực mức cao (Active High).
-  - `1`: Tích cực mức thấp (Active Low).
+- **`CCxE`:** Cho phép đưa tín hiệu của kênh `x` ra chân vật lý.
+- **`CCxP`:** Chọn cực tính mức tích cực (`0` = Active High, `1` = Active Low).
+- *(Trên Advanced Timer `TIM1`/`TIM8` có thêm `CCxNE` và `CCxNP` cho ngõ ra bù đối xứng).*
 
-**Ví dụ cấu hình thanh ghi CCER (Bare-Metal):**
+**Tránh nhầm `CCxE` với `CEN`:** `CCxE` bật đường xuất tín hiệu của riêng kênh `x`, còn `TIMx_CR1.CEN` bật bộ đếm Timer. Muốn có xung PWM trên chân chip, phải bật **cả hai** (cùng cấu hình chân `GPIO AF`, và `MOE` nếu dùng `TIM1`/`TIM8`).
 
-```c
-/* Bật xuất xung Kênh 1 với cực tính Active High */
-TIM3->CCER |=  TIM_CCER_CC1E;                 // CC1E = 1: Bật xuất xung ra chân vật lý
-TIM3->CCER &= ~TIM_CCER_CC1P;                 // CC1P = 0: Active High
-```
+### 8.4.3 Thanh ghi so sánh `TIMx_CCRx`
 
-### 8.4.3 Thanh ghi giá trị so sánh `TIMx_CCRx`
+Thanh ghi 16-bit (hoặc 32-bit trên `TIM2`/`TIM5`) quy định trực tiếp số bước mức tích cực của riêng kênh đó. Với `ARR = 999` (`1 kHz`, PWM Mode 1): `CCR1 = 0` (`0%`), `250` (`25%`), `500` (`50%`), `750` (`75%`), `1000` (`100%`) — thay đổi `CCR1` **không làm thay đổi tần số chung** của Timer.
 
-Thanh ghi 16-bit (hoặc 32-bit trên TIM2/TIM5) chứa mốc so sánh xác định độ rộng xung:
+### 8.4.4 Thanh ghi `TIMx_BDTR`, bit `MOE` và bảo vệ Break *(Giới thiệu / Đọc thêm)*
 
-**Ví dụ thiết lập Duty Cycle bằng thanh ghi CCRx:**
+Trên hai Advanced-Control Timer (`TIM1`, `TIM8`), đường xuất tín hiệu đi qua khối bảo vệ công suất (`TIMx_BDTR`). Bit **`MOE` (Main Output Enable)** cho phép tầng ngõ ra chính hoạt động. Khi `MOE = 0` hoặc khi tín hiệu sự cố `Break (BKIN)` được kích hoạt, ngõ ra chính bị vô hiệu hóa theo cấu hình bảo vệ của Timer (trạng thái điện áp cụ thể của chân phụ thuộc vào các bit `MOE`, `OSSI`, `OSSR`, `OISx` và mạch ngoài — không mặc định mọi trường hợp đều ở `Hi-Z`). Khi lập trình Bare-metal `TIM1`/`TIM8`, ngoài `CCxE` và `CEN` cần đặt `TIM1->BDTR |= TIM_BDTR_MOE;`, đồng thời không bỏ qua chức năng bảo vệ Break trong các mạch công suất thực tế.
 
-```c
-TIM3->CCR1 = 250; // Với ARR = 999, thiết lập Duty Cycle = 25%
-```
+### 8.4.5 Ví dụ chuẩn Bare-metal: Xuất PWM `1 kHz` trên `PA6` (`TIM3_CH1`, LED D1)
 
-### 8.4.4 Thanh ghi đặc biệt `TIMx_BDTR` trên Advanced Timer (TIM1 / TIM8)
-
-Đối với hai bộ định thời cao cấp TIM1 và TIM8, mạch điều khiển ngõ ra được trang bị thêm khối bảo vệ công suất.
-
-> [!IMPORTANT] **Bật bit MOE cho Timer nâng cao (TIM1 và TIM8)**
-> Trên TIM1 và TIM8 có khối bảo vệ tầng công suất, nên chỉ đặt `CCxE = 1` là chưa đủ. Phải đặt thêm `MOE = 1` (Main Output Enable) trong thanh ghi `TIMx_BDTR`. Khi `MOE = 0`, các ngõ ra của Timer bị vô hiệu hóa và tín hiệu PWM không ra chân chip dù các tham số khác đã đúng. Khi dùng HAL, hàm `HAL_TIM_PWM_Start()` đã tự bật MOE cho TIM1 và TIM8. Chỉ cần ghi MOE bằng tay khi lập trình bằng thanh ghi, hoặc khi MOE bị xóa do tín hiệu Break.
->
-> ```c
-> TIM1->BDTR |= TIM_BDTR_MOE; // Bắt buộc cho TIM1/TIM8 xuất xung bằng Bare-Metal
-> ```
-
-### 8.4.5 Chương trình Bare-Metal mẫu: Xuất xung PWM 1kHz trên chân PA6 (`TIM3_CH1`)
-
-Chân PA6 của STM32F407 nối với Kênh 1 của TIM3 qua chức năng thay thế AF2. Trên kit F4VE, PA6 nối với LED D1 (sáng khi chân ở mức thấp).
-
-**Ví dụ thực thi Bare-Metal: Cấu hình ngoại vi TIM3 xuất xung PWM tần số 1 kHz trên chân PA6:**
+Chương trình dưới đây cấu hình đầy đủ `GPIOA` (`Push-Pull`, `No-pull`, **tốc độ vừa phải `Medium`** phù hợp tần số `1 kHz` để hạn chế nhiễu EMI), `TIM3` (`PSC = 83`, `ARR = 999`), phát `EGR.UG` nạp Shadow, **xóa sạch cờ `UIF` thừa và đặt `CNT = 0`** trước khi chạy. Do phần cứng tự phát xung nên **không cần viết ISR**:
 
 ```c
 #include "stm32f4xx.h"
 
-/**
- * @brief  Khởi tạo TIM3_CH1 phát xung PWM 1 kHz, Duty Cycle ban đầu 50%
- * @note   SYSCLK = 168 MHz -> APB1 Timer Clock = 84 MHz
- *         Chân PA6 cấu hình AF2 (TIM3_CH1)
- */
 void TIM3_PWM_BareMetal_Init(void) {
-    /* 1. Cấp xung Clock cho Port A và ngoại vi TIM3 */
-    RCC->AHB1ENR |= RCC_AHB1ENR_GPIOAEN;        // Cấp clock cho GPIOA (Bus AHB1)
-    RCC->APB1ENR |= RCC_APB1ENR_TIM3EN;         // Cấp clock cho TIM3 (Bus APB1)
+    /* 1. Bật clock GPIOA (AHB1) và TIM3 (APB1) */
+    RCC->AHB1ENR |= RCC_AHB1ENR_GPIOAEN;
+    RCC->APB1ENR |= RCC_APB1ENR_TIM3EN;
+    (void)RCC->APB1ENR;
 
-    /* 2. Cấu hình chân PA6 sang chế độ Alternate Function (MODER = 10b) */
-    GPIOA->MODER &= ~(3U << (6 * 2));
-    GPIOA->MODER |=  (2U << (6 * 2));           // 10b: Alternate Function
+    /* 2. Cấu hình PA6: Alternate Function (10b), Push-Pull, No-pull, Medium Speed, AF2 */
+    GPIOA->MODER   = (GPIOA->MODER   & ~(3UL << (6U * 2U))) | (2UL << (6U * 2U));
+    GPIOA->OTYPER &= ~(1UL << 6U);
+    GPIOA->PUPDR  &= ~(3UL << (6U * 2U));
+    GPIOA->OSPEEDR = (GPIOA->OSPEEDR & ~(3UL << (6U * 2U))) | (1UL << (6U * 2U));
+    GPIOA->AFR[0]  = (GPIOA->AFR[0]  & ~(0xFUL << (6U * 4U))) | (2UL << (6U * 4U));
 
-    /* Cấu hình tốc độ cao cho chân PA6 */
-    GPIOA->OSPEEDR |= (3U << (6 * 2));          // 11b: High Speed
+    /* 3. Cấu hình Time-Base (TIMCLK = 84 MHz chuẩn -> f_CNT = 1 MHz, f_PWM = 1 kHz) */
+    TIM3->CR1  = 0U;
+    TIM3->PSC  = 83U;
+    TIM3->ARR  = 999U;
 
-    /* 3. Ánh xạ chân PA6 vào đường chức năng AF2 (TIM3_CH1) */
-    GPIOA->AFR[0] &= ~(0xFU << (6 * 4));        // Xóa cấu hình AF cũ tại Pin 6
-    GPIOA->AFR[0] |=  (2U << (6 * 4));          // Nạp mã 2 (AF2 = TIM3_CH1)
+    /* 4. Cấu hình Kênh 1: Output (CC1S=00), PWM Mode 1 (OC1M=110b), bật Preload (OC1PE=1) */
+    TIM3->CCMR1 &= ~(TIM_CCMR1_CC1S | TIM_CCMR1_OC1M);
+    TIM3->CCMR1 |=  (6UL << TIM_CCMR1_OC1M_Pos) | TIM_CCMR1_OC1PE;
 
-    /* 4. Thiết lập khối Time-Base cho tần số PWM = 1 kHz */
-    // f_CK_CNT = 84 MHz / (83 + 1) = 1 MHz (1 tick = 1 us)
-    TIM3->PSC = 84 - 1;                         // PSC = 83
-    // Chu kỳ T_PWM = (ARR + 1) * 1 us = 1000 us -> f_PWM = 1 kHz
-    TIM3->ARR = 1000 - 1;                       // ARR = 999
+    /* 5. Cực tính Active-Low (CC1P=1 cho LED D1 Sink) và cho phép ngõ ra (CC1E=1) */
+    TIM3->CCER |= TIM_CCER_CC1P | TIM_CCER_CC1E;
 
-    /* 5. Cấu hình Kênh 1: Ngõ ra PWM Mode 1 có đệm Preload */
-    TIM3->CCMR1 &= ~TIM_CCMR1_CC1S;             // 00b: Output
-    TIM3->CCMR1 &= ~TIM_CCMR1_OC1M;
-    TIM3->CCMR1 |=  (6U << TIM_CCMR1_OC1M_Pos); // 110b: PWM Mode 1
-    TIM3->CCMR1 |=  TIM_CCMR1_OC1PE;            // Bật đệm Preload cho CCR1
+    /* 6. Nạp Duty ban đầu 50% (CCR1 = 500) và bật ARR Preload */
+    TIM3->CCR1  = 500U;
+    TIM3->CR1  |= TIM_CR1_ARPE;
 
-    /* 6. Bật xuất xung Kênh 1 ra chân vật lý (LED D1 trên kit sáng khi mức thấp) */
-    TIM3->CCER |=  TIM_CCER_CC1E;               // Bật ngõ ra Channel 1
-    // Đặt CC1P = 1 (Active Low): CCR1 càng lớn, thời gian ở mức 0 V càng dài, LED càng sáng
-    TIM3->CCER |=  TIM_CCER_CC1P;
+    /* 7. Phát UEV nạp Shadow, xóa cờ UIF thừa (ghi 0) và đưa CNT về 0 */
+    TIM3->EGR   = TIM_EGR_UG;
+    TIM3->SR    = ~TIM_SR_UIF;
+    TIM3->CNT   = 0U;
 
-    /* 7. Duty ban đầu 50% (CCR1 = 500) */
-    TIM3->CCR1 = 500;
+    /* 8. Khởi động bộ đếm Timer */
+    TIM3->CR1  |= TIM_CR1_CEN;
+}
 
-    /* 8. Bật Preload cho ARR, nạp PSC, ARR, CCR1 sang thanh ghi Shadow rồi chạy */
-    TIM3->CR1 |= TIM_CR1_ARPE;                  // Bật Auto-reload Preload
-    TIM3->EGR  = TIM_EGR_UG;                    // Tạo UEV để nạp các thanh ghi Preload sang Shadow
-    TIM3->CR1 |= TIM_CR1_CEN;                   // Bật bộ đếm
+/* Hàm cập nhật Duty Cycle lúc đang chạy mà không cần dừng Timer */
+void TIM3_PWM_SetDuty(uint16_t ccr_value) {
+    if (ccr_value > 1000U) { ccr_value = 1000U; }  /* 0: Tắt -> 1000 (ARR+1): Sáng 100% */
+    TIM3->CCR1 = ccr_value;
 }
 ```
 
-> [!TIP] **Tóm lại mục 8.4**
-> Cấu hình PWM bằng thanh ghi gồm 5 bước: (1) bật clock GPIO và Timer; (2) đặt GPIO ở chế độ Alternate Function; (3) cài PSC, ARR; (4) chọn PWM Mode, bật Preload (OCxPE, ARPE) và CCxE; (5) ghi bit UG để nạp thanh ghi Shadow rồi bật CEN (và bật MOE nếu dùng TIM1/TIM8).
+---
+
+## 8.5 Lập trình PWM bằng HAL
+
+### 8.5.1 Hai cấu trúc dữ liệu `TIM_HandleTypeDef` và `TIM_OC_InitTypeDef`
+
+Thư viện HAL tách rõ cấu hình chung của Timer (`TIM_HandleTypeDef`, đã học ở Chương 7) với cấu hình riêng của từng kênh PWM (`TIM_OC_InitTypeDef`) (Bảng 8.13). Lưu ý: **`TIM_OC_InitTypeDef` không tự cấu hình chân GPIO Alternate Function** — phần chân vật lý phải được cấu hình riêng trong `HAL_TIM_MspPostInit()` hoặc mã khởi tạo GPIO.
+
+| Cấu trúc dữ liệu HAL | Phạm vi quản lý | Các trường chính |
+| :--- | :--- | :--- |
+| `TIM_HandleTypeDef` | Toàn bộ Timer | `Instance` (`TIM3`), `Init.Prescaler` (`PSC`), `Init.Period` (`ARR`), `CounterMode`, `AutoReloadPreload` |
+| `TIM_OC_InitTypeDef` | Một kênh CCU cụ thể | `OCMode` (`TIM_OCMODE_PWM1`/`2`), `Pulse` (`CCR`), `OCPolarity` (`HIGH`/`LOW`), `OCFastMode` |
+
+*Bảng 8.13 – Phân định vai trò hai cấu trúc cấu hình PWM trong STM32CubeF4 HAL.*
+
+```c
+TIM_HandleTypeDef  htim3     = {0};
+TIM_OC_InitTypeDef sConfigOC = {0};
+
+htim3.Instance               = TIM3;
+htim3.Init.Prescaler         = 83U;                /* PSC = 83 -> 1 MHz */
+htim3.Init.CounterMode       = TIM_COUNTERMODE_UP;
+htim3.Init.Period            = 999U;               /* ARR = 999 -> 1 kHz */
+htim3.Init.AutoReloadPreload = TIM_AUTORELOAD_PRELOAD_ENABLE;
+HAL_TIM_PWM_Init(&htim3);
+
+sConfigOC.OCMode     = TIM_OCMODE_PWM1;            /* Chọn chế độ PWM Mode 1 */
+sConfigOC.Pulse      = 500U;                       /* CCR1 ban đầu = 500 (50%) */
+sConfigOC.OCPolarity = TIM_OCPOLARITY_LOW;         /* Cực tính Active-Low (không phải tên Mode!) */
+sConfigOC.OCFastMode = TIM_OCFAST_DISABLE;
+HAL_TIM_PWM_ConfigChannel(&htim3, &sConfigOC, TIM_CHANNEL_1);
+```
+
+### 8.5.2 Các hàm HAL cho PWM (phân 3 nhóm)
+
+Bảng 8.14 chuẩn hóa nhóm hàm API PWM trong phạm vi học phần cơ sở *(hai hàm `HAL_TIM_PWM_Start_DMA()` và `HAL_TIM_PWM_Stop_DMA()` dùng cho ứng dụng DMA cập nhật chuỗi `CCR` thuộc học phần ứng dụng ngoại vi nên không đưa vào kiến thức bắt buộc)*:
+
+| Nhóm | Hàm API HAL | Chức năng & Lưu ý kỹ thuật chính xác |
+| :---: | :--- | :--- |
+| **A – Khởi tạo** | `HAL_TIM_PWM_Init(&htim)` | Khởi tạo khối Time-Base và gọi `HAL_TIM_PWM_MspInit()` |
+| **A – Khởi tạo** | `HAL_TIM_PWM_ConfigChannel(&htim, &sCfg, ch)` | Ghi `OCxM`, bật `OCxPE = 1`, chọn `CCxP` và nạp `Pulse` vào `CCRx` |
+| **A – Khởi tạo** | `HAL_TIM_PWM_DeInit(&htim)` | Hủy khởi tạo Timer và giải phóng tài nguyên ở `MspDeInit` |
+| **B – Chạy/Dừng** | `HAL_TIM_PWM_Start(&htim, ch)` | Bật `CCxE` và `CEN`; trên `TIM1`/`TIM8` tự bật `MOE` nếu không bị Break chặn |
+| **B – Chạy/Dừng** | `HAL_TIM_PWM_Stop(&htim, ch)` | Tắt kênh `CCxE`; trạng thái chân sau khi dừng phụ thuộc cấu hình ngõ ra Timer, trạng thái Idle và mạch ngoài *(không mặc định chân lấy mức từ `ODR`)* |
+| **B – Chạy/Dừng** | `HAL_TIM_PWM_Start_IT(&htim, ch)` / `_Stop_IT()` | Bật/tắt thêm ngắt so sánh `CCxIE`; **không làm PWM chính xác hơn** và không bắt buộc để phát PWM |
+| **C – Callback** | `HAL_TIM_PWM_PulseFinishedCallback(&htim)` | *(Giới thiệu)* Hàm `__weak` chạy khi xảy ra sự kiện ngắt Capture/Compare `CNT == CCRx` |
+
+*Bảng 8.14 – Ba nhóm hàm API HAL cốt lõi cho PWM trong STM32CubeF4 (UM1725).*
+
+### 8.5.3 Macro điều khiển PWM và hàm quy đổi Duty an toàn
+
+| Macro HAL (`stm32f4xx_hal_tim.h`) | Thao tác thanh ghi | Công dụng thực tế |
+| :--- | :--- | :--- |
+| `__HAL_TIM_SET_COMPARE(&htim, ch, val)` | Ghi `TIMx->CCRx = val` | Cập nhật Duty Cycle lúc đang chạy mà không dừng Timer |
+| `__HAL_TIM_GET_COMPARE(&htim, ch)` | Đọc `TIMx->CCRx` | Đọc mốc so sánh hiện thời |
+| `__HAL_TIM_SET_AUTORELOAD(&htim, val)` / `_GET_AUTORELOAD()` | Ghi/Đọc `TIMx->ARR` | Thay đổi hoặc tra cứu chu kỳ/tần số PWM lúc chạy |
+| `__HAL_TIM_SET_PRESCALER(&htim, val)` | Ghi `TIMx->PSC` | Đổi bộ chia tần (có hiệu lực sau `UEV`) |
+| `__HAL_TIM_ENABLE_OCxPRELOAD()` / `_DISABLE_OCxPRELOAD()` | Bật/tắt `OCxPE` | Bật/tắt đệm Shadow cho `CCRx` |
+
+*Bảng 8.15 – Các macro HAL thông dụng khi điều khiển PWM lúc runtime.*
+
+Thay vì dùng macro tính trực tiếp dễ tràn 32-bit hoặc thiếu kiểm tra biên, nên đóng gói hai hàm quy đổi an toàn (lưu ý giá trị trả về phải biểu diễn được trong thanh ghi `CCR` của Timer; kiểm tra riêng nếu dùng Timer 16-bit với `ARR = 65 535`):
+
+```c
+/* Quy đổi Duty (%) -> CCR an toàn (dùng trung gian uint64_t chống tràn phép nhân) */
+uint32_t PWM_DutyToCCR(uint32_t arr, uint32_t duty_percent) {
+    if (duty_percent > 100U) { duty_percent = 100U; }
+    return (uint32_t)(((uint64_t)(arr + 1U) * duty_percent) / 100U);
+}
+
+/* Quy đổi ngược CCR -> Duty (%) gần đúng nguyên */
+uint32_t PWM_CCRToDuty(uint32_t arr, uint32_t ccr) {
+    if (ccr >= (arr + 1U)) { return 100U; }
+    return (uint32_t)(((uint64_t)ccr * 100U) / (arr + 1U));
+}
+```
+
+### 8.5.4 Tra cứu nhanh 10 lỗi thường gặp khi lập trình PWM
+
+| STT | Hiện tượng quan sát | Nguyên nhân cần kiểm tra |
+| :-: | :--- | :--- |
+| 1 | **PWM không ra chân** | Sai `MODER`/`AFR`, chưa bật `CCxE`, `CEN` hoặc thiếu `MOE` (`TIM1`/`TIM8`) |
+| 2 | **Có PWM nhưng không đổi Duty** | Ghi nhầm kênh `TIM_CHANNEL_x` hoặc chưa bật `OCxPE` / chưa nạp `UG` |
+| 3 | **Đúng tần số nhưng sai Duty** | Quên chia cho `(ARR + 1)`, sai cực tính `CCxP` hoặc nhầm Active với `HIGH` |
+| 4 | **Đổi `ARR` gây xung bất thường** | Chưa bật `ARPE` hoặc không đồng bộ thời điểm cập nhật `ARR`/`CCR`/`CNT` |
+| 5 | **Các kênh không độc lập tần số** | Dùng chung một Timer (chung `PSC` và `ARR`) |
+| 6 | **LED D1/D3 sáng ngược với Duty** | Dùng `TIM_OCPOLARITY_HIGH` thay vì `TIM_OCPOLARITY_LOW` cho LED Sink |
+| 7 | **PWM không đạt trọn `100%`** | Chặn `CCR <= ARR` (tối đa `99,9%`) hoặc `ARR = 65 535` trên Timer 16-bit |
+| 8 | **`TIM1`/`TIM8` không xuất xung** | `MOE = 0`, chân `Break` đang kích hoạt, hoặc sai mã `AF1` |
+| 9 | **Buzzer sai cao độ nốt nhạc** | `ARR` sai hoặc không đồng bộ `ARR`, `CCR`, `CNT` khi chuyển nốt |
+| 10 | **Servo rung hoặc giật** | Nguồn 5 V yếu/sụt áp, thiếu GND chung, hoặc độ rộng xung vượt giới hạn cơ khí |
+
+*Bảng 8.16 – Tra cứu nhanh 10 lỗi thực hành phổ biến với PWM (chi tiết khắc phục xem Mục 8.8.2 và Phụ lục C).*
 
 ---
 
-## 8.5 Lập trình PWM bằng HAL và các hàm, macro thông dụng
+## 8.6 Các ứng dụng PWM trên Kit F4VE
 
-Mục này trình bày cách dùng HAL để cấu hình, phát xung PWM và đổi hệ số đầy (duty cycle) khi chương trình đang chạy. HAL gom các thanh ghi của khối CCU vào các cấu trúc dữ liệu và cung cấp các macro thao tác thanh ghi.
+Bảng 8.17 tổng hợp phân bổ chân cho 6 bài ứng dụng trên **Kit F4VE (STM32F407VET6)**; lưu ý kiểm tra đúng sơ đồ mạch của phiên bản kit đang dùng (đặc biệt `PB1` nối mạch đèn nền TFT trên header J1 — không xem là chân trống; `PB0` nối `/CS` của Flash W25Q16; `PB8` nối `IRQ` của header nRF24L01):
 
-### 8.5.1 Hai cấu trúc dữ liệu chính: TIM_HandleTypeDef và TIM_OC_InitTypeDef
+| Bài ứng dụng | Mức độ | Chân trên Kit F4VE | Timer, kênh & AF | Ghi chú phần cứng cần kiểm chứng |
+| :--- | :-: | :--- | :--- | :--- |
+| **8.6.1 Fade LED** | Bắt buộc | `PA6` | `TIM3_CH1` (`AF2`) | LED D1 onboard (Active-Low) |
+| **8.6.2 PWM nhiều kênh** | Bắt buộc | `PA6`, `PA7`, `PB1` | `TIM3_CH1`, `CH2`, `CH4` (`AF2`) | `PB1` nối đèn nền TFT; không bật `CH3` (`PB0` = Flash `/CS`) |
+| **8.6.3 LED RGB** | Bắt buộc / Mở rộng | `PA1`, `PA2`, `PA3` | `TIM2_CH2`, `CH3`, `CH4` (`AF1`) | Module RGB ngoài có trở hạn dòng; tránh `PA0` (`WK_UP`) |
+| **8.6.4 Servo SG90** | Bắt buộc | **`PC7`** *(chính)* / `PA8` | `TIM3_CH2` (`AF2`) / `TIM1_CH1` (`AF1`) | Chọn **`PC7` (`TIM3_CH2`)** làm phương án chính cho Lab 08A |
+| **8.6.5 Động cơ DC cầu H** | Mở rộng | `PA8` (ENA), `PC0`, `PC1` | `TIM1_CH1` (`AF1`) + GPIO | Nguồn công suất riêng + GND chung; tránh chân FSMC TFT |
+| **8.6.6 Passive Buzzer** | Mở rộng | `PB9` | `TIM4_CH4` (`AF2`) | Tránh `PB8` (`IRQ` nRF24L01); kiểm tra dòng tải module |
 
-Khởi tạo kênh PWM trong HAL dùng hai cấu trúc dữ liệu:
-1. **`TIM_HandleTypeDef` (Quản lý Time Base):** Chứa các tham số chung của bộ đếm (`Instance`, `Prescaler`, `Period`, `CounterMode`, `AutoReloadPreload`). Phần này đã được phân tích chi tiết tại Chương 07 (mục 7.5.2).
-2. **`TIM_OC_InitTypeDef` (Quản lý kênh Capture/Compare):** Cấu hình riêng cho từng kênh PWM:
+*Bảng 8.17 – Phân bổ chân và phân tầng mức độ cho 6 bài ứng dụng PWM trên Kit F4VE.*
 
-```c
-typedef struct {
-    uint32_t OCMode;        // Chế độ so sánh ngõ ra: TIM_OCMODE_PWM1 hoặc TIM_OCMODE_PWM2
-    uint32_t Pulse;         // Giá trị nạp vào CCRx; từ 0 đến ARR (100% khi Pulse >= ARR + 1)
-    uint32_t OCPolarity;    // Cực tính tích cực: TIM_OCPOLARITY_HIGH hoặc TIM_OCPOLARITY_LOW
-    uint32_t OCNPolarity;   // Cực tính kênh đảo ngõ ra (chỉ dùng cho Advanced Timers TIM1/TIM8)
-    uint32_t OCFastMode;    // Chế độ Fast: TIM_OCFAST_DISABLE hoặc TIM_OCFAST_ENABLE
-    uint32_t OCIdleState;   // Trạng thái chân ngõ ra khi ở chế độ Idle (TIM1/TIM8)
-    uint32_t OCNIdleState;  // Trạng thái chân đảo ngõ ra khi ở chế độ Idle (TIM1/TIM8)
-} TIM_OC_InitTypeDef;
-```
+### 8.6.1 Fade LED D1 trên `PA6` *(Bắt buộc)*
 
-### 8.5.2 Bảng tra cứu tổng hợp các hàm HAL cho PWM
+Cấu hình `TIM3_CH1` (`PA6`, `AF2`) ở tần số `1 kHz` (`PSC = 83`, `ARR = 999`), cực tính **`TIM_OCPOLARITY_LOW`** (`CC1P = 1`) phù hợp LED D1 Active-Low. Hình 8.8 minh họa 5 mức Duty tiêu biểu (`0%`, `25%`, `50%`, `75%`, `100%`) kèm hướng dẫn kiểm chứng trên Oscilloscope (Lab 08E):
 
-*Bảng 8.5 – Các hàm HAL điều khiển PWM.*
+<div align="center">
 
-| Hàm API | Việc làm / Chức năng | Tham số chính | Kiểu trả về | Tương đương Bare-metal | Lưu ý / Lỗi thường gặp |
-|:---|:---|:---|:---:|:---|:---|
-| `HAL_TIM_PWM_Init` | Khởi tạo khối Time-Base cho bộ định thời để sẵn sàng hoạt động ở chế độ PWM. | `htim`: Con trỏ tới `TIM_HandleTypeDef`. | `HAL_StatusTypeDef` | Ghi `PSC`, `ARR`, `CR1` và gọi `HAL_TIM_PWM_MspInit()`. | Phải gọi trước khi cấu hình từng kênh PWM qua `ConfigChannel`. |
-| `HAL_TIM_PWM_DeInit` | Hủy khởi tạo khối PWM, tắt bộ đếm và đưa các thanh ghi về giá trị mặc định lúc Reset. | `htim`: Con trỏ handle Timer. | `HAL_StatusTypeDef` | Tắt bit `CEN`, ngắt xung RCC trong `MspDeInit`. | Dùng khi cần chuyển chế độ sang Timer thông thường hoặc tiết kiệm điện. |
-| `HAL_TIM_PWM_ConfigChannel` | Cấu hình chế độ PWM, độ rộng xung ban đầu và cực tính cho một kênh chỉ định. | `htim`: Con trỏ handle Timer.<br>`sConfig`: Con trỏ `TIM_OC_InitTypeDef`.<br>`Channel`: `TIM_CHANNEL_1..4`. | `HAL_StatusTypeDef` | Ghi `TIMx->CCMRx` (OCxM, OCxPE), `TIMx->CCER` (CCxP), nạp `TIMx->CCRx`. | Đã tự động kích hoạt bit Preload `OCxPE = 1` để chống xung gãy (glitch). |
-| `HAL_TIM_PWM_Start` | Bắt đầu phát xung PWM trên kênh chỉ định (không dùng ngắt). | `htim`: Con trỏ handle Timer.<br>`Channel`: Kênh cần bật (`TIM_CHANNEL_x`). | `HAL_StatusTypeDef` | Bật `CCxE` trong `TIMx->CCER` và `CEN` trong `TIMx->CR1`. | Với TIM1/TIM8, hàm này tự bật MOE. Nếu không có xung, kiểm tra tín hiệu Break (BKIN), AF của chân và xung nhịp. |
-| `HAL_TIM_PWM_Stop` | Dừng phát xung PWM trên kênh chỉ định. | `htim`: Con trỏ handle Timer.<br>`Channel`: Kênh cần dừng. | `HAL_StatusTypeDef` | Xóa bit `CCxE` trong `TIMx->CCER`. | Sau khi dừng, mức chân do thanh ghi ODR của GPIO quyết định, không hẳn là mức không tích cực. Với LED sink, chân ở mức thấp làm LED sáng. |
-| `HAL_TIM_PWM_Start_IT` | Bắt đầu phát xung PWM và bật ngắt Capture/Compare khi $\text{CNT} = \text{CCRx}$. | `htim`: Con trỏ handle Timer.<br>`Channel`: Kênh phát xung. | `HAL_StatusTypeDef` | Bật `CCxIE` trong `DIER`, bật `CCxE` trong `CCER`, bật `CEN` trong `CR1`. | Dùng khi cần xử lý tại thời điểm kết thúc xung. |
-| `HAL_TIM_PWM_Stop_IT` | Dừng phát xung PWM và tắt ngắt Capture/Compare. | `htim`: Con trỏ handle Timer.<br>`Channel`: Kênh cần dừng. | `HAL_StatusTypeDef` | Xóa `CCxIE` trong `DIER`, xóa `CCxE` trong `CCER`. | Tắt ngắt trước để tránh ngắt ngoài ý muốn. |
-| `HAL_TIM_PWM_Start_DMA` | Bắt đầu phát xung PWM, DMA tự nạp mảng duty vào `CCRx`. | `htim`: Con trỏ handle Timer.<br>`Channel`: Kênh chỉ định.<br>`pData`: Mảng giá trị CCR.<br>`Length`: Số phần tử. | `HAL_StatusTypeDef` | Bật `CCxDE` trong `DIER`, bật kênh DMA Stream, bật `CCxE` và `CEN`. | Dùng khi điều khiển LED WS2812B hoặc phát sóng âm. Cần cấu hình DMA (xem chương DMA). |
-| `HAL_TIM_PWM_Stop_DMA` | Dừng truyền DMA và dừng phát xung PWM trên kênh chỉ định. | `htim`: Con trỏ handle Timer.<br>`Channel`: Kênh cần dừng. | `HAL_StatusTypeDef` | Dừng luồng DMA, xóa `CCxDE`, xóa `CCxE`. | Đợi DMA hoàn tất khung dữ liệu hiện tại để tránh lệch dữ liệu. |
-| `HAL_TIM_PWM_PulseFinishedCallback` | Hàm Callback do người dùng viết, HAL khai báo dạng `__weak`. Được gọi khi $\text{CNT} = \text{CCRx}$. | `htim`: Con trỏ tới Timer vừa gây ngắt. | `void` | Mã xử lý đặt trong ISR của Timer, khi xảy ra so sánh CCx. | Dùng chung cho mọi kênh. Dùng `htim->Channel` để phân biệt kênh. |
+![Dạng sóng PWM 1 kHz ở 5 mức Duty từ 0 đến 100 phần trăm và hướng dẫn đo Oscilloscope](assets/ch08/fig_08_pwm_duty_levels_0_100.png)
 
-### 8.5.3 Các macro thông dụng cho PWM
+*Hình 8.8 – Dạng sóng PWM `1 kHz` (`ARR = 999`) ở 5 mức Duty `0%–100%` (Active High) và hướng dẫn kiểm chứng cực tính trên Oscilloscope / Logic Analyzer (Lab 08E).*
 
-Các macro của HAL thao tác trực tiếp lên thanh ghi, nên đổi duty khi chương trình đang chạy không tốn chi phí gọi hàm:
-
-*Bảng 8.6 – Các macro thông dụng cho PWM.*
-
-| Tên Macro HAL | Thao tác thanh ghi | Ý nghĩa kỹ thuật | Ví dụ ứng dụng thực tế |
-|:---|:---|:---|:---|
-| `__HAL_TIM_SET_COMPARE(__HANDLE__, __CHANNEL__, __COMPARE__)` | Ghi giá trị vào `(__HANDLE__)->Instance->CCRx` | Đổi duty khi đang chạy, không dừng bộ đếm. | `__HAL_TIM_SET_COMPARE(&htim3, TIM_CHANNEL_1, 500);` |
-| `__HAL_TIM_GET_COMPARE(__HANDLE__, __CHANNEL__)` | Đọc giá trị từ `(__HANDLE__)->Instance->CCRx` | Đọc lại giá trị so sánh $CCR$ hiện hành của kênh PWM. | `uint32_t duty = __HAL_TIM_GET_COMPARE(&htim3, TIM_CHANNEL_1);` |
-| `__HAL_TIM_SET_AUTORELOAD(__HANDLE__, __AUTORELOAD__)` | Ghi `(__HANDLE__)->Instance->ARR` | Thay đổi tần số phát xung PWM lúc runtime. | `__HAL_TIM_SET_AUTORELOAD(&htim3, 1999);` |
-| `__HAL_TIM_GET_AUTORELOAD(__HANDLE__)` | Đọc `(__HANDLE__)->Instance->ARR` | Lấy giá trị chu kỳ tràn $ARR$ hiện tại để tính toán tỷ lệ %. | `uint32_t period = __HAL_TIM_GET_AUTORELOAD(&htim3);` |
-| `__HAL_TIM_SET_PRESCALER(__HANDLE__, __PRESC__)` | Ghi `(__HANDLE__)->Instance->PSC` | Điều chỉnh động bộ chia tần số Prescaler lúc chương trình đang chạy. | `__HAL_TIM_SET_PRESCALER(&htim3, 83);` |
-| `__HAL_TIM_ENABLE_OCxPRELOAD(__HANDLE__, __CHANNEL__)` | Bật bit `OCxPE` trong `TIMx->CCMRx` | Bật thanh ghi Shadow cho CCRx, tránh xung méo khi đổi duty. | Đã được `HAL_TIM_PWM_ConfigChannel` bật sẵn. |
-| `__HAL_TIM_DISABLE_OCxPRELOAD(__HANDLE__, __CHANNEL__)` | Xóa bit `OCxPE` trong `TIMx->CCMRx` | Giá trị CCR mới có hiệu lực ngay (không khuyến nghị cho PWM). | Dùng khi cần phản ứng ngay trong cùng chu kỳ. |
-| `__HAL_TIM_MOE_ENABLE(__HANDLE__)` | Bật bit `MOE` trong `TIMx->BDTR` | Bật ngõ ra chính (Main Output Enable) của TIM1, TIM8. | `HAL_TIM_PWM_Start()` đã gọi macro này. Gọi lại khi MOE bị xóa (ví dụ do Break). |
-| `__HAL_TIM_MOE_DISABLE_UNCONDITIONALLY(__HANDLE__)` | Xóa bit `MOE` trong `TIMx->BDTR` | Tắt tất cả ngõ ra PWM của TIM1, TIM8. | Dùng khi phát hiện sự cố như quá dòng cầu H. |
-
-**Macro quy đổi phần trăm sang giá trị CCR:** Khi lập trình, thường dùng macro đổi phần trăm duty (0% đến 100%) sang giá trị nạp vào CCR:
+</div>
 
 ```c
-#define PWM_DUTY_PERCENT(arr, pct)   (((arr) + 1U) * (pct) / 100U) // pct = 100 cho CCR = ARR + 1: duty 100%
-
-/* Ví dụ: Đặt Duty Cycle = 75% cho TIM3 (ARR = 999) */
-__HAL_TIM_SET_COMPARE(&htim3, TIM_CHANNEL_1, PWM_DUTY_PERCENT(999, 75)); // CCR = 750
-```
-
-### 8.5.4 Các lỗi thường gặp khi lập trình PWM với HAL
-
-Các lỗi hay gặp được tóm tắt ở mục 8.8.2. Bảng gỡ rối đầy đủ nằm ở Phụ lục C (mục C.8).
-
-> [!TIP] **Tóm lại mục 8.5**
-> Trong HAL, gọi `HAL_TIM_PWM_Start()` để xuất xung (hàm này tự bật MOE cho TIM1, TIM8) và dùng `__HAL_TIM_SET_COMPARE()` để đổi duty khi đang chạy. Duty $100\%$ cần $CCR \ge ARR + 1$.
-
----
-
-## 8.6 Các bài ứng dụng PWM
-
-Các bài dưới đây dùng LED D1, D3 và các chân còn trống trên header J2, J3 của kit F4VE. Bảng 8.7 tóm tắt chân sử dụng.
-
-*Bảng 8.7 – Phân bổ chân cho các bài ứng dụng PWM trên kit F4VE*
-
-| Bài | Chân | Timer, kênh | AF | Thiết bị | Ghi chú |
-|:---|:---|:---|:---:|:---|:---|
-| **8.6.1 Fade LED** | PA6 | TIM3_CH1 | AF2 | LED D1 trên kit | Sáng khi mức thấp |
-| **8.6.2 PWM nhiều kênh** | PA6, PA7, PB1 | TIM3_CH1, CH2, CH4 | AF2 | LED D1, LED D3, nền màn TFT | PB0 (CH3) nối /CS của Flash W25Q16, không dùng |
-| **8.6.3 LED RGB** | PA1, PA2, PA3 | TIM2_CH2, CH3, CH4 | AF1 | Module LED RGB ngoài | Chân không nối thiết bị nào trên kit |
-| **8.6.4 Servo SG90** | PC7 hoặc PA8 | TIM3_CH2 hoặc TIM1_CH1 | AF2 / AF1 | Servo ngoài | Lab 08A dùng PC7 |
-| **8.6.5 Cầu H** | PA8 (ENA), PC0, PC1 (IN1, IN2) | TIM1_CH1 | AF1 | Module cầu H ngoài | Chân không nối thiết bị nào trên kit |
-| **8.6.6 Buzzer** | PB9 | TIM4_CH4 | AF2 | Passive buzzer ngoài | PB8 nối IRQ của header nRF24L01 nên không dùng |
-
-### 8.6.1 Làm LED sáng dần rồi tối dần (Fade LED trên chân PA6)
-
-Mắt người không phân biệt được các xung sáng có tần số từ khoảng $100\text{ Hz}$ trở lên. Khi đó mắt chỉ cảm nhận độ sáng trung bình, tỉ lệ với hệ số đầy. Ví dụ thời gian dẫn dòng chiếm $25\%$ chu kỳ thì LED sáng bằng khoảng $25\%$ độ sáng tối đa. Bài này dùng tần số $1\text{ kHz}$.
-
-**Yêu cầu:** Dùng chân PA6 (`TIM3_CH1`) phát PWM $1\text{ kHz}$ ($ARR = 999$) để LED D1 trên kit sáng dần từ $0\%$ đến $100\%$ rồi tối dần về $0\%$.
-
-**Phần cứng kit F4VE (LED D1 sáng khi mức thấp):**
-- LED D1 có cực Cathode nối chân PA6, cực Anode nối nguồn $3.3\text{ V}$ qua điện trở hạn dòng.
-- LED D1 sáng khi PA6 ở mức 0 V (LOW) và tắt khi PA6 ở mức 3.3 V (HIGH).
-- Để mức tích cực của PWM tương ứng với LED sáng, đặt cực tính ngõ ra là `TIM_OCPOLARITY_LOW` (bit $CC1P = 1$ trong `TIM3_CCER`).
-- Khi đó:
-  - Khi $\text{CNT} < \text{CCR1}$: Chân PA6 ở mức $0\text{ V}$ (LED sáng).
-  - Khi $\text{CNT} \ge \text{CCR1}$: Chân PA6 ở mức $3.3\text{ V}$ (LED tắt).
-- `CCR1` càng lớn thì LED sáng càng lâu trong mỗi chu kỳ, nên LED càng sáng. Với $PSC = 83$ (đếm $1\text{ MHz}$) và $ARR = 999$ (tần số $1\text{ kHz}$), `CCR1` từ $0$ đến $1000$ ứng với độ sáng từ tắt đến sáng tối đa ($CCR1 = 1000$ là duty $100\%$).
-
-**Ví dụ thực tế 8.1: Lập trình hiệu ứng thở LED trên chân PA6:**
-
-```c
-/* Khởi động kênh PWM 1 trên TIM3 (đã cấu hình TIM_OCPOLARITY_LOW) */
+/* Ví dụ 8.1 (Cơ bản – dùng HAL_Delay dễ quan sát): Fade LED D1 trên PA6 */
 HAL_TIM_PWM_Start(&htim3, TIM_CHANNEL_1);
 
 while (1) {
-    /* 1. Pha sáng dần: Tăng Pulse từ 0 lên 1000 (1000 = ARR + 1: duty 100%) */
-    for (uint16_t pulse = 0; pulse <= 1000; pulse += 20) {
+    for (uint16_t pulse = 0U; pulse <= 1000U; pulse += 20U) {
         __HAL_TIM_SET_COMPARE(&htim3, TIM_CHANNEL_1, pulse);
-        HAL_Delay(15); // Mỗi bước 15 ms
+        HAL_Delay(15U);                            /* Lưu ý: vòng lặp đang Blocking CPU */
     }
-
-    /* 2. Pha tối dần: Giảm Pulse từ 1000 về 0 */
     for (int16_t pulse = 1000; pulse >= 0; pulse -= 20) {
-        __HAL_TIM_SET_COMPARE(&htim3, TIM_CHANNEL_1, pulse);
-        HAL_Delay(15);
+        __HAL_TIM_SET_COMPARE(&htim3, TIM_CHANNEL_1, (uint32_t)pulse);
+        HAL_Delay(15U);
     }
 }
 ```
 
-**Kết quả quan sát:**
-LED D1 sáng dần rồi tối dần với chu kỳ khoảng $1{,}5\text{ s}$ ($51$ bước, mỗi bước $15\text{ ms}$, mỗi chiều). Trên Oscilloscope, độ rộng xung mức thấp tại PA6 tăng dần từ $0\%$ đến $100\%$ rồi giảm về $0\%$. Mắt người cảm nhận độ sáng theo quy luật phi tuyến nên bước tăng đều trông chưa mịn ở vùng sáng thấp. Có thể dùng bảng hiệu chỉnh (gamma) để cải thiện.
+> [!NOTE] **Hai điểm nâng cao cho bài Fade LED:**
+> 1. **Cảm nhận độ sáng phi tuyến *(Đọc thêm)*:** Mắt người cảm nhận độ sáng theo quy luật phi tuyến nên tăng `CCR` đều từng bước thường trông gắt ở vùng sáng thấp. Trong kỹ thuật chiếu sáng, người ta dùng **Gamma Correction** (`D_corrected = D_input^γ`, với `γ` thường quanh `2,2`, tra bằng bảng mẫu đã tính sẵn) để hiệu ứng mịn hơn.
+> 2. **Phiên bản Non-Blocking (kết nối Chương 5 & 7):** Thay vòng `for` + `HAL_Delay(15)` bằng kiểm tra `(HAL_GetTick() - prev_tick) >= 15U` kết hợp biến trạng thái tăng/giảm `pulse` để CPU đồng thời quét nút nhấn và chạy các tác vụ khác.
 
----
+### 8.6.2 Phát PWM nhiều kênh độc lập Duty trên `TIM3` *(Bắt buộc)*
 
-### 8.6.2 Phát nhiều kênh PWM độc lập trên TIM3
-
-**Yêu cầu:** Một Timer tạo đồng thời nhiều xung PWM cùng tần số $1\text{ kHz}$ nhưng hệ số đầy khác nhau, độc lập từng kênh:
-- Kênh 1 (PA6, LED D1): Duty $= 25\%$ ($CCR1 = 250$)
-- Kênh 2 (PA7, LED D3): Duty $= 50\%$ ($CCR2 = 500$)
-- Kênh 4 (PB1, đèn nền màn hình TFT): Duty $= 90\%$ ($CCR4 = 900$)
-
-> [!NOTE] **Lưu ý chân trên kit F4VE:**
-> - PA6 và PA7 nối LED D1 và D3 (sáng khi mức thấp). Hai kênh này dùng `TIM_OCPOLARITY_LOW` để duty lớn thì LED sáng hơn.
-> - PB1 (`TIM3_CH4`) nối đèn nền của màn hình TFT trên header J1. Nếu cắm màn hình, kênh 4 điều chỉnh độ sáng nền. Mức tích cực phụ thuộc mạch nền của module, nếu độ sáng đổi ngược thì đổi `OCPolarity`.
-> - PB0 (`TIM3_CH3`) nối chân /CS của Flash W25Q16. Không bật kênh 3 để tránh làm nhiễu chân chọn chip.
-
-**Ví dụ thực tế 8.2: Khởi động và xuất xung 3 kênh TIM3 độc lập:**
+Với cùng một bộ đếm `TIM3` (`PSC = 83`, `ARR = 999` → chung tần số `1 kHz`), ta đặt Duty độc lập cho 3 kênh: `CH1` (`PA6`, LED D1 = `25%`), `CH2` (`PA7`, LED D3 = `50%`) và `CH4` (`PB1`, mạch đèn nền TFT nếu có cắm màn hình = `90%`). **Lưu ý cực tính:** mỗi kênh phải đặt `OCPolarity` theo đúng mạch điện tải của nó (không mặc nhiên dùng chung `TIM_OCPOLARITY_LOW` của LED D1/D3 cho tải ngoài trên `PB1`).
 
 ```c
-/* Khởi động các kênh PWM của TIM3 (kênh 3 không dùng) */
 HAL_TIM_PWM_Start(&htim3, TIM_CHANNEL_1);
 HAL_TIM_PWM_Start(&htim3, TIM_CHANNEL_2);
 HAL_TIM_PWM_Start(&htim3, TIM_CHANNEL_4);
 
-/* Đặt độ rộng xung độc lập cho từng kênh */
-__HAL_TIM_SET_COMPARE(&htim3, TIM_CHANNEL_1, 250); // D1: 25%
-__HAL_TIM_SET_COMPARE(&htim3, TIM_CHANNEL_2, 500); // D3: 50%
-__HAL_TIM_SET_COMPARE(&htim3, TIM_CHANNEL_4, 900); // Nền TFT: 90%
+__HAL_TIM_SET_COMPARE(&htim3, TIM_CHANNEL_1, 250U);  /* 25% @ 1 kHz */
+__HAL_TIM_SET_COMPARE(&htim3, TIM_CHANNEL_2, 500U);  /* 50% @ 1 kHz */
+__HAL_TIM_SET_COMPARE(&htim3, TIM_CHANNEL_4, 900U);  /* 90% @ 1 kHz */
 ```
 
-**Kết quả quan sát:**
-LED D1 sáng yếu hơn LED D3. Đo bằng Oscilloscope trên PA6, PA7, PB1: ba kênh cùng tần số $1\text{ kHz}$, độ rộng xung lần lượt $25\%$, $50\%$, $90\%$.
+*(Câu hỏi kiểm tra nhanh: Nếu muốn `CH1` chạy `1 kHz` nhưng `CH2` chạy `2 kHz`, có làm được trên duy nhất `TIM3` bằng cách chỉ đổi `CCR` không? — **Không**, vì mọi kênh trên `TIM3` dùng chung `ARR`; phải tách sang một Timer thứ hai.)*
 
----
+### 8.6.3 Phối màu LED RGB trên `TIM2` *(Bắt buộc / Mở rộng)*
 
-### 8.6.3 Phối màu LED RGB
-
-LED RGB có ba diode Đỏ (Red), Lục (Green) và Lam (Blue). Dùng ba kênh PWM độc lập để trộn màu: mỗi màu 256 mức cho tổng $256 \times 256 \times 256 \approx 16{,}7$ triệu màu.
-
-Bài này dùng TIM2 (CH2: Red, CH3: Green, CH4: Blue) trên các chân PA1, PA2, PA3 (AF1). Ba chân này nằm cạnh nhau trên header J2, không nối thiết bị nào trên kit. Không dùng PA0 (`TIM2_CH1`) vì PA0 là nút WK_UP.
-
-> [!NOTE] **Cực tính của module LED RGB:**
-> - **Common Cathode (âm chung):** Ba chân màu tích cực mức HIGH, dùng `TIM_OCPOLARITY_HIGH`.
-> - **Common Anode (dương chung):** Ba chân màu tích cực mức LOW, dùng `TIM_OCPOLARITY_LOW`, để giá trị nạp càng lớn thì màu càng sáng.
-> - Mỗi chân màu cần điện trở hạn dòng (khoảng $220\ \Omega$ đến $330\ \Omega$ tùy module).
-
-Cấu hình TIM2: $PSC = 83$, $ARR = 999$ (tần số $1\text{ kHz}$, Timer APB1 $84\text{ MHz}$).
-
-**Ví dụ thực tế 8.3: Phối màu LED RGB với dải màu 24-bit:**
+Dùng `TIM2` (`PSC = 83`, `ARR = 999`, `1 kHz`) với `CH2–CH4` trên `PA1`, `PA2`, `PA3` (`AF1`) điều khiển ba nhánh Red, Green, Blue. **Kiểm tra an toàn mạch trước khi nối:** xác định module là **Common Cathode** (`TIM_OCPOLARITY_HIGH`) hay **Common Anode** (`TIM_OCPOLARITY_LOW`), bảo đảm mỗi nhánh màu có điện trở hạn dòng phù hợp (`220–330 Ω`) và **không nối LED RGB công suất trực tiếp vào chân GPIO** nếu dòng vượt khả năng chịu tải của chân (phải qua transistor/driver). Quy đổi tuyến tính từ thang màu `0..255` sang `0..1000`: `CCR = (Color × 1000) / 255` (ví dụ `255 → 1000`, `128 → 502`, `0 → 0`; thực hành tạo 6 màu cơ bản Đỏ, Xanh lá, Xanh dương, Vàng, Tím, Trắng và hiệu ứng chuyển vòng Đỏ → Xanh lá → Xanh dương).
 
 ```c
-/**
- * @brief  Nạp giá trị màu RGB (0 - 255)
- * @note   TIM2: ARR = 999. Giá trị 255 đổi sang CCR = 1000 (duty 100%).
- */
 void Set_RGB_Color(uint8_t red, uint8_t green, uint8_t blue) {
-    uint32_t pulse_r = ((uint32_t)red   * 1000U) / 255U;
-    uint32_t pulse_g = ((uint32_t)green * 1000U) / 255U;
-    uint32_t pulse_b = ((uint32_t)blue  * 1000U) / 255U;
-
-    __HAL_TIM_SET_COMPARE(&htim2, TIM_CHANNEL_2, pulse_r); // Red   (PA1)
-    __HAL_TIM_SET_COMPARE(&htim2, TIM_CHANNEL_3, pulse_g); // Green (PA2)
-    __HAL_TIM_SET_COMPARE(&htim2, TIM_CHANNEL_4, pulse_b); // Blue  (PA3)
+    __HAL_TIM_SET_COMPARE(&htim2, TIM_CHANNEL_2, ((uint32_t)red   * 1000U) / 255U);
+    __HAL_TIM_SET_COMPARE(&htim2, TIM_CHANNEL_3, ((uint32_t)green * 1000U) / 255U);
+    __HAL_TIM_SET_COMPARE(&htim2, TIM_CHANNEL_4, ((uint32_t)blue  * 1000U) / 255U);
 }
 ```
 
-**Kết quả quan sát:**
-LED RGB đổi màu theo giá trị truyền vào. Với $(255, 0, 0)$ LED sáng đỏ, $(255, 255, 0)$ sáng vàng, $(255, 255, 255)$ sáng trắng. Mỗi kênh có 1000 bước nên độ mịn cao hơn 256 mức đầu vào.
+### 8.6.4 Điều khiển góc quay Servo SG90 *(Bắt buộc)*
 
----
+Trong **Lab 08A**, ta chọn **`PC7` (`TIM3_CH2`, `AF2`)** làm phương án chính (`PSC = 83`, `ARR = 19 999` → `f_CNT = 1 MHz`, `T_PWM = 20 ms / 50 Hz`, nên `1 đơn vị CCR = 1 µs`). Hình 8.9 (trái) minh họa 3 độ rộng xung tham chiếu (`1,0 ms`, `1,5 ms`, `2,0 ms`). Vì dải xung thực tế có thể thay đổi giữa các servo (một số SG90 chạy `500–2 500 µs`), nên thiết kế hàm cấp thấp **`Servo_SetPulseUs()`** có chốt giới hạn để dễ hiệu chỉnh trước khi ánh xạ tuyến tính sang góc:
 
-### 8.6.4 Điều khiển góc quay Servo SG90
+<div align="center">
 
-Servo RC (SG90, MG996R) quay đến một góc xác định theo độ rộng xung điều khiển:
-- **Chu kỳ tín hiệu:** $T = 20\text{ ms}$ (tần số $50\text{ Hz}$).
-- **Độ rộng xung mức cao ($T_{\text{on}}$):**
-  - $1{,}0\text{ ms}$ ($1000\ \mu\text{s}$): góc $0^\circ$.
-  - $1{,}5\text{ ms}$ ($1500\ \mu\text{s}$): góc $90^\circ$ (vị trí giữa).
-  - $2{,}0\text{ ms}$ ($2000\ \mu\text{s}$): góc $180^\circ$.
+![Xung điều khiển Servo SG90 chu kỳ 20 ms và sơ đồ tách nguồn công suất điều khiển động cơ DC qua cầu H](assets/ch08/fig_08_servo_and_hbridge_apps.png)
 
-```
-Xung điều khiển Servo (T = 20 ms / 50 Hz):
-   ┌──────┐
-   │ 1 ms │
-───┘      └─────────────────────────────────  Góc 0 độ
-   ┌────────────┐
-   │   1.5 ms   │
-───┘            └───────────────────────────  Góc 90 độ
-   ┌──────────────────┐
-   │       2 ms       │
-───┘                  └─────────────────────  Góc 180 độ
-```
+*Hình 8.9 – Tín hiệu điều khiển Servo SG90 chu kỳ `20 ms` (`50 Hz`, trái) và sơ đồ điều khiển động cơ DC qua mạch cầu H tách biệt tầng logic `3,3 V` với nguồn công suất ngoài nhưng nối chung GND (phải).*
 
-> [!NOTE] **Lưu ý dải xung của Servo:**
-> Khoảng độ rộng xung ứng với góc quay khác nhau giữa các hãng. Một số servo SG90 dùng $0{,}5\text{ ms}$ đến $2{,}5\text{ ms}$ cho $0^\circ$ đến $180^\circ$. Nên kiểm tra servo thực tế và hiệu chỉnh hai hằng số `SERVO_MIN_US`, `SERVO_MAX_US` trong mã.
-
-#### Chọn chân trên kit F4VE
-PA6 và PA7 nối LED D1, D3 nên không dùng cho servo. Hai phương án chân tự do:
-
-| Phương án | Chân | Timer, kênh | AF | Có cần bit MOE | Dùng ở |
-|:---:|:---|:---|:---:|:---:|:---|
-| **A** | PC7 (J3, chân 38) | TIM3_CH2 | AF2 | Không | Lab 08A |
-| **B** | PA8 (J3, chân 35) | TIM1_CH1 | AF1 | Có (HAL tự bật) | Minh họa Timer nâng cao |
-
-#### Tham số Timer
-Mục tiêu: mỗi tick $= 1\ \mu\text{s}$ và $ARR = 19.999$ để chu kỳ $= 20.000\ \mu\text{s}$. Khi đó giá trị CCR bằng độ rộng xung tính bằng $\mu\text{s}$.
-
-| Tham số | Phương án A: TIM3 (APB1, $84\text{ MHz}$) | Phương án B: TIM1 (APB2, $168\text{ MHz}$) |
-|:---|:---:|:---:|
-| $PSC$ | $83$ | $167$ |
-| $ARR$ | $19.999$ | $19.999$ |
-| $CCR = 1000$ | $0^\circ$ | $0^\circ$ |
-| $CCR = 1500$ | $90^\circ$ | $90^\circ$ |
-| $CCR = 2000$ | $180^\circ$ | $180^\circ$ |
-
-> [!WARNING] **Lưu ý phần cứng:**
-> 1. **Nguồn cho Servo:** SG90 khi quay hoặc bị kẹt có thể tiêu thụ dòng từ vài trăm mA đến khoảng $1\text{ A}$. Cấp nguồn $5\text{ V}$ ngoài riêng cho servo, không lấy từ chân $3.3\text{ V}$ của kit. Trên kit F4VE, các chân 5V ở header nối trực tiếp với chân 5 V của cổng USB và không có mạch bảo vệ. Không nối nguồn ngoài vào các chân 5V của kit khi kit đang cấp nguồn bằng USB.
-> 2. **Nối chung GND:** Nối GND của nguồn ngoài với GND của kit để có chung mức tham chiếu.
-> 3. **Phương án B (TIM1):** Khi lập trình bằng thanh ghi phải đặt `TIM1->BDTR |= TIM_BDTR_MOE;`. Khi dùng HAL, `HAL_TIM_PWM_Start()` đã bật MOE.
-
-**Ví dụ thực tế 8.4: Điều khiển servo từ $0^\circ$ đến $180^\circ$ (phương án A: TIM3_CH2, PC7):**
+</div>
 
 ```c
-#define SERVO_MIN_US   1000U // Độ rộng xung ứng với 0 độ (us)
-#define SERVO_MAX_US   2000U // Độ rộng xung ứng với 180 độ (us)
+#define SERVO_MIN_US  1000U   /* Hiệu chỉnh theo từng servo thực tế (không ép quá giới hạn cơ khí) */
+#define SERVO_MAX_US  2000U
 
-/* Khởi động TIM3 kênh 2 phát PWM 50 Hz (PSC = 83, ARR = 19999) */
-HAL_TIM_PWM_Start(&htim3, TIM_CHANNEL_2);
-
-/**
- * @brief  Đặt góc quay Servo (0 đến 180 độ)
- */
-void Servo_SetAngle(uint8_t angle) {
-    if (angle > 180U) angle = 180U;
-
-    /* Nội suy tuyến tính theo độ rộng xung */
-    uint32_t pulse_us = SERVO_MIN_US + ((uint32_t)angle * (SERVO_MAX_US - SERVO_MIN_US)) / 180U;
-
+void Servo_SetPulseUs(uint16_t pulse_us) {
+    if (pulse_us < SERVO_MIN_US) { pulse_us = SERVO_MIN_US; }
+    if (pulse_us > SERVO_MAX_US) { pulse_us = SERVO_MAX_US; }
     __HAL_TIM_SET_COMPARE(&htim3, TIM_CHANNEL_2, pulse_us);
 }
-```
 
-Với phương án B, thay `htim3` bằng `htim1`, kênh `TIM_CHANNEL_1`, đặt $PSC = 167$ và cấu hình PA8 ở `GPIO_AF1_TIM1`.
-
-**Kết quả quan sát:**
-Cần servo quay đến góc truyền vào hàm `Servo_SetAngle()`. Trên Oscilloscope, chu kỳ xung ổn định $20\text{ ms}$ ($50\text{ Hz}$), độ rộng xung mức cao thay đổi từ $1{,}0\text{ ms}$ đến $2{,}0\text{ ms}$.
-
----
-
-### 8.6.5 Điều tốc và đảo chiều động cơ DC qua cầu H
-
-PWM điều chỉnh điện áp trung bình đặt lên cuộn dây động cơ, từ đó điều chỉnh tốc độ quay:
-$$V_{\text{motor}} = V_{\text{nguồn}} \times \text{Duty Cycle}$$
-
-Mạch cầu H (như L298N hay L9110S) sử dụng 2 chân logic chọn chiều (`IN1`, `IN2`) và 1 chân băm xung điều tốc (`ENA`):
-- **Quay thuận:** `IN1 = HIGH`, `IN2 = LOW`, `ENA = PWM` (Duty biến thiên $0 - 100\%$).
-- **Quay nghịch:** `IN1 = LOW`, `IN2 = HIGH`, `ENA = PWM`.
-- **Hãm phanh:** `IN1 = HIGH`, `IN2 = HIGH` (hoặc `LOW`/`LOW`), `ENA = HIGH`.
-- **Thả trôi (Dừng):** `ENA = 0` (Duty = $0\%$).
-
-#### Sơ đồ nối chân trên kit F4VE
-- Chân PWM điều tốc (ENA): PA8 (`TIM1_CH1`, AF1, header J3).
-- Chân chọn chiều: PC0 nối IN1 và PC1 nối IN2 (header J2).
-- Các chân này không nối thiết bị nào trên kit. Không dùng PE9, PD0, PD1 vì chúng là chân dữ liệu FSMC của màn hình TFT.
-
-**Tham số Timer:** TIM1 ($168\text{ MHz}$), $PSC = 7$, $ARR = 999$ cho:
-$$f_{\text{PWM}} = \frac{168.000.000}{8 \times 1000} = 21\text{ kHz}$$
-Với module cầu H chuyển mạch chậm (ví dụ L298N) có thể tăng $PSC$ để dùng tần số thấp hơn.
-
-> [!CAUTION] **Lưu ý an toàn phần cứng và nguồn công suất động cơ:**
-> 1. **Nguồn động cơ riêng:** Động cơ DC tiêu thụ dòng lớn ($0{,}5\text{ A}$ đến $2\text{ A}$) và sinh sức điện động ngược (Back-EMF). Cấp nguồn ngoài riêng ($5\text{ V}$ đến $12\text{ V}$) cho module cầu H, không lấy từ kit STM32.
-> 2. **Nối chung GND:** Bắt buộc phải nối chân GND của bộ nguồn ngoài và GND của module cầu H về chân GND của kit STM32. Nếu thiếu đường GND chung, tín hiệu logic PWM và tín hiệu điều khiển chiều sẽ không có điện thế tham chiếu 0V, khiến mạch cầu H nhận sai hoặc hoạt động chập chờn.
-
-**Ví dụ thực tế 8.5: Điều tốc và đảo chiều động cơ DC qua cầu H:**
-
-```c
-/**
- * @brief  Điều khiển động cơ DC qua cầu H L298N
- * @param  direction: 1 (Thuận), 2 (Nghịch), 0 (Dừng)
- * @param  speed_percent: Tốc độ từ 0 đến 100%
- */
-void Motor_SetSpeed(uint8_t direction, uint8_t speed_percent) {
-    if (speed_percent > 100) speed_percent = 100;
-
-    /* Quy đổi % sang dải Compare: TIM1 với ARR = 999 (ARR + 1 = 1000) */
-    uint32_t pulse = ((uint32_t)speed_percent * 1000U) / 100U; // 100% -> CCR = 1000: duty 100%
-
-    if (direction == 1) { // Quay thuận
-        HAL_GPIO_WritePin(GPIOC, GPIO_PIN_0, GPIO_PIN_SET);   // IN1 = 1
-        HAL_GPIO_WritePin(GPIOC, GPIO_PIN_1, GPIO_PIN_RESET); // IN2 = 0
-    } else if (direction == 2) { // Quay nghịch
-        HAL_GPIO_WritePin(GPIOC, GPIO_PIN_0, GPIO_PIN_RESET); // IN1 = 0
-        HAL_GPIO_WritePin(GPIOC, GPIO_PIN_1, GPIO_PIN_SET);   // IN2 = 1
-    } else { // Dừng quay
-        HAL_GPIO_WritePin(GPIOC, GPIO_PIN_0, GPIO_PIN_RESET);
-        HAL_GPIO_WritePin(GPIOC, GPIO_PIN_1, GPIO_PIN_RESET);
-        pulse = 0;
-    }
-
-    /* PWM điều tốc tại chân ENA (PA8 - TIM1_CH1) */
-    __HAL_TIM_SET_COMPARE(&htim1, TIM_CHANNEL_1, pulse);
+/* Ánh xạ tuyến tính giả định 0..180 độ -> SERVO_MIN_US..SERVO_MAX_US */
+void Servo_SetAngle(uint8_t angle) {
+    if (angle > 180U) { angle = 180U; }
+    uint16_t pulse_us = (uint16_t)(SERVO_MIN_US +
+                        ((uint32_t)angle * (SERVO_MAX_US - SERVO_MIN_US)) / 180U);
+    Servo_SetPulseUs(pulse_us);
 }
 ```
 
-**Kết quả quan sát:**
-Động cơ khởi động êm, tốc độ tăng giảm theo `speed_percent`. Khi đổi chiều giữa 1 và 2, hai chân PC0, PC1 đổi trạng thái và động cơ đảo chiều quay. Nên giảm tốc về 0 trước khi đổi chiều để tránh dòng đỉnh lớn.
+> [!WARNING] **An toàn nguồn điện cho Servo:**
+> Cấp nguồn `5 V` ngoài có khả năng đáp ứng dòng đỉnh khởi động riêng cho Servo (không lấy từ chân `3,3 V` của STM32) và **bắt buộc nối chung GND** với Kit F4VE (kiểm tra đúng sơ đồ mạch cấp `5 V` của phiên bản Kit F4VE đang dùng trước khi đấu nối song song nguồn ngoài với cổng USB).
 
----
+### 8.6.5 Điều tốc và đảo chiều động cơ DC qua cầu H *(Mở rộng)*
 
-### 8.6.6 Điều khiển còi buzzer phát nốt nhạc
+Trong mô hình lý tưởng, điện áp trung bình đặt lên động cơ có thể xấp xỉ bằng `V_tb ≈ V_nguồn × Duty Cycle`. Tuy nhiên, **tốc độ quay thực tế không tỷ lệ tuyến tính tuyệt đối với Duty** vì còn phụ thuộc sụt áp trên mạch cầu H, điện trở cuộn dây, sức điện động phản kháng (Back-EMF), tải cơ học, chế độ phanh/thả trôi và tần số PWM.
 
-Với còi thụ động (Passive Buzzer), tần số PWM quyết định cao độ nốt nhạc, còn duty cố định:
-- **Phân biệt Active Buzzer và Passive Buzzer:**
-  - *Active Buzzer (còi chủ động):* Có sẵn mạch dao động bên trong. Cấp điện áp DC là còi kêu ở một tần số cố định. Không đổi được nốt nhạc bằng PWM.
-  - *Passive Buzzer (còi thụ động):* Không có mạch dao động. Phải đưa xung sóng vuông vào thì màng loa mới rung và phát âm.
-- **Tần số PWM ($f_{\text{PWM}}$):** Quyết định **Cao độ nốt nhạc** (Pitch).
-- **Hệ số đầy (Duty Cycle):** Cố định $50\%$ để tạo sóng vuông đối xứng.
-
-#### Kết nối chân trên kit F4VE
-- Dùng chân PB9 (`TIM4_CH4`, AF2, header J3) nối vào chân tín hiệu của module Passive Buzzer. Không dùng PB8 vì PB8 nối chân IRQ của header nRF24L01.
-- Cấp nguồn $3.3\text{ V} / 5\text{ V}$ cho module và nối chung chân GND với kit STM32.
-
-**Ví dụ cao độ nốt nhạc tiêu chuẩn:** Nốt La chuẩn $A4 = 440\text{ Hz}$, nốt Đô $C5 = 523\text{ Hz}$, nốt Rê $D5 = 587\text{ Hz}$, nốt Mi $E5 = 659\text{ Hz}$.
-
-Để thay đổi tần số (cao độ) nốt nhạc, chương trình cập nhật giá trị thanh ghi tự nạp `TIMx_ARR`:
-$$ARR = \frac{f_{\text{CNT}}}{f_{\text{tone}}} - 1 = \frac{1.000.000\text{ Hz}}{f_{\text{tone}}} - 1$$
-
-**Ví dụ thực tế 8.6: Phát nốt nhạc trên Passive Buzzer (TIM4_CH4, PB9):**
+Sơ đồ nối tách nguồn logic (`3,3 V`: `PA8 / TIM1_CH1` điều tốc `ENA`, `PC0 / PC1` chọn chiều `IN1 / IN2`) với nguồn công suất ngoài được trình bày trên Hình 8.9 (phải). **Lưu ý bắt buộc:** bảng trạng thái `IN1`/`IN2`/`ENA` (Quay thuận, Quay nghịch, Phanh hãm, Thả trôi) và dòng chịu tải phụ thuộc vào **datasheet của từng IC cầu H cụ thể** (như `L298N` hay `L9110S`) và từng loại động cơ. Quy trình đổi chiều an toàn gồm 4 bước: **(1) giảm Duty về `0` → (2) chờ động cơ giảm tốc theo quán tính tải → (3) đổi chân chiều theo datasheet → (4) tăng Duty trở lại**.
 
 ```c
-/**
- * @brief  Phát một tần số âm thanh trên Passive Buzzer
- * @param  freq_hz: Tần số nốt nhạc (Hz), truyền 0 để tắt âm
- * @note   TIM4: PSC = 83 (đếm 1 MHz)
- */
+typedef enum { MOTOR_DIR_FWD = 0, MOTOR_DIR_REV } MotorDir_t;
+
+void Motor_SetDuty(uint8_t duty_percent) {
+    uint32_t arr = __HAL_TIM_GET_AUTORELOAD(&htim1);
+    __HAL_TIM_SET_COMPARE(&htim1, TIM_CHANNEL_1, PWM_DutyToCCR(arr, duty_percent));
+}
+
+void Motor_StopCoast(void) {                       /* Dừng thả trôi (theo bảng trạng thái L298N) */
+    Motor_SetDuty(0U);
+    HAL_GPIO_WritePin(GPIOC, GPIO_PIN_0 | GPIO_PIN_1, GPIO_PIN_RESET);
+}
+
+void Motor_SetDirection(MotorDir_t dir) {          /* Chỉ gọi khi đã dừng hoặc giảm tốc an toàn */
+    if (dir == MOTOR_DIR_FWD) {
+        HAL_GPIO_WritePin(GPIOC, GPIO_PIN_0, GPIO_PIN_SET);
+        HAL_GPIO_WritePin(GPIOC, GPIO_PIN_1, GPIO_PIN_RESET);
+    } else {
+        HAL_GPIO_WritePin(GPIOC, GPIO_PIN_0, GPIO_PIN_RESET);
+        HAL_GPIO_WritePin(GPIOC, GPIO_PIN_1, GPIO_PIN_SET);
+    }
+}
+```
+
+### 8.6.6 Điều khiển Passive Buzzer phát nốt nhạc *(Mở rộng)*
+
+Khác với Active Buzzer (tự dao động cố định khi cấp DC), **Passive Buzzer** cần sóng vuông PWM (`Duty = 50%`) trong đó **tần số PWM quyết định cao độ nốt nhạc** (`A4 = 440 Hz`, `C5 = 523 Hz`, `D5 = 587 Hz`, `E5 = 659 Hz`). Dùng `TIM4_CH4` trên `PB9` (`AF2`, `PSC = 83` → `f_CNT = 1 MHz`). Phiên bản dưới đây làm tròn số bước, **kiểm tra giới hạn 16-bit tránh tràn số** khi `freq_hz` quá cao hoặc quá thấp:
+
+```c
+#define TIM4_COUNTER_HZ  1000000U
+#define TIM4_MAX_ARR     65535U
+
+/* Giả định TIM4 đã khởi tạo PWM Mode 1, Active High, f_CNT = 1 MHz */
 void Buzzer_PlayTone(uint32_t freq_hz) {
-    if (freq_hz == 0) {
-        __HAL_TIM_SET_COMPARE(&htim4, TIM_CHANNEL_4, 0); // Duty 0%: tắt âm
+    if (freq_hz == 0U) {
+        __HAL_TIM_SET_COMPARE(&htim4, TIM_CHANNEL_4, 0U);  /* Tắt mức tích cực */
         return;
     }
 
-    uint32_t arr_val = (1000000U / freq_hz) - 1U;
+    uint32_t period_ticks = (TIM4_COUNTER_HZ + (freq_hz / 2U)) / freq_hz;
+    if ((period_ticks < 2U) || (period_ticks > (TIM4_MAX_ARR + 1U))) {
+        return;                                            /* Bỏ qua tần số ngoài dải 16-bit */
+    }
 
-    __HAL_TIM_SET_AUTORELOAD(&htim4, arr_val);
-    __HAL_TIM_SET_COMPARE(&htim4, TIM_CHANNEL_4, arr_val / 2U); // Duty 50%
-    __HAL_TIM_SET_COUNTER(&htim4, 0); // Tránh trường hợp CNT lớn hơn ARR mới
+    uint32_t arr_value = period_ticks - 1U;
+    uint32_t ccr_value = period_ticks / 2U;                /* Duty ≈ 50% */
+
+    __HAL_TIM_SET_COMPARE(&htim4, TIM_CHANNEL_4, ccr_value);
+    __HAL_TIM_SET_AUTORELOAD(&htim4, arr_value);
+    __HAL_TIM_SET_COUNTER(&htim4, 0U);
 }
 ```
 
-**Kết quả quan sát:**
-Còi phát âm với cao độ thay đổi theo tần số truyền vào. Khi truyền `freq_hz = 0`, duty bằng $0\%$ và còi im lặng.
+**Tính sai số cao độ (ví dụ nốt `E5 = 659 Hz` ở `f_CNT = 1 MHz`):** `period_ticks = round(1 000 000 / 659) = 1 517` → `ARR = 1 516` → tần số thực `f_actual = 1 000 000 / 1 517 ≈ 659,19 Hz` → sai số `|659,19 − 659| / 659 × 100% ≈ 0,03%`. *(Lưu ý: Khi bật Preload cho `ARR`/`CCR`, cần đồng bộ cập nhật theo `UEV` và kiểm chứng chuyển nốt không sinh xung méo bằng Oscilloscope.)*
 
 ---
 
-## 8.7 Bài thực hành
+## 8.7 Hệ thống bài thực hành PWM (`Lab 08A – 08E`)
 
-> [!NOTE]
-> Xem [Lab 08A: Phát xung PWM điều khiển LED và servo SG90](../Thuc_Hanh/Lab_08A_Phat_Xung_PWM_Dieu_Khien_LED_Va_Servo_SG90.md) để thực hành PWM điều khiển độ sáng LED D1 và góc quay servo SG90 (xung $50\text{ Hz}$).
+Để đánh giá trọn vẹn từ hiểu thanh ghi đến đo kiểm sóng thực tế, nội dung thực hành được phân cấp theo 5 mô-đun cốt lõi (Bảng 8.18; có thể gộp `08A–08C` trong phòng máy và triển khai chi tiết tại **Lab 08A**):
+
+| Mô-đun Lab | Nội dung thực hành | Phương pháp | Sản phẩm kiểm chứng bắt buộc |
+| :-: | :--- | :-: | :--- |
+| **Lab 08A** | PWM `1 kHz` điều khiển LED D1 (`PA6`) với 5 mức `CCR` (`0, 250, 500, 750, 1000`) | HAL | Bảng tính `PSC/ARR/CCR`, ảnh sóng Oscilloscope ở ≥ 3 mức Duty, giải thích cực tính Sink |
+| **Lab 08B** | Tự viết cấu hình PWM `TIM3_CH1` (`PA6`) bằng thanh ghi (lập Bảng 8.19 trước khi viết mã) | **Bare-metal / CMSIS** | Mã thanh ghi không sao chép mù, đổi Duty lúc chạy không dừng Timer |
+| **Lab 08C** | PWM nhiều kênh trên `TIM3` (`D1 = 25%`, `D3 = 75%`) | HAL | Giải thích vì sao cùng tần số nhưng khác Duty; đề xuất cách tạo 2 tần số khác nhau |
+| **Lab 08D** | Điều khiển Servo SG90 (`PC7`, `50 Hz`) bằng 3 nút nhấn trên Kit F4VE | HAL | Nguồn 5 V riêng + GND chung, hiệu chỉnh dải xung an toàn thực tế |
+| **Lab 08E** | Đo kiểm PWM trên **Oscilloscope / Logic Analyzer** (`PSC=83, ARR=999, CCR=250`) | Debugger + Thiết bị đo | Đo `T`, `f`, `T_active`, `HIGH`/`LOW` và phân biệt `CCxP = 0` vs `CCxP = 1` (Hình 8.8) |
+
+*Bảng 8.18 – Hệ thống 5 mô-đun thực hành cốt lõi Chương 8 (`Lab 08A–08E`; động cơ DC & Buzzer là mô-đun mở rộng).*
+
+**Bảng chuẩn bị thanh ghi bắt buộc trước khi lập trình Lab 08B (Bare-metal `TIM3_CH1`, `PA6`):**
+
+| Thanh ghi | Bit / Giá trị cấu hình | Mục đích |
+| :--- | :--- | :--- |
+| `RCC->AHB1ENR` / `APB1ENR` | `GPIOAEN = 1`, `TIM3EN = 1` | Cấp xung nhịp cho `GPIOA` và `TIM3` |
+| `GPIOA->MODER` / `AFR[0]` | `PA6 = 10b`, `AF2` (`0010b`) | Kết nối `PA6` sang `TIM3_CH1` |
+| `TIM3->PSC` / `TIM3->ARR` | `83` / `999` | Tạo nhịp `1 MHz`, chu kỳ PWM `1 ms` (`1 kHz`) |
+| `TIM3->CCMR1` | `CC1S = 00b`, `OC1M = 110b`, `OC1PE = 1` | Output, PWM Mode 1, bật đệm Preload `CCR1` |
+| `TIM3->CCER` | `CC1E = 1`, `CC1P = 1` | Bật ngõ ra Kênh 1, cực tính Active-Low cho LED D1 |
+| `TIM3->CCR1` / `TIM3->CR1` | `500` / `ARPE = 1`, `CEN = 1` | Duty `50%`, bật Preload `ARR`, phát `UG` → xóa `UIF` → chạy |
+
+*Bảng 8.19 – Bảng lập kế hoạch thanh ghi trước khi viết mã Bare-metal trong Lab 08B.*
+
+> [!NOTE] **Tài liệu Lab tiêu chuẩn:**
+> Xem **[Lab 08A: Phát xung PWM điều khiển LED và Servo SG90](../Thuc_Hanh/Lab_08A_Phat_Xung_PWM_Dieu_Khien_LED_Va_Servo_SG90.md)** để thực hành trọn bộ quy trình thiết kế PWM `1 kHz` và `50 Hz` trên Kit F4VE và đo kiểm trên Oscilloscope.
 
 ---
 
 ## 8.8 Tổng kết và lỗi thường gặp
 
-### 8.8.1 Tóm tắt chương
+### 8.8.1 Tóm tắt kiến thức cốt lõi
 
-1. **Công thức PWM căn cạnh:**
-   - Tần số: $f_{\text{PWM}} = \dfrac{F_{\text{TIMCLK}}}{(PSC + 1)(ARR + 1)}$.
-   - Hệ số đầy: $\text{Duty} = \dfrac{CCR}{ARR + 1} \times 100\%$. Duty đạt $100\%$ khi $CCR \ge ARR + 1$.
-2. **Xung nhịp Timer:** Timer trên APB1 nhận $84\text{ MHz}$, Timer trên APB2 nhận $168\text{ MHz}$ (khi hệ số chia bus khác 1 nhờ mạch nhân đôi tần số Timer Clock Doubler).
-3. **PWM Mode và cực tính:** Mode 1: $\text{CNT} < \text{CCR}$ tích cực. Cực tính `CCxP` chọn mức tích cực. LED sink (D1, D3) dùng `CCxP = 1` để CCR lớn thì LED sáng hơn.
-4. **Preload:** Bật `OCxPE` và `ARPE`; ghi bit `UG` trước khi chạy để nạp thanh ghi Shadow, chống hiện tượng xung gai méo dạng (glitch).
-5. **PWM căn giữa:** $f_{\text{PWM}} = \dfrac{F_{\text{TIMCLK}}}{(PSC + 1) \times 2 \times ARR}$, $\text{duty} = \dfrac{CCR}{ARR}$.
-6. **Bit MOE:** TIM1, TIM8 cần `MOE = 1` trong thanh ghi `BDTR`. Hàm `HAL_TIM_PWM_Start()` tự bật MOE.
-7. **Độc lập kênh:** Các kênh cùng Timer dùng chung ARR nên cùng tần số, chỉ khác duty. Muốn hai tần số khác nhau phải dùng hai Timer.
-8. **Chọn chân trên kit F4VE:** Ưu tiên LED D1 (PA6), D3 (PA7), nút WK_UP (PA0), K0 (PE4), K1 (PE3) có sẵn; tránh chân đã nối Flash (PB0), TFT (FSMC, PB1), thẻ SD, nRF24L01.
+1. **Khối CCU có 3 chức năng** (Input Capture, Output Compare, PWM Generation); `One-Pulse Mode` là chế độ cấp Timer (`CR1.OPM`), không phải chế độ thứ tư của CCU.
+2. **Công thức PWM căn cạnh (đếm lên):** `f_PWM = TIMCLK / ((PSC + 1)(ARR + 1))`, `D = CCR / (ARR + 1) × 100%`. Muốn đạt `100%` bằng `CCR = ARR + 1`, giá trị `ARR + 1` phải biểu diễn được trong độ rộng thanh ghi `CCR` (tránh `ARR = 65 535` trên Timer 16-bit).
+3. **Xung nhịp `TIMCLK`:** Ở cấu hình chuẩn của giáo trình (`HCLK = 168 MHz`), APB1 Timers nhận `84 MHz` và APB2 Timers nhận `168 MHz` — luôn kiểm tra `RCC->CFGR` theo cấu hình thực tế của dự án.
+4. **Tách bạch Mode và Cực tính:** `OCxM` chọn khi nào ở mức tích cực (`PWM1`: `CNT < CCR`), `CCxP` chọn mức tích cực là `3,3 V` (`0`) hay `0 V` (`1`). Với LED Sink (`PA6`, `PA7`), chọn `PWM1 + CCxP = 1` để `CCR` lớn thì LED sáng hơn.
+5. **Preload chống xung méo:** Bật `OCxPE` và `ARPE`; ở Bare-metal luôn phát `EGR.UG`, xóa `SR.UIF` rồi đặt `CNT = 0` trước khi bật `CEN`.
+6. **PWM căn giữa:** Hỗ trợ trên `TIM1`, `TIM8`, `TIM2–TIM5`; với `ARR > 0`, `f_PWM = TIMCLK / (2 · ARR · (PSC + 1))`, `D_cơ bản = CCR / ARR`.
+7. **Advanced Timer (`TIM1`, `TIM8`):** Cần kiểm tra `MOE` trong `TIMx_BDTR` và trạng thái bảo vệ `Break`.
+8. **Dùng chung Timer:** Các kênh trên cùng một Timer dùng chung `PSC` và `ARR` nên luôn **cùng tần số**, chỉ khác **Duty Cycle**.
+9. **Ưu thế PWM phần cứng:** Timer tự tạo từng cạnh xung bằng phần cứng, giảm jitter so với tạo xung bằng vòng lặp phần mềm; CPU chỉ tham gia khi khởi tạo hoặc cập nhật `CCR`/`ARR`.
 
-### 8.8.2 Lỗi thường gặp
-
-*Bảng 8.8 – Các lỗi thường gặp khi lập trình PWM và cách khắc phục.*
+### 8.8.2 Bảng tổng hợp 10 lỗi thường gặp và cách khắc phục
 
 | Hiện tượng | Nguyên nhân | Cách khắc phục |
-|:---|:---|:---|
-| **Không có xung trên chân PWM** | Chưa gọi `HAL_TIM_PWM_Start()`; chưa cấp clock; sai mã AF; TIM1/TIM8 bị Break hoặc chưa bật MOE. | Kiểm tra `MspInit`, mã AF (ví dụ PA6 là AF2 cho TIM3), tín hiệu BKIN và bật MOE (`TIM1->BDTR \|= TIM_BDTR_MOE;`). |
-| **Tần số đo được lệch gấp đôi** | Dùng $42\text{ MHz}$ thay cho $84\text{ MHz}$ khi tính PSC, ARR. | Dùng $F_ {\text{TIMCLK}} = 84\text{ MHz}$ (APB1) hoặc $168\text{ MHz}$ (APB2) do mạch Timer Clock Doubler. |
-| **Xung méo khi đổi duty** | `OCxPE = 0`, giá trị CCR mới có hiệu lực ngay giữa chu kỳ khi CNT đã vượt quá CCR mới. | Bật `OCxPE` (HAL bật sẵn trong `ConfigChannel`). |
-| **Duty không đạt $100\%$** | Giới hạn CCR tối đa bằng ARR. | Cho phép $CCR = ARR + 1$. |
-| **Servo rung hoặc nóng** | Chu kỳ khác $20\text{ ms}$; độ rộng xung ngoài khoảng của servo; nguồn $5\text{ V}$ sụt áp. | Đặt $f = 50\text{ Hz}$, giới hạn độ rộng xung ($1000 - 2000\ \mu\text{s}$), dùng nguồn riêng, nối chung GND. |
-| **LED sáng mạnh khi duty $0\%$, tắt khi duty $100\%$** | Quên cực tính của LED sink trên kit F4VE. | Đặt `OCPolarity = TIM_OCPOLARITY_LOW`, hoặc đổi duty thành $ARR + 1 - CCR$. |
-| **Động cơ phát tiếng rít** | $f_ {\text{PWM}}$ nằm trong dải nghe được của tai người ($20\text{ Hz} - 20\text{ kHz}$). | Dùng $f_ {\text{PWM}} \ge 20\text{ kHz}$ nếu mạch cầu H cho phép. |
-| **Chân PWM tác động đến thiết bị khác trên kit** | Dùng chân đã nối Flash, TFT, SD, nRF24L01. | Chọn chân theo Bảng 8.7 (tránh PB0, PB8, các chân FSMC). |
+| :--- | :--- | :--- |
+| **Không có xung PWM trên chân** | Chưa bật clock, sai `MODER`/`AFR`, chưa bật `CCxE`/`CEN`, hoặc `TIM1`/`TIM8` chưa bật `MOE` / bị Break | Kiểm tra `MODER`, `AFR`, `CCER`, `CR1`, `BDTR` trên Debugger |
+| **Có xung nhưng LED sáng ngược hoặc không sáng** | Sai cực tính `CCxP` hoặc đấu sai chân LED Sink | Đặt `TIM_OCPOLARITY_LOW` (`CCxP = 1`) cho LED D1/D3 |
+| **Duty đo trên Oscilloscope ngược với tính toán** | Nhầm tỷ lệ mức `HIGH` với tỷ lệ mức `Active` khi dùng `CCxP = 1` | Đo thời gian mức `LOW` khi `CCxP = 1` (hoặc tính `100% − %HIGH`) |
+| **Tần số đo sai lệch gấp đôi** | Lấy `PCLK` thay vì `TIMCLK = 2 × PCLK` | Kiểm tra `RCC->CFGR` và tính lại `PSC`/`ARR` |
+| **Xung bị méo khi đổi Duty lúc chạy** | Chưa bật `OCxPE` nên `CCR` mới tác động ngay giữa chu kỳ | Bật `OCxPE = 1` (và `ARPE = 1` khi đổi `ARR`) |
+| **Đổi tần số kênh này làm kênh kia đổi theo** | Hai kênh cùng thuộc một Timer dùng chung `ARR` | Tách hai tải khác tần số sang hai Timer độc lập |
+| **Duty không đạt trọn `100%`** | Chặn `CCR <= ARR` hoặc chọn `ARR = 65 535` trên Timer 16-bit | Chọn `ARR < 65 535` và cho phép nạp `CCR = ARR + 1` |
+| **Servo rung, giật hoặc nóng** | Nguồn 5 V sụt áp, thiếu GND chung, tần số sai `50 Hz`, vượt giới hạn cơ khí | Cấp nguồn 5 V riêng, nối chung GND, hiệu chỉnh `SERVO_MIN/MAX_US` |
+| **Buzzer sai cao độ hoặc im tiếng** | Sai `ARR`/`TIMCLK`, tràn phép chia hoặc chưa đồng bộ `ARR`/`CCR`/`CNT` | Dùng hàm `Buzzer_PlayTone()` có kiểm tra biên và đo lại tần số |
+| **Động cơ DC không đảo chiều đúng** | Không khớp bảng trạng thái (Truth Table) của IC cầu H đang dùng | Tra đúng datasheet `L298N`/`L9110S` và giảm Duty về `0` trước khi đổi chiều |
+
+*Bảng 8.20 – Tổng hợp 10 lỗi kỹ thuật thường gặp khi thiết kế, lập trình và đo kiểm PWM.*
 
 ---
 
@@ -864,321 +717,108 @@ Còi phát âm với cao độ thay đổi theo tần số truyền vào. Khi tr
 
 ### A. Câu hỏi trắc nghiệm
 
-**Câu 1.** Trong PWM Mode 1, cực tính `CCxP = 0`, $ARR = 999$, $CCR = 250$. Tại thời điểm $\text{CNT} = 600$, mức logic ngõ ra trên chân vi điều khiển là:  
-A. HIGH  
-B. LOW  
-C. Hi-Z (Trở kháng cao)  
-D. Không xác định  
+**Câu 1.** Trong PWM Mode 1, `CCxP = 0`, `ARR = 999`, `CCR = 250`. Tại thời điểm `CNT = 600`, chân vật lý ở mức:  
+A. `HIGH` | B. `LOW` | C. `Hi-Z` | D. Không xác định
 
-**Câu 2.** Với cấu hình $ARR = 999$, giá trị nạp vào thanh ghi CCR nhỏ nhất để Duty Cycle đạt đúng $100\%$ (PWM Mode 1, đếm lên) là:  
-A. 999  
-B. 1000  
-C. 500  
-D. 0  
+**Câu 2.** Với `ARR = 999` (PWM Mode 1, đếm lên), giá trị `CCR` nhỏ nhất để Duty đạt đúng `100%` là:  
+A. `999` | B. `1000` | C. `500` | D. `0`
 
-**Câu 3.** Bộ định thời TIM3 (nối bus APB1, clock $84\text{ MHz}$), cấu hình $PSC = 83$, $ARR = 19999$. Tần số phát xung PWM là:  
-A. 1 kHz  
-B. 50 Hz  
-C. 100 Hz  
-D. 20 Hz  
+**Câu 3.** `TIM3` (`TIMCLK = 84 MHz`), `PSC = 83`, `ARR = 19 999`. Tần số xung PWM là:  
+A. `1 kHz` | B. `50 Hz` | C. `100 Hz` | D. `20 Hz`
 
-**Câu 4.** Chân PA6 khi dùng làm kênh phát xung `TIM3_CH1` cần chọn mã chức năng thay thế (Alternate Function) nào?  
-A. AF1  
-B. AF2  
-C. AF3  
-D. AF7  
+**Câu 4.** Chân `PA6` kết nối với `TIM3_CH1` theo mã Alternate Function nào?  
+A. `AF1` | B. `AF2` | C. `AF3` | D. `AF7`
 
-**Câu 5.** Bit `OCxPE = 1` trong thanh ghi `TIMx_CCMRx` có tác dụng kỹ thuật gì?  
-A. Giá trị CCRx mới ghi vào có hiệu lực ngay lập tức  
-B. Giá trị CCRx mới chỉ chép sang thanh ghi Shadow khi xuất hiện sự kiện cập nhật (UEV)  
-C. Cho phép sinh yêu cầu ngắt Capture/Compare  
-D. Đảo cực tính ngõ ra  
+**Câu 5.** Bit `OCxPE = 1` trong `TIMx_CCMRx` có tác dụng gì?  
+A. `CCR` mới tác động ngay lập tức | B. `CCR` mới giữ ở Preload và chỉ chuyển sang tầng hoạt động khi có `UEV` | C. Bật ngắt CC | D. Đảo cực tính
 
-**Câu 6.** Đèn LED D1 trên kit F4VE sáng khi chân PA6 ở mức thấp. Để giá trị nạp vào CCR càng lớn thì đèn LED càng sáng (PWM Mode 1), cần thiết lập:  
-A. `OCPolarity = TIM_OCPOLARITY_HIGH`  
-B. `OCPolarity = TIM_OCPOLARITY_LOW`  
-C. Tắt bit CCxE  
-D. Đặt MOE = 0  
+**Câu 6.** Để LED D1 (Active-Low trên `PA6`) sáng hơn khi `CCR1` tăng (PWM Mode 1), cần đặt:  
+A. `TIM_OCPOLARITY_HIGH` | B. `TIM_OCPOLARITY_LOW` | C. `CC1E = 0` | D. `MOE = 0`
 
-**Câu 7.** Khi sử dụng thư viện HAL, sau khi gọi `HAL_TIM_PWM_Start(&htim1, TIM_CHANNEL_1)` để xuất xung trên TIM1:  
-A. Bắt buộc phải bật bit MOE bằng tay, nếu không sẽ không có xung ra chân  
-B. Thư viện HAL đã tự động kích hoạt bit MOE cho TIM1  
-C. Chỉ cần bật MOE khi OCPolarity là LOW  
-D. Chỉ cần bật MOE khi phát xung kèm ngắt  
+**Câu 7.** Khi gọi `HAL_TIM_PWM_Start(&htim1, TIM_CHANNEL_1)` trên `TIM1` (không bị Break chặn):  
+A. Phải tự bật `MOE` bằng tay | B. Thư viện HAL tự động bật `MOE` cho `TIM1` | C. Chỉ bật `MOE` khi Active-Low | D. Chỉ bật `MOE` khi dùng ngắt
 
-**Câu 8.** Cấu hình PWM căn giữa (Center-aligned), giá trị $ARR = 1000$, tần số nhịp đếm $f_{\text{CNT}} = 1\text{ MHz}$. Tần số xung PWM ngõ ra là:  
-A. 1 kHz  
-B. 500 Hz  
-C. 2 kHz  
-D. 250 Hz  
+**Câu 8.** PWM căn giữa (`Center-aligned`), `ARR = 1 000`, `f_CNT = 1 MHz`. Tần số xung PWM là:  
+A. `1 kHz` | B. `500 Hz` | C. `2 kHz` | D. `250 Hz`
 
----
+**Câu 9.** Khi tăng giá trị `CCR1` nhưng giữ nguyên `PSC` và `ARR`, đại lượng nào thay đổi?  
+A. Tần số PWM | B. Chu kỳ PWM | C. Duty Cycle của riêng Kênh 1 | D. Tần số `TIMCLK`
+
+**Câu 10.** Hai kênh PWM trên cùng một Timer có thể phát hai tần số khác nhau chỉ bằng cách thay đổi hai giá trị `CCR` không?  
+A. Có | B. Không, vì hai kênh dùng chung `PSC` và `ARR` | C. Có nếu bật `OCxPE` | D. Có nếu chọn PWM Mode 2
+
+**Câu 11.** Khi cấu hình `PWM Mode 1` và `CCxP = 1`, trong khoảng `CNT < CCR` chân vật lý ở mức điện áp nào?  
+A. `HIGH` (`3,3 V`) | B. `LOW` (`0 V`) | C. Trôi nổi | D. Phụ thuộc `ARR`
+
+**Câu 12.** Trong chương trình phát PWM chuẩn, CPU có phải chạy lệnh đảo GPIO ở từng chu kỳ để tạo cạnh xung không?  
+A. Có, trong vòng `while (1)` | B. Có, trong `TIMx_IRQHandler()` | C. Không, mạch phần cứng Timer tự tạo cạnh xung | D. Chỉ khi dùng `TIM1`
 
 ### B. Câu hỏi lý thuyết
 
-**Câu 9.** Phân tích sự khác biệt bản chất giữa chế độ So sánh ngõ ra (Output Compare) thuần túy và chế độ Điều chế độ rộng xung (PWM Generation) trên vi điều khiển STM32F4.  
-**Câu 10.** Dùng ngoại vi TIM4 (bus APB1, $\text{SYSCLK} = 168\text{ MHz}$, APB1 Prescaler $= 4$). Hãy tính giá trị $PSC$ và $ARR$ để tạo tín hiệu PWM tần số $20\text{ kHz}$ với độ phân giải ít nhất $1000$ bước.  
-**Câu 11.** Tại thời điểm $\text{CNT} = 100$, thanh ghi $CCR = 200$. Hãy xác định mức logic ngõ ra (HIGH hay LOW) của hai cấu hình sau:  
-- Cấu hình (A): PWM Mode 1, `CCxP = 0` (Active High).  
-- Cấu hình (B): PWM Mode 2, `CCxP = 1` (Active Low).  
-**Câu 12.** Giải thích vai trò của thanh ghi đệm Preload đối với ARR và CCR. Nếu `OCxPE = 0` và thanh ghi CCR bị đổi giữa chu kỳ thì dạng sóng bị méo như thế nào?  
-**Câu 13.** Vì sao khi lập trình bằng thanh ghi Bare-metal, với TIM1 và TIM8 chỉ đặt bit `CCxE = 1` là chưa đủ để chân xuất xung? Cần thực hiện thêm thao tác gì?  
-
----
+1. **Câu 13:** Phân biệt bản chất **Output Compare** và **PWM Generation**; giải thích vì sao PWM là một chế độ của Output Compare và vì sao `One-Pulse Mode` không phải chế độ thứ tư của CCU.
+2. **Câu 14:** Giải thích sự khác biệt giữa **PWM Mode 1/2 (`OCxM`)** và **cực tính (`CCxP`)**. Tại `CNT = 100`, `CCR = 200`, xác định mức điện áp chân cho: (a) `PWM Mode 1, CCxP = 0`; (b) `PWM Mode 2, CCxP = 1`.
+3. **Câu 15:** Giải thích tác dụng của Preload cho `ARR` (`ARPE`) và `CCR` (`OCxPE`); điều gì xảy ra nếu đổi `CCR` giữa chu kỳ khi `OCxPE = 0`?
+4. **Câu 16:** Giải thích vì sao các kênh trên cùng một Timer luôn có cùng tần số PWM và vì sao PWM phần cứng ít jitter hơn tạo xung bằng vòng lặp phần mềm.
+5. **Câu 17:** Trình bày quy trình kiểm tra từng thanh ghi khi `TIM3` hoặc `TIM1` đã bật `CEN = 1` nhưng chân GPIO vẫn không xuất hiện xung PWM.
 
 ### C. Bài tập tính toán
 
-**Bài 1.** Tính giá trị $PSC$ và $ARR$ để TIM3 ($F_{\text{TIMCLK}} = 84\text{ MHz}$) xuất xung PWM tần số $1\text{ kHz}$ với độ phân giải đúng $1000$ bước ($0{,}1\%$ mỗi bước).  
-**Bài 2.** Với $ARR = 999$, cần tạo xung có hệ số đầy $\text{Duty Cycle} = 30\%$ thì giá trị nạp vào thanh ghi $CCR$ bằng bao nhiêu?  
-**Bài 3.** Đèn LED D1 trên kit F4VE mắc kiểu dòng hút (sáng khi chân ở mức thấp 0V). Muốn đèn sáng ở mức $80\%$ công suất, cần cấu hình cực tính `CCxP` và giá trị $CCR$ thế nào trong PWM Mode 1 ($ARR = 999$)?  
-**Bài 4.** Động cơ Servo SG90 điều khiển bằng TIM3 ($F_{\text{TIMCLK}} = 84\text{ MHz}$). Hãy tính $PSC$, $ARR$ và $CCR$ để servo quay đến góc $45^\circ$ (xung $1000\ \mu\text{s}$ ứng với $0^\circ$, $2000\ \mu\text{s}$ ứng với $180^\circ$).  
-**Bài 5.** Còi chíp thụ động (Passive Buzzer) phát nốt Mi ($E5 = 659\text{ Hz}$), tần số nhịp đếm $f_{\text{CNT}} = 1\text{ MHz}$. Tính giá trị $ARR$ và tần số thực tế còi phát ra.  
-**Bài 6.** Module LED RGB loại Common Cathode nối vào TIM2 ($ARR = 999$). Hãy tính giá trị $CCR$ của ba kênh Đỏ, Lục, Lam để tạo màu cam có mã $(R, G, B) = (255, 128, 0)$ theo công thức quy đổi ở mục 8.6.3.  
-**Bài 7.** Bộ định thời TIM1 ($F_{\text{TIMCLK}} = 168\text{ MHz}$) tạo xung PWM căn giữa tần số $20\text{ kHz}$, $PSC = 0$. Hãy tính $ARR$ và giá trị $CCR$ để đạt hệ số đầy $25\%$.  
-
----
+1. **Bài 1 (Thiết kế cơ bản):** Tính `PSC` và `ARR` để `TIM3` (`84 MHz`) xuất PWM `1 kHz` với độ phân giải đúng `1 000` bước (`0,1%`/bước).
+2. **Bài 2 (Đánh đổi tần số – độ phân giải):** Cho `TIM3` (`84 MHz`), yêu cầu tạo PWM **`20 kHz`** với độ phân giải **ít nhất `1 000` bước**. Tìm một cặp `PSC`, `ARR` phù hợp và tính số bước đạt được.
+3. **Bài 3 (Phân biệt thời gian `HIGH`/`LOW` theo cực tính):** Cho `TIM3` (`84 MHz`), `PSC = 83`, `ARR = 999`, `CCR = 300`, `PWM Mode 1`. Tính: `f_PWM`, `T_PWM`, `T_active`, `T_inactive`, thời gian mức `HIGH`/`LOW` khi `CCxP = 0` và khi `CCxP = 1`.
+4. **Bài 4 (LED Sink Kit F4VE):** Để LED D1 (`PA6`) sáng `80%` trong `PWM Mode 1` (`ARR = 999`), chọn `CC1P` và giá trị `CCR1` bằng bao nhiêu?
+5. **Bài 5 (Servo SG90):** Với `TIM3` (`84 MHz`), tính `PSC`, `ARR` (`50 Hz`) và `CCR` cho góc `45°` (giả định dải tuyến tính `1 000–2 000 µs` cho `0°–180°`).
+6. **Bài 6 (Buzzer & sai số tần số):** Với `f_CNT = 1 MHz`, tính `ARR`, tần số thực tế và phần trăm sai số khi phát nốt `E5 = 659 Hz`.
+7. **Bài 7 (LED RGB):** Tính `CCR` 3 kênh (`ARR = 999`) để tạo màu cam `(R, G, B) = (255, 128, 0)`.
+8. **Bài 8 (Center-aligned):** Với `TIM1` (`168 MHz`), PWM căn giữa `20 kHz`, `PSC = 0`, tính `ARR` và `CCR` cho Duty `25%`.
 
 ### D. Bài tập lập trình
 
-**Bài TK1.** Viết đoạn mã C sử dụng thư viện HAL điều khiển độ sáng LED D1 (PA6, `TIM3_CH1`) và LED D3 (PA7, `TIM3_CH2`): LED D1 sáng dần từ $0\%$ lên $100\%$ thì LED D3 đồng thời tối dần từ $100\%$ về $0\%$, sau đó lặp lại tuần hoàn.  
-**Bài TK2.** Dùng hệ thống nút nhấn của kit F4VE để điều chỉnh độ sáng đèn LED D1:  
-- Nút K1 (PE3): Tăng duty thêm $10\%$.  
-- Nút K0 (PE4): Giảm duty đi $10\%$.  
-- Nút WK_UP (PA0): Đặt duty về $50\%$.  
-Biết hai nút K0, K1 tích cực mức thấp (cấu hình `GPIO_PULLUP`), nút WK_UP tích cực mức cao (cấu hình `GPIO_PULLDOWN`). Xử lý chống rung phím (debounce) phần mềm $20\text{ ms}$.  
-**Bài TK3.** Dùng hai nút nhấn K1 (PE3) và K0 (PE4) điều khiển góc quay động cơ servo SG90 (chân PC7, `TIM3_CH2`):  
-- Nhấn K1: Tăng góc quay thêm $10^\circ$ (tối đa $180^\circ$).  
-- Nhấn K0: Giảm góc quay đi $10^\circ$ (tối thiểu $0^\circ$).  
-- Nhấn WK_UP: Đưa servo về vị trí giữa $90^\circ$.  
-**Bài TK4.** Dùng Passive Buzzer trên chân PB9 phát gam Đô trưởng gồm 8 nốt nhạc ($C5, D5, E5, F5, G5, A5, B5, C6$), thời lượng mỗi nốt $300\text{ ms}$. Mỗi lần nhấn nút K1 (PE3), hệ thống phát lại toàn bộ giai điệu một lần.  
+1. **Bài TK1 (Hai LED sáng chéo trên `TIM3`):** Điều khiển `LED D1` (`PA6`, `TIM3_CH1`) và `LED D3` (`PA7`, `TIM3_CH2`, cùng cấu hình `TIM_OCPOLARITY_LOW`) sáng chéo ngược nhau (`D1` tăng `0 → 1000`, `D3` giảm `1000 → 0`). Trả lời: khi D1 sáng cực đại thì D3 ở trạng thái nào? Hai kênh có cùng tần số không? Khi đổi `CCR1`/`CCR2`, `ARR` có đổi không?
+2. **Bài TK2 (Chỉnh độ sáng bằng 3 nút nhấn):** Nút `K1` (`PE3`) tăng Duty `10%`, `K0` (`PE4`) giảm `10%`, `WK_UP` (`PA0`) đặt `50%`. *(Mức cơ bản: đọc nút Polling + debounce `20 ms`; Mức nâng cao: dùng chống dội Non-Blocking bằng `HAL_GetTick()` và máy trạng thái nhấn/nhả không chặn CPU).*
+3. **Bài TK3 (Điều khiển Servo SG90 bằng nút nhấn):** Dùng `K1` (`+10°`), `K0` (`-10°`), `WK_UP` (`90°`) điều khiển Servo trên `PC7` (`TIM3_CH2`), áp dụng hàm `Servo_SetPulseUs()` có hiệu chỉnh giới hạn an toàn trên servo thực tế và kiểm chứng xung bằng Oscilloscope.
+4. **Bài TK4 *(Mở rộng / Tự chọn)* – Phát gam Đô trưởng trên Passive Buzzer (`PB9`):** Dùng hàm `Buzzer_PlayTone()` an toàn ở Mục 8.6.6 phát 8 nốt `C5..C6` (`300 ms`/nốt) khi nhấn `K1`, đồng thời đo lại tần số thực tế phát ra trên Oscilloscope.
 
-*(Bài toán đọc biến trở qua ADC để điều khiển servo sẽ được thực hiện chi tiết tại Chương 10 sau khi học khối ADC).*
+*(Bài toán đọc chiết áp qua ADC điều khiển độ sáng LED / góc Servo sẽ triển khai ở Chương 10 sau khi học ADC.)*
 
----
+### 8.9.1 Đáp án và hướng dẫn giải ngắn gọn
 
-### 8.9.1 Đáp án và hướng dẫn giải chi tiết
-
-#### Đáp án Phần A: Câu hỏi trắc nghiệm
-1. **B** — Trong PWM Mode 1, khi $\text{CNT} \ge \text{CCR}$ ($600 \ge 250$), ngõ ra ở mức không tích cực. Vì cực tính `CCxP = 0` (Active High) nên mức không tích cực là mức **LOW** (0V).
-2. **B** — Để đạt $100\%$ duty trong PWM Mode 1 đếm lên, ngõ ra phải duy trì mức tích cực trong toàn bộ chu kỳ, yêu cầu điều kiện $\text{CNT} < \text{CCR}$ luôn đúng với mọi $\text{CNT} \in [0, ARR]$. Do $\text{CNT}_{\max} = ARR = 999$, giá trị nhỏ nhất cần nạp là $CCR = ARR + 1 = 1000$.
-3. **B** — $f_{\text{CNT}} = 84\text{ MHz} / (83 + 1) = 1\text{ MHz}$. Tần số PWM: $f_{\text{PWM}} = 1.000.000 / (19999 + 1) = 1.000.000 / 20.000 = 50\text{ Hz}$.
-4. **B** — Theo Bảng Alternate Function Mapping trong Datasheet STM32F407, chân PA6 nối với ngoại vi `TIM3_CH1` thông qua mã **AF2**.
-5. **B** — `OCxPE = 1` kích hoạt thanh ghi bóng Shadow cho CCRx. Mọi dữ liệu mới ghi vào thanh ghi Preload chỉ được cập nhật xuống bộ so sánh phần cứng khi có sự kiện UEV, loại bỏ hoàn toàn xung gãy (glitch).
-6. **B** — Mạch LED D1 trên kit đấu kiểu Sink (Cathode nối chân chip, Anode nối 3.3V). Khi chân ở mức 0V thì LED sáng. Để CCR càng lớn thì thời gian ở mức 0V càng dài (LED càng sáng), cần định nghĩa mức 0V là mức tích cực $\rightarrow$ chọn `OCPolarity = TIM_OCPOLARITY_LOW` (`CC1P = 1`).
-7. **B** — Thư viện HAL trong hàm `HAL_TIM_PWM_Start()` đã tự động kiểm tra nếu Timer là TIM1 hoặc TIM8 (Advanced Timer) thì tự động gọi lệnh bật bit MOE trong thanh ghi `BDTR`.
-8. **B** — Chu kỳ PWM căn giữa gồm $2 \times ARR$ bước đếm: $f_{\text{PWM}} = f_{\text{CNT}} / (2 \times ARR) = 1.000.000 / (2 \times 1000) = 500\text{ Hz}$.
-
-#### Lời giải chi tiết Phần B: Câu hỏi lý thuyết
-- **Câu 9:**
-  - *Output Compare (OC):* So sánh CNT với CCR, khi khớp giá trị thì lật trạng thái chân ngõ ra (Set, Clear hoặc Toggle) một lần tại mốc thời gian đó và sinh cờ báo `CCxIF`. Dùng để định thời điểm kích hoạt hoặc tạo trễ chính xác.
-  - *PWM Generation:* Là chế độ so sánh liên tục suốt chu kỳ đếm, tạo ra chuỗi xung vuông lặp đi lặp lại tuần hoàn có chu kỳ cố định bởi ARR và thời gian tích cực điều khiển bởi CCR.
-- **Câu 10:**
-  - TIM4 nằm trên bus APB1. Vì APB1 Prescaler $= 4 > 1$, tần số cấp cho Timer được nhân đôi: $F_{\text{TIMCLK}} = 2 \times (168 / 4) = 84\text{ MHz}$.
-  - Yêu cầu độ phân giải tối thiểu 1000 bước $\rightarrow ARR + 1 \ge 1000 \rightarrow ARR \ge 999$.
-  - Công thức tần số: $f_{\text{PWM}} = \frac{F_{\text{TIMCLK}}}{(PSC + 1)(ARR + 1)} = 20.000\text{ Hz}$.
-  - Suy ra: $(PSC + 1)(ARR + 1) = \frac{84.000.000}{20.000} = 4200$.
-  - Để có độ phân giải đẹp và nguyên bước, chọn $ARR + 1 = 1050 \Rightarrow ARR = 1049$ (đạt 1050 bước $> 1000$). Khi đó: $PSC + 1 = 4200 / 1050 = 4 \Rightarrow PSC = 3$.
-- **Câu 11:**
-  - Tại $\text{CNT} = 100$, $CCR = 200 \Rightarrow \text{CNT} < \text{CCR}$.
-  - *Cấu hình A (PWM Mode 1, CCxP = 0):* $\text{CNT} < \text{CCR} \rightarrow$ ngõ ra ở mức Tích cực. Vì `CCxP = 0` (Active High) nên mức tích cực là mức **HIGH (3.3V)**.
-  - *Cấu hình B (PWM Mode 2, CCxP = 1):* $\text{CNT} < \text{CCR} \rightarrow$ ngõ ra ở mức Không tích cực. Vì `CCxP = 1` (Active Low) nên mức không tích cực là mức **HIGH (3.3V)**.
-  - Cả hai cấu hình đều xuất mức HIGH (3.3V) trên chân vật lý tại thời điểm này.
-- **Câu 12:**
-  - Thanh ghi Preload đóng vai trò bộ đệm tạm giữ giá trị cấu hình mới. Khi có UEV (kết thúc chu kỳ đếm), giá trị này mới được chuyển đồng loạt vào thanh ghi Shadow để bộ so sánh sử dụng.
-  - Nếu `OCxPE = 0`, giá trị mới ghi vào CCR sẽ tác động trực tiếp lên bộ so sánh ngay giữa chu kỳ. Nếu bộ đếm CNT tại thời điểm đó đã vượt qua giá trị CCR mới, bộ so sánh sẽ bỏ lỡ điểm chuyển trạng thái trong chu kỳ đó, khiến xung PWM bị kéo dài bất thường tới tận khi CNT tràn hết ARR, sinh ra xung méo hoặc xung gai (glitch) phá hỏng mạch công suất.
-- **Câu 13:**
-  - Trên TIM1 và TIM8 (Advanced-control timers), đường xuất tín hiệu từ lõi Timer ra chân vật lý phải đi qua mạch ngắt an toàn và bảo vệ công suất (Break & Dead-time circuitry).
-  - Bit `MOE` (Main Output Enable trong thanh ghi `TIMx_BDTR`) đóng vai trò công tắc chính đóng cắt toàn bộ các ngõ ra. Khi reset, `MOE = 0`, toàn bộ ngõ ra bị ngắt (Hi-Z). Vì vậy bắt buộc phải ghi `TIMx->BDTR |= TIM_BDTR_MOE;` thì xung PWM mới xuất hiện trên chân chip.
-
-#### Lời giải chi tiết Phần C: Bài tập tính toán
-- **Bài 1:** TIM3 trên APB1 có $F_{\text{TIMCLK}} = 84\text{ MHz}$. Độ phân giải 1000 bước $\Rightarrow ARR + 1 = 1000 \Rightarrow ARR = 999$.
-  $$PSC = \frac{F_{\text{TIMCLK}}}{f_{\text{PWM}} \times (ARR + 1)} - 1 = \frac{84.000.000}{1000 \times 1000} - 1 = 84 - 1 = 83$$
-- **Bài 2:** $ARR = 999 \Rightarrow ARR + 1 = 1000$ bước.
-  $$CCR = (ARR + 1) \times 30\% = 1000 \times 0.3 = 300$$
-- **Bài 3:** Để $CCR$ tăng thì đèn LED D1 sáng hơn (tỷ lệ thuận), cấu hình cực tính `CC1P = 1` (`TIM_OCPOLARITY_LOW`). Khi đó mức 0V (mức LED sáng) là mức tích cực.
-  $$CCR = (ARR + 1) \times 80\% = 1000 \times 0.8 = 800$$
-- **Bài 4:** TIM3 ($84\text{ MHz}$): chọn $PSC = 83$ để nhịp đếm đạt $1\text{ MHz}$ ($1\text{ tick} = 1\ \mu\text{s}$).
-  - Chu kỳ $20\text{ ms} = 20.000\ \mu\text{s} \Rightarrow ARR = 20.000 - 1 = 19.999$.
-  - Góc $45^\circ$: nội suy tuyến tính độ rộng xung:
-  $$T_{\text{on}} = 1000\ \mu\text{s} + \frac{45^\circ}{180^\circ} \times (2000 - 1000)\ \mu\text{s} = 1000 + 250 = 1250\ \mu\text{s}$$
-  - Vậy nạp giá trị: $CCR = 1250$.
-- **Bài 5:** Với $f_{\text{CNT}} = 1\text{ MHz} = 1.000.000\text{ Hz}$ và $f_{\text{tone}} = 659\text{ Hz}$:
-  $$ARR = \text{round}\left(\frac{1.000.000}{659}\right) - 1 = 1517 - 1 = 1516$$
-  Tần số thực tế phát ra:
-  $$f_{\text{thực}} = \frac{1.000.000}{1516 + 1} = \frac{1.000.000}{1517} \approx 659{,}19\text{ Hz}$$
-  (Độ lệch tần số chưa tới $0{,}03\%$, tai người hoàn toàn không nhận biết được).
-- **Bài 6:** $ARR = 999$, quy đổi từ thang 255 sang thang 1000 bước:
-  - Kênh Đỏ: $CCR2 = (255 \times 1000) / 255 = 1000$ (Duty $100\%$).
-  - Kênh Lục: $CCR3 = (128 \times 1000) / 255 \approx 502$ (Duty $\approx 50{,}2\%$).
-  - Kênh Lam: $CCR4 = (0 \times 1000) / 255 = 0$ (Duty $0\%$).
-- **Bài 7:** Với TIM1 ($168\text{ MHz}$), PWM căn giữa $20\text{ kHz}$, $PSC = 0$:
-  $$ARR = \frac{F_{\text{TIMCLK}}}{(PSC + 1) \times 2 \times f_{\text{PWM}}} = \frac{168.000.000}{1 \times 2 \times 20.000} = 4200$$
-  - Với PWM căn giữa, $\text{Duty} = CCR / ARR \Rightarrow CCR = ARR \times 25\% = 4200 \times 0{,}25 = 1050$.
-
-#### Lời giải chi tiết Phần D: Bài tập lập trình
-
-**Bài TK1: Điều khiển hai LED D1 và D3 sáng chéo nhau**
-
-```c
-/* Khởi động 2 kênh PWM trên TIM3 (đều cấu hình TIM_OCPOLARITY_LOW) */
-HAL_TIM_PWM_Start(&htim3, TIM_CHANNEL_1); // D1 (PA6)
-HAL_TIM_PWM_Start(&htim3, TIM_CHANNEL_2); // D3 (PA7)
-
-while (1) {
-    /* D1 sáng dần từ 0 lên 1000, D3 đồng thời tối dần từ 1000 về 0 */
-    for (uint16_t step = 0; step <= 1000; step += 20) {
-        __HAL_TIM_SET_COMPARE(&htim3, TIM_CHANNEL_1, step);
-        __HAL_TIM_SET_COMPARE(&htim3, TIM_CHANNEL_2, 1000 - step);
-        HAL_Delay(20);
-    }
-    /* Đảo ngược chiều sáng */
-    for (uint16_t step = 0; step <= 1000; step += 20) {
-        __HAL_TIM_SET_COMPARE(&htim3, TIM_CHANNEL_1, 1000 - step);
-        __HAL_TIM_SET_COMPARE(&htim3, TIM_CHANNEL_2, step);
-        HAL_Delay(20);
-    }
-}
-```
-
-**Bài TK2: Điều chỉnh độ sáng LED bằng 3 nút nhấn có chống rung**
-
-```c
-uint16_t current_duty = 500; // Duty khởi điểm 50%
-__HAL_TIM_SET_COMPARE(&htim3, TIM_CHANNEL_1, current_duty);
-
-while (1) {
-    // 1. Nút K1 (PE3, Active-Low): Tăng 10%
-    if (HAL_GPIO_ReadPin(GPIOE, GPIO_PIN_3) == GPIO_PIN_RESET) {
-        HAL_Delay(20); // Chống rung phím
-        if (HAL_GPIO_ReadPin(GPIOE, GPIO_PIN_3) == GPIO_PIN_RESET) {
-            if (current_duty <= 900) current_duty += 100;
-            else current_duty = 1000;
-            __HAL_TIM_SET_COMPARE(&htim3, TIM_CHANNEL_1, current_duty);
-            while (HAL_GPIO_ReadPin(GPIOE, GPIO_PIN_3) == GPIO_PIN_RESET); // Chờ nhả phím
-        }
-    }
-    // 2. Nút K0 (PE4, Active-Low): Giảm 10%
-    if (HAL_GPIO_ReadPin(GPIOE, GPIO_PIN_4) == GPIO_PIN_RESET) {
-        HAL_Delay(20);
-        if (HAL_GPIO_ReadPin(GPIOE, GPIO_PIN_4) == GPIO_PIN_RESET) {
-            if (current_duty >= 100) current_duty -= 100;
-            else current_duty = 0;
-            __HAL_TIM_SET_COMPARE(&htim3, TIM_CHANNEL_1, current_duty);
-            while (HAL_GPIO_ReadPin(GPIOE, GPIO_PIN_4) == GPIO_PIN_RESET);
-        }
-    }
-    // 3. Nút WK_UP (PA0, Active-High): Đặt về 50%
-    if (HAL_GPIO_ReadPin(GPIOA, GPIO_PIN_0) == GPIO_PIN_SET) {
-        HAL_Delay(20);
-        if (HAL_GPIO_ReadPin(GPIOA, GPIO_PIN_0) == GPIO_PIN_SET) {
-            current_duty = 500;
-            __HAL_TIM_SET_COMPARE(&htim3, TIM_CHANNEL_1, current_duty);
-            while (HAL_GPIO_ReadPin(GPIOA, GPIO_PIN_0) == GPIO_PIN_SET);
-        }
-    }
-}
-```
-
-**Bài TK3: Điều khiển góc Servo SG90 bằng nút nhấn**
-
-```c
-uint8_t current_angle = 90;
-Servo_SetAngle(current_angle); // Khởi điểm ở vị trí 90 độ
-
-while (1) {
-    // K1: Tăng 10 độ
-    if (HAL_GPIO_ReadPin(GPIOE, GPIO_PIN_3) == GPIO_PIN_RESET) {
-        HAL_Delay(20);
-        if (HAL_GPIO_ReadPin(GPIOE, GPIO_PIN_3) == GPIO_PIN_RESET) {
-            if (current_angle <= 170) current_angle += 10;
-            Servo_SetAngle(current_angle);
-            while (HAL_GPIO_ReadPin(GPIOE, GPIO_PIN_3) == GPIO_PIN_RESET);
-        }
-    }
-    // K0: Giảm 10 độ
-    if (HAL_GPIO_ReadPin(GPIOE, GPIO_PIN_4) == GPIO_PIN_RESET) {
-        HAL_Delay(20);
-        if (HAL_GPIO_ReadPin(GPIOE, GPIO_PIN_4) == GPIO_PIN_RESET) {
-            if (current_angle >= 10) current_angle -= 10;
-            Servo_SetAngle(current_angle);
-            while (HAL_GPIO_ReadPin(GPIOE, GPIO_PIN_4) == GPIO_PIN_RESET);
-        }
-    }
-    // WK_UP: Về 90 độ
-    if (HAL_GPIO_ReadPin(GPIOA, GPIO_PIN_0) == GPIO_PIN_SET) {
-        HAL_Delay(20);
-        if (HAL_GPIO_ReadPin(GPIOA, GPIO_PIN_0) == GPIO_PIN_SET) {
-            current_angle = 90;
-            Servo_SetAngle(current_angle);
-            while (HAL_GPIO_ReadPin(GPIOA, GPIO_PIN_0) == GPIO_PIN_SET);
-        }
-    }
-}
-```
-
-**Bài TK4: Phát gam âm nhạc Đô trưởng bằng Passive Buzzer**
-
-```c
-const uint32_t scale_notes[8] = {
-    523, // C5
-    587, // D5
-    659, // E5
-    698, // F5
-    784, // G5
-    880, // A5
-    988, // B5
-    1047 // C6
-};
-
-HAL_TIM_PWM_Start(&htim4, TIM_CHANNEL_4);
-
-while (1) {
-    // Kiểm tra nút K1 (PE3) được nhấn
-    if (HAL_GPIO_ReadPin(GPIOE, GPIO_PIN_3) == GPIO_PIN_RESET) {
-        HAL_Delay(20);
-        if (HAL_GPIO_ReadPin(GPIOE, GPIO_PIN_3) == GPIO_PIN_RESET) {
-            // Phát tuần tự 8 nốt nhạc
-            for (uint8_t i = 0; i < 8; i++) {
-                Buzzer_PlayTone(scale_notes[i]);
-                HAL_Delay(300); // Ngân mỗi nốt 300 ms
-                Buzzer_PlayTone(0);
-                HAL_Delay(20);  // Ngắt quãng nhỏ giữa 2 nốt
-            }
-            while (HAL_GPIO_ReadPin(GPIOE, GPIO_PIN_3) == GPIO_PIN_RESET);
-        }
-    }
-}
-```
+- **Phần A (Trắc nghiệm):** `1-B`, `2-B`, `3-B`, `4-B`, `5-B`, `6-B`, `7-B`, `8-B`, `9-C`, `10-B`, `11-B`, `12-C`.
+- **Phần B (Lý thuyết — ý chính):**
+  - *Câu 13:* OC tạo sự kiện/đổi mức tại mốc khớp `CNT == CCR`; PWM là chế độ của OC tạo sóng vuông tuần hoàn mỗi chu kỳ `ARR`. `OPM` là chế độ dừng sau 1 xung của toàn Timer (`CR1.OPM`).
+  - *Câu 14:* Tại `CNT = 100 < CCR = 200`: (a) `PWM1` → Active → `CCxP = 0` → **`HIGH`**; (b) `PWM2` → Inactive → `CCxP = 1` → **`HIGH`**.
+  - *Câu 15:* `OCxPE = 1` và `ARPE = 1` giúp cập nhật đồng bộ tại `UEV`; nếu `OCxPE = 0` và `CNT` đã vượt `CCR` mới, điểm chuyển mức bị bỏ lỡ tạo xung kéo dài bất thường.
+  - *Câu 16:* Cùng Timer dùng chung `PSC` và `ARR`. Mạch phần cứng Timer tạo cạnh xung theo clock thạch anh nên không bị lệch pha bởi tải vòng lặp hay độ trễ ISR.
+  - *Câu 17:* Kiểm tra tuần tự: `RCC->AHB1ENR/APBxENR`, `GPIO->MODER/AFR`, `TIMx->PSC/ARR`, `CCMRx` (`CCxS=00`, `OCxM=110/111`), `CCER` (`CCxE=1`), `CR1` (`CEN=1`), và với `TIM1/8` kiểm tra `BDTR.MOE = 1` cùng trạng thái chân `Break`.
+- **Phần C (Tính toán — kết quả chuẩn):**
+  - *Bài 1:* `ARR = 999`, `PSC = 83`.
+  - *Bài 2:* `(PSC + 1)(ARR + 1) = 84 000 000 / 20 000 = 4 200`. Chọn `PSC = 3` (`÷ 4`) → `ARR + 1 = 1 050` → **`ARR = 1 049`** (đạt `1 050` bước `≥ 1 000`).
+  - *Bài 3:* `f_PWM = 1 kHz`, `T_PWM = 1 ms`, `T_active = 300 µs`, `T_inactive = 700 µs`. Với `CCxP = 0`: `HIGH = 300 µs`, `LOW = 700 µs`; với `CCxP = 1`: **`LOW = 300 µs`, `HIGH = 700 µs`**.
+  - *Bài 4:* `CC1P = 1` (`TIM_OCPOLARITY_LOW`), `CCR1 = 800`.
+  - *Bài 5:* `PSC = 83`, `ARR = 19 999`, `CCR = 1 250` (`1 250 µs`).
+  - *Bài 6:* `ARR = 1 516`, `f_actual = 1 000 000 / 1 517 ≈ 659,19 Hz`, sai số `≈ 0,03%`.
+  - *Bài 7:* `CCR2 = 1 000` (Red), `CCR3 = 502` (Green), `CCR4 = 0` (Blue).
+  - *Bài 8:* `ARR = 168 000 000 / (2 × 20 000) = 4 200`; `CCR = 4 200 × 0,25 = 1 050`.
 
 ---
 
 ## 8.10 Tài liệu tham khảo
 
-1. **STMicroelectronics RM0090 Reference Manual:**
-   - *Section 17.3.10: PWM mode (Advanced-control timers TIM1 and TIM8).*
-   - *Section 17.4.18: TIM1/TIM8 break and dead-time register (`TIMx_BDTR`, bit `MOE`).*
-   - *Section 18.3.10: PWM mode (General-purpose timers TIM2 to TIM5).*
-   - *Capture/compare mode register (`TIMx_CCMR1`/`TIMx_CCMR2`, trường `OCxM`, bit `OCxPE`).*
-   - *Capture/compare enable register (`TIMx_CCER`, bit `CCxE`, `CCxP`).*
-2. **STMicroelectronics STM32F407xx Datasheet:**
-   - *Table 9: Alternate function mapping (TIM1, TIM2, TIM3, TIM4 trên các chân GPIO).*
-3. **STMicroelectronics UM1725 User Manual:**
-   - *TIM Firmware driver, các hàm `HAL_TIM_PWM_*` và macro `__HAL_TIM_*`.*
-4. **Tài liệu phần cứng Kit STM32 F4VE V2.0 (STM32F407VET6):**
-   - *Mạch LED D1 (PA6) và LED D3 (PA7) đấu kiểu Sink Active-Low.*
-   - *Nút WK_UP (PA0, tích cực mức cao), K0 (PE4), K1 (PE3) (tích cực mức thấp).*
-   - *Sơ đồ chân các ngoại vi onboard: Flash W25Q16 (PB0, PB3 đến PB5), nền TFT (PB1), bus FSMC của TFT, thẻ SD, header nRF24L01.*
+1. STMicroelectronics, *RM0090 Reference Manual Rev 21 (June 2024)*: Section 17.3.10 & 17.4.18 (Advanced-control timers `TIM1`/`TIM8` – PWM mode, `TIMx_BDTR`, `MOE`), Section 18.3.10 & 18.4.7–18.4.9 (General-purpose timers `TIM2–TIM5` – PWM mode, `TIMx_CCMR1/2`, `TIMx_CCER`, `TIMx_CCRx`, Figure 160, 161, 164, 165).
+2. STMicroelectronics, *STM32F407xx Datasheet (STM32F407VET6, LQFP100)*: Table 9 – *Alternate function mapping*.
+3. STMicroelectronics, *UM1725 User Manual* & *STM32CubeF4 MCU Package (`v1.27.x / v1.28.x`)* — `stm32f4xx_hal_tim.c/.h`.
+4. Sơ đồ nguyên lý Kit STM32F407VET6 (F4VE): `LED D1` (`PA6`), `LED D3` (`PA7`) Active-Low; `WK_UP` (`PA0`), `K0` (`PE4`), `K1` (`PE3`); chân ngoại vi onboard (`PB0` Flash `/CS`, `PB1` nền TFT, `PB8` nRF24L01 `IRQ`, bus FSMC TFT).
 
 ---
 
 > [!NOTE] **BÀI THỰC HÀNH TIÊU CHUẨN**
-> Xem [Lab 08A: Phát xung PWM điều khiển Fade LED và góc quay Servo SG90](../Thuc_Hanh/Lab_08A_Phat_Xung_PWM_Dieu_Khien_LED_Va_Servo_SG90.md) để thực hành toàn bộ quy trình thiết kế xung PWM $1\text{ kHz}$ và $50\text{ Hz}$ từ Bare-metal CMSIS đến thư viện HAL, kiểm thử góc quay Servo và đo kiểm dạng sóng trên máy hiện sóng Oscilloscope.
-
----
-
-**Thẻ liên kết chủ đề**: #stm32f4 #arm_cortex_m4 #giao_trinh #chuong_08 #pwm #timer #capture_compare #fade_led #servo #motor_control
+> Xem **[Lab 08A: Phát xung PWM điều khiển LED và Servo SG90](../Thuc_Hanh/Lab_08A_Phat_Xung_PWM_Dieu_Khien_LED_Va_Servo_SG90.md)** để thực hành toàn bộ quy trình thiết kế xung PWM `1 kHz` và `50 Hz`, hiệu chỉnh Servo thực tế và đo kiểm dạng sóng trên Oscilloscope.
 
 ---
 
 > **ĐIỀU HƯỚNG GIÁO TRÌNH STM32F407**
 > [← Chương 7: Bộ định thời Timers (Cơ bản, Đa năng, Bộ đếm Counter)](Chuong_07_Bo_Dinh_Thoi_Timers_Co_Ban_Va_Da_Nang.md) | [🏠 Mục lục Giáo trình](README.md) | [Chương 9: Khối Input Capture và Output Compare →](Chuong_09_Khoi_Input_Capture_Va_Output_Compare.md)
+
+---
+
+**Thẻ liên kết chủ đề**: #stm32f4 #arm_cortex_m4 #giao_trinh #chuong_08 #pwm #timer #capture_compare #fade_led #servo #motor_control
