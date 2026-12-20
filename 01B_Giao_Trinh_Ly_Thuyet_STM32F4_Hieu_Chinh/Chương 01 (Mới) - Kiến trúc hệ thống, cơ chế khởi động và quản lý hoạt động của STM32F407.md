@@ -1,5 +1,5 @@
 > [!NAV] **ĐIỀU HƯỚNG GIÁO TRÌNH STM32F407**
-> [← Chương 00: Lời nói đầu & Khung đề cương](Chương%2000%20-%20Lời%20nói%20đầu%20và%20Khung%20đề%20cương%20chi%20tiết.md) | [[Dashboard - Giáo trình STM32F407|🏠 Dashboard]] | [Chương 03: Cơ sở ngôn ngữ C trong lập trình Bare-Metal →](Chương%2003%20-%20Cơ%20sở%20ngôn%20ngữ%20C%20trong%20lập%20trình%20Bare-Metal.md)
+> [← Chương 00: Lời nói đầu & Khung đề cương](Chương%2000%20(Mới)%20-%20Lời%20nói%20đầu%20và%20Khung%20đề%20cương%20chi%20tiết.md) | [[Dashboard - Giáo trình STM32F407|🏠 Dashboard]] | [Chương 02: Cơ sở ngôn ngữ C trong lập trình Bare-Metal →](Chương%2002%20(Mới)%20-%20Cơ%20sở%20ngôn%20ngữ%20C%20trong%20lập%20trình%20Bare-Metal.md)
 
 ---
 
@@ -34,7 +34,14 @@ p {
 > - **Clock Tree chuẩn:** `SYSCLK = 168 MHz`, `HCLK = 168 MHz`, `PCLK1 = 42 MHz`, `PCLK2 = 84 MHz`, `TIM_APB1 = 84 MHz`, `TIM_APB2 = 168 MHz`, `PLL48CK = 48 MHz`.
 > - **Project mẫu gốc:** `STM32F407VET6_F4VE_BASE` (lưu kèm tệp `.ioc` CubeMX và mã nguồn Keil MDK). Tài liệu đối chiếu gốc: **RM0090 Rev 21**, **PM0214**, **ARM DUI 0553A** và **STM32CubeF4 HAL**.
 
+> [!NOTE] **Phân định phạm vi Buổi 1 và Liên kết thực hành (`Lab00`):**
+> - **Kiến thức bắt buộc trên lớp (Buổi 1):** Vai trò lõi ARM Cortex-M4, Ma trận Bus (`AHB`/`APB`), Memory Map tổng quan, luồng khởi động từ Reset đến `main()`, nguồn xung `HSI`/`HSE`, `Main PLL (168 MHz)`, `Clock Gating` và quy tắc nhân đôi `Timer Clock` (`84 MHz` / `168 MHz`).
+> - **Nội dung đọc thêm / Tự học:** Chi tiết phân vùng bộ nhớ (Mục 1.3.2), phân tích sâu Startup Code, Linker Script và Vector Table (Mục 1.4.2), hệ thống `CSS` (Mục 1.7.2) và các chế độ tiết kiệm năng lượng `Sleep`/`Stop`/`Standby` (Mục 1.6).
+> - **Liên kết thực hành Buổi 1 (`Lab00` – `B1-01` đến `B1-09`):** Cài đặt Keil MDK, STM32CubeMX và ST-Link Driver; mở, biên dịch và nạp project mẫu `STM32F407VET6_F4VE_BASE` điều khiển LED `PA6` bằng HAL; làm quen Debugger (đặt Breakpoint, quan sát biến và các thanh ghi `RCC`/`GPIO`).
+
 ---
+
+Trước khi viết những dòng lệnh đầu tiên để điều khiển chân GPIO, bộ định thời hay ngắt, người học cần nắm được cách vi điều khiển vận hành như một hệ thống hoàn chỉnh. Chương này tiếp cận **STM32F407VET6** theo đúng trình tự hoạt động từ trong ra ngoài: bắt đầu từ lõi xử lý **ARM Cortex-M4** để hiểu CPU nạp và thực thi lệnh như thế nào, tiếp đến là hệ thống bus và bản đồ bộ nhớ nơi chương trình cùng thanh ghi ngoại vi cư trú, rồi đến quá trình khởi động, Reset và quản lý nguồn, và khép lại bằng việc thiết lập, kiểm chứng cây xung nhịp chuẩn `168 MHz` — yếu tố chi phối trực tiếp tốc độ chạy của CPU và mọi ngoại vi trong các chương sau.
 
 ## 1.1 Tổng quan kiến trúc vi điều khiển STM32F407
 
@@ -44,7 +51,7 @@ Hệ sinh thái vi điều khiển STM32 (STMicroelectronics) được chia thà
 
 <div align="center">
 
-![Bốn phân khúc vi điều khiển trong hệ sinh thái STM32](../images/ch01/fig_008.png)
+![Bốn phân khúc vi điều khiển trong hệ sinh thái STM32](images/ch01/fig_1_1_diagram.png)
 
 *Hình 1.1 – Bốn phân khúc vi điều khiển trong hệ sinh thái STM32.*
 
@@ -54,7 +61,7 @@ Trong đó, dòng **STM32F407VET6** (thuộc nhóm High-Performance, họ STM32F
 
 <div align="center">
 
-![Quy tắc giải mã mã định danh STM32](../images/ch01/fig_009.png)
+![Quy tắc giải mã mã định danh STM32](images/ch01/fig_1_2_diagram.png)
 
 *Hình 1.2 – Giải mã tên linh kiện chuẩn `STM32F407VET6` (LQFP100, 512 KB Flash).*
 
@@ -68,17 +75,18 @@ Trong đó, dòng **STM32F407VET6** (thuộc nhóm High-Performance, họ STM32F
 | **SRAM nội vi** | `112 KB` SRAM1 + `16 KB` SRAM2 + `64 KB` CCM RAM | Lưu biến, Stack, Heap; CCM nối thẳng D-Bus |
 | **Đóng gói & I/O** | `LQFP100`, 82 chân GPIO khả dụng | Các chân onboard chuẩn: `PA6/PA7` (LED), `PA0/PE4/PE3` (Nút) |
 
+Từ bảng thông số trên, có thể thấy mỗi tài nguyên của `STM32F407VET6` đảm nhận một vai trò cụ thể trong hệ thống nhúng: **`Flash` (`512 KB`)** lưu trữ mã chương trình, hằng số và bảng vector ngắt ổn định khi mất nguồn; **`SRAM1`/`SRAM2` (`128 KB`)** phục vụ dữ liệu động, biến toàn cục, ngăn xếp (`Stack`) và vùng cấp phát (`Heap`) trong quá trình chạy; **`CCM RAM` (`64 KB`)** nối trực tiếp với CPU để truy cập dữ liệu tốc độ cao mà không qua ma trận bus; còn khối **`FPU`** và **`DSP`** tăng tốc các phép toán số thực và xử lý tín hiệu. Nhờ cấu hình phần cứng cân bằng và đầy đủ chuẩn công nghiệp này, `STM32F407VET6` đáp ứng tốt cả phần kiến trúc cơ sở lẫn các bài thực hành đo kiểm thực tế trên Kit F4VE.
+
 ---
 
 ### 1.1.2 Kiến trúc lõi ARM Cortex-M4 (Harvard cải tiến, Pipeline, Thumb-2)
 
-#### Kiến trúc Harvard cải tiến (Modified Harvard Architecture)
-- **Kiến trúc Von-Neumann cổ điển:** Bộ nhớ mã lệnh và bộ nhớ dữ liệu dùng chung một không gian và một trục bus duy nhất, nên CPU không thể vừa nạp lệnh vừa đọc/ghi dữ liệu cùng lúc (*Điểm nghẽn Von-Neumann*).
-- **Kiến trúc Harvard cải tiến trên Cortex-M4:** Lõi CPU tách biệt đường nạp lệnh (**I-Code Bus**) và đường truy xuất dữ liệu (**D-Code Bus** / **System Bus**), cho phép nạp lệnh từ Flash đồng thời với đọc/ghi dữ liệu trên SRAM trong nhiều tình huống. Tuy nhiên, do các tuyến bus này cùng hội tụ qua **Ma trận Bus (AHB Bus Matrix)** và có thể dùng chung một không gian địa chỉ 4 GB thống nhất, sự tranh chấp vẫn có thể xảy ra nếu hai Master (ví dụ CPU và DMA) cùng truy cập vào **cùng một Slave** tại một thời điểm.
+#### Kiến trúc Harvard cải tiến (*Modified Harvard Architecture*)
+Trong kiến trúc **Von-Neumann** cổ điển, bộ nhớ mã lệnh và bộ nhớ dữ liệu dùng chung một không gian địa chỉ và một trục bus duy nhất, khiến CPU không thể vừa nạp lệnh vừa đọc hoặc ghi dữ liệu trong cùng một chu kỳ (*điểm nghẽn Von-Neumann*). Để khắc phục hạn chế này, lõi **Cortex-M4** áp dụng kiến trúc **Harvard cải tiến**, tách biệt đường nạp lệnh (**`I-Code Bus`**) với các đường truy xuất dữ liệu (**`D-Code Bus`** và **`System Bus`**). Nhờ đó, bộ xử lý có thể nạp lệnh từ Flash đồng thời với việc đọc hoặc ghi dữ liệu trên SRAM trong đa số tình huống. Tuy nhiên, vì các tuyến bus này cùng hội tụ về **Ma trận Bus (`AHB Bus Matrix`)** và dùng chung một không gian địa chỉ `4 GB` thống nhất, sự tranh chấp truy cập vẫn có thể xảy ra nếu hai bộ chủ (*Master*, chẳng hạn CPU và DMA) cùng hướng tới **cùng một bộ tớ (*Slave*)** tại một thời điểm.
 
 <div align="center">
 
-![So sánh kiến trúc Harvard và Von-Neumann](../images/ch01/fig_005.png)
+![So sánh kiến trúc Harvard và Von-Neumann](images/ch01/fig_1_3_diagram.png)
 
 *Hình 1.3 – Đối chiếu mô hình Von-Neumann và Harvard.*
 
@@ -89,7 +97,7 @@ Chu kỳ xử lý một lệnh gồm 3 công đoạn: **Fetch** (nạp lệnh) �
 
 <div align="center">
 
-![Chu trình thực thi tuần tự không có Pipeline](../images/ch01/fig_006.png)
+![Chu trình thực thi tuần tự không có Pipeline](images/ch01/fig_1_4_diagram.png)
 
 *Hình 1.4 – Thực thi tuần tự không có Pipeline.*
 
@@ -99,14 +107,13 @@ Với **Pipeline 3 giai đoạn**, lõi Cortex-M4 cho phép 3 công đoạn củ
 
 <div align="center">
 
-![Cơ chế thực thi song song theo đường ống Pipeline](../images/ch01/fig_007.png)
+![Cơ chế thực thi song song theo đường ống Pipeline](images/ch01/fig_1_5_diagram.png)
 
 *Hình 1.5 – Cơ chế gối đầu lệnh trên đường ống Pipeline 3 giai đoạn.*
 
 </div>
 
-- **Thông lượng lý tưởng và thực tế:** Trong điều kiện thuận lợi (lệnh đơn giản không truy cập bộ nhớ ngoài chậm, bộ đệm Flash/ART Accelerator trúng cache, không rẽ nhánh), Pipeline cho phép đạt thông lượng tiệm cận 1 lệnh mỗi chu kỳ. Tuy nhiên, **không phải mọi lệnh Cortex-M4 đều thực hiện trong 1 chu kỳ**: các lệnh truy cập bộ nhớ (`LDR`/`STR` nhiều từ), lệnh chia (`SDIV`/`UDIV`), hoặc tình huống Flash wait-state khi cache miss sẽ kéo dài số chu kỳ thực thi.
-- **Xả đường ống (Pipeline Flush / Branch Penalty):** Khi gặp lệnh rẽ nhánh (`if/else`, vòng lặp, gọi hàm, ngắt), thanh ghi `PC` nhảy sang địa chỉ mới khiến các lệnh đã nạp dở trong Pipeline bị hủy và CPU phải nạp lại đường ống.
+Khi đối chiếu **Hình 1.4** và **Hình 1.5**, có thể nhận ra cơ chế cốt lõi của đường ống: Pipeline không làm cho một lệnh đơn lẻ hoàn thành nhanh hơn về mặt số giai đoạn, mà giữ cho cả ba khối phần cứng (nạp lệnh, giải mã, thực thi) luôn bận rộn ở mỗi nhịp xung clock. Trong điều kiện thuận lợi (lệnh đơn giản không truy cập bộ nhớ ngoài chậm, bộ đệm Flash/ART Accelerator trúng cache, không rẽ nhánh), cơ chế gối đầu này giúp đạt thông lượng tiệm cận `1` lệnh mỗi chu kỳ. Tuy nhiên, **không phải mọi lệnh Cortex-M4 đều thực hiện trong `1` chu kỳ**: các lệnh truy cập bộ nhớ (`LDR`/`STR` nhiều từ), lệnh chia (`SDIV`/`UDIV`), hoặc tình huống Flash wait-state khi cache miss sẽ kéo dài số chu kỳ thực thi. Tương tự, khi gặp lệnh rẽ nhánh (`if/else`, vòng lặp, gọi hàm, ngắt), thanh ghi `PC` nhảy sang địa chỉ mới khiến các lệnh đã nạp dở trong Pipeline bị hủy (*Pipeline Flush*) và CPU phải nạp lại đường ống.
 
 #### Tập lệnh Thumb / Thumb-2
 Khác với các dòng ARM7/ARM9 cũ phải chuyển đổi qua lại giữa *ARM State (32-bit)* và *Thumb State (16-bit)*, lõi **ARM Cortex-M4 chỉ thực thi ở trạng thái Thumb** sử dụng **tập lệnh lai Thumb-2**. Bộ giải mã tự động xử lý xen kẽ cả lệnh 16-bit (tiết kiệm Flash) và lệnh 32-bit (đủ sức mạnh xử lý bit, dịch chuyển, điều khiển) trên cùng một luồng lệnh mà không cần chuyển trạng thái.
@@ -115,17 +122,15 @@ Khác với các dòng ARM7/ARM9 cũ phải chuyển đổi qua lại giữa *AR
 
 ### 1.1.3 Khối FPU và tập lệnh DSP ở mức tổng quan
 
-1. **Khối FPU (Floating Point Unit – FPv4-SP):** Hỗ trợ tính toán số thực dấu phẩy động độ chính xác đơn (`float` 32-bit theo chuẩn IEEE 754) bằng phần cứng thông qua tập 32 thanh ghi `S0–S31`.
-   - So với mô phỏng phần mềm (tốn hàng chục đến hàng trăm chu kỳ cho một phép nhân/chia `float`), FPU phần cứng rút ngắn đáng kể thời gian tính các thuật toán điều khiển như **PID**, lọc tín hiệu hoặc quy đổi đơn vị cảm biến.
-   - *Lưu ý kỹ thuật:* Không phải mọi phép toán FPU đều hoàn thành trong 1 chu kỳ; mỗi lệnh có **độ trễ (latency)** và **thông lượng (throughput)** khác nhau (ví dụ `VADD.F32`/`VMUL.F32` có thông lượng cao hơn nhiều so với `VDIV.F32`/`VSQRT.F32`, đồng thời chịu ảnh hưởng bởi phụ thuộc dữ liệu giữa các lệnh liên tiếp). Ngoài ra, phần mềm startup (`SystemInit()`) bắt buộc phải bật quyền truy cập `CP10`/`CP11` trong `SCB->CPACR` trước khi thực thi lệnh FPU, nếu không CPU sẽ rơi vào `UsageFault`/`HardFault`.
-2. **Tập lệnh DSP phần cứng:** Hỗ trợ các phép nhân-cộng tích lũy (MAC), phép toán đóng gói SIMD trên dữ liệu 8-bit/16-bit và phép toán bão hòa (Saturating Arithmetic), phục vụ hiệu quả các bài toán lọc số (FIR/IIR), FFT và điều khiển động cơ. Thời gian thực thi cụ thể phụ thuộc vào từng nhóm lệnh và sự sẵn sàng của toán hạng.
+Trong lõi **Cortex-M4F**, khối **FPU (`FPv4-SP`)** đảm nhiệm các phép toán số thực dấu phẩy động độ chính xác đơn (`float` 32-bit theo chuẩn IEEE 754) thông qua tập 32 thanh ghi `S0–S31`. Nhờ thực hiện các phép toán này bằng phần cứng, CPU giảm đáng kể khối lượng xử lý so với phương pháp mô phỏng bằng chuỗi lệnh số nguyên. Đặc điểm này có ý nghĩa rõ rệt trong những ứng dụng cần tính toán liên tục như điều khiển PID, lọc tín hiệu cảm biến hoặc quy đổi đơn vị đo. Tuy nhiên, thời gian thực hiện không giống nhau đối với mọi phép toán: các phép chia (`VDIV.F32`) và căn bậc hai (`VSQRT.F32`) thường có độ trễ lớn hơn đáng kể so với phép cộng hoặc nhân, đồng thời chịu ảnh hưởng bởi phụ thuộc dữ liệu giữa các lệnh liên tiếp. Ngoài ra, mã khởi động (`SystemInit()`) bắt buộc phải bật quyền truy cập `CP10`/`CP11` trong thanh ghi `SCB->CPACR` trước khi chương trình thực thi lệnh FPU, nếu không CPU sẽ phát sinh ngoại lệ lỗi (`UsageFault`/`HardFault`).
+
+Song song với FPU, tập lệnh **DSP phần cứng** mở rộng khả năng xử lý trên dữ liệu số nguyên thông qua các phép nhân-cộng tích lũy (`MAC`), phép toán đóng gói `SIMD` (xử lý đồng thời nhiều phần tử 8-bit hoặc 16-bit trong một từ 32-bit) và phép toán bão hòa (*Saturating Arithmetic* giúp kết quả không bị tràn vòng). Nhờ kết hợp giữa phần cứng FPU cho số thực và tập lệnh DSP cho số nguyên, STM32F407 đáp ứng hiệu quả các bài toán lọc số (`FIR`/`IIR`), biến đổi tần số (`FFT`) và điều khiển động cơ.
 
 ---
 
 ## 1.2 Cấu trúc lõi xử lý và cơ chế thực thi
 
-> [!NOTE] **Phạm vi và mục tiêu sư phạm của Mục 1.2:**
-> Mục này trang bị mô hình vận hành của lõi Cortex-M4 khi chuyển từ luồng chạy bình thường sang xử lý ngắt/ngoại lệ. Chi tiết lập trình thanh ghi NVIC (`ISER`, `IPR`, `PRIGROUP`) và ngắt ngoài `EXTI` sẽ được học chuyên sâu ở **Chương 06**.
+Mục này trang bị mô hình vận hành của lõi Cortex-M4 khi chuyển từ luồng chạy bình thường sang xử lý ngắt và ngoại lệ; chi tiết lập trình thanh ghi NVIC (`ISER`, `IPR`, `PRIGROUP`) cùng ngắt ngoài `EXTI` sẽ được trình bày chuyên sâu ở **Chương 05**.
 
 ### 1.2.1 Tập thanh ghi lõi và vai trò `SP`, `LR`, `PC`
 
@@ -139,55 +144,45 @@ Bên trong lõi ARM Cortex-M4 có tập thanh ghi nội tại (Core Registers) c
 | **`R15 (PC)`** | **Program Counter** (Bộ đếm chương trình) | Chứa địa chỉ của lệnh tiếp theo sẽ được nạp/thực thi. |
 | **`xPSR`** | **Program Status Register** | Gộp `APSR` (cờ kết quả `N, Z, C, V`), `IPSR` (số hiệu Exception đang chạy) và `EPSR` (trạng thái Thumb). |
 
-#### Phân biệt `MSP` và `PSP`:
-- **`MSP` (Main Stack Pointer):** Con trỏ ngăn xếp mặc định sau Reset; luôn được dùng trong **Handler Mode** (trình phục vụ ngắt ISR và các Exception) và trong các ứng dụng Bare-metal/HAL đơn giản không dùng RTOS.
-- **`PSP` (Process Stack Pointer):** Tùy chọn dùng trong **Thread Mode** (chọn qua bit `SPSEL` trong thanh ghi `CONTROL`), thường dùng trong hệ điều hành thời gian thực (RTOS) để tách biệt Stack của từng tác vụ người dùng với Stack của nhân/ngắt (`MSP`).
+Khi chương trình gọi một hàm con, đối số và kết quả trả về được trao đổi nhanh qua `R0–R3`, trong khi địa chỉ câu lệnh kế tiếp sau lời gọi được lưu vào `LR` để CPU quay về đúng vị trí cũ khi hàm kết thúc. Khi có ngắt hoặc ngoại lệ xảy ra, tập thanh ghi này phối hợp với cơ chế phần cứng để bảo toàn trạng thái đang chạy của chương trình chính trước khi chuyển `PC` sang trình phục vụ ngắt.
+
+Cortex-M4 cung cấp hai con trỏ ngăn xếp là **`MSP`** (*Main Stack Pointer*) và **`PSP`** (*Process Stack Pointer*) nhằm hỗ trợ quản lý ngăn xếp trong các ngữ cảnh thực thi khác nhau. `MSP` được sử dụng mặc định sau khi Reset và luôn được sử dụng trong `Handler Mode` để phục vụ quá trình xử lý ngắt và ngoại lệ. Trong khi đó, `PSP` có thể được lựa chọn trong `Thread Mode` (thông qua bit `SPSEL` của thanh ghi `CONTROL`), thường dùng trong các hệ thống RTOS để quản lý ngăn xếp riêng cho từng tác vụ. Việc phân tách hai vùng ngăn xếp giúp hệ điều hành hạn chế sự phụ thuộc giữa ngăn xếp của tác vụ ứng dụng và ngăn xếp phục vụ xử lý ngắt; còn trong các chương trình Bare-metal đơn giản, ứng dụng thường chỉ sử dụng `MSP`.
 
 ---
 
 ### 1.2.2 Chế độ hoạt động: `Thread Mode` và `Handler Mode`
 
-Lõi ARM Cortex-M4 vận hành theo hai chế độ thực thi phần cứng rõ rệt:
+Lõi ARM Cortex-M4 quản lý quá trình xử lý chương trình thông qua hai chế độ thực thi phần cứng riêng biệt là **`Thread Mode`** và **`Handler Mode`**. Việc phân tách này giúp hệ thống vừa bảo đảm tính ổn định cho các tác vụ nền, vừa phản hồi nhanh chóng và an toàn khi có sự kiện ngắt hoặc lỗi phần cứng xảy ra.
 
-1. **`Thread Mode`:** Chế độ thực thi chương trình ứng dụng thông thường (`main()` và các hàm con do `main()` gọi). Mặc định sau Reset, CPU chạy ở `Thread Mode` với quyền đặc quyền (*Privileged*) và dùng `MSP`.
-2. **`Handler Mode`:** Chế độ chuyên dụng để thực thi các **Exception Handler** (trình phục vụ ngắt ngoại vi IRQ, `SysTick_Handler`, `NMI_Handler`, `HardFault_Handler`,...). Ở `Handler Mode`, CPU **luôn luôn** chạy ở mức đặc quyền và **luôn luôn** sử dụng `MSP`.
+**`Thread Mode`** là chế độ thực thi mặc định của chương trình ứng dụng thông thường, bắt đầu từ hàm `main()` và các hàm con do nó gọi. Ngay sau khi khởi động lại (Reset), CPU vận hành ở `Thread Mode` với mức đặc quyền (*Privileged*) và sử dụng con trỏ ngăn xếp chính **`MSP`** (*Main Stack Pointer*). Trong các hệ thống có sử dụng hệ điều hành thời gian thực (RTOS), phần mềm có thể cấu hình thanh ghi **`CONTROL`** để chuyển các tác vụ người dùng (*task*) sang chạy ở mức không đặc quyền (*Unprivileged*) và dùng con trỏ ngăn xếp tiến trình **`PSP`** (*Process Stack Pointer*), nhằm cách ly vùng nhớ ngăn xếp của ứng dụng với nhân hệ điều hành.
 
-> [!IMPORTANT] **Bản chất chuyển chế độ:**
-> Khi một ngắt hoặc ngoại lệ được chấp nhận, Cortex-M4 chuyển từ `Thread Mode` sang `Handler Mode` hoàn toàn **bằng phần cứng** (tự động cất ngữ cảnh, đổi `SP` nếu đang dùng `PSP`, nạp `PC` tới ISR). Đây là cơ chế chuyển ngữ cảnh thực thi trong cùng một ảnh chương trình, không phải chuyển sang một tiến trình/chương trình độc lập khác.
+**`Handler Mode`** là chế độ chuyên dụng dành riêng cho việc thực thi các trình phục vụ ngoại lệ và ngắt (*Exception Handler*), bao gồm ngắt ngoại vi (`IRQ`), ngắt định thời hệ thống (`SysTick_Handler`) và các ngoại lệ lỗi lõi (`NMI_Handler`, `HardFault_Handler`). Khác với `Thread Mode`, khi hoạt động ở `Handler Mode`, bộ xử lý luôn chạy ở mức đặc quyền cao nhất và sử dụng con trỏ ngăn xếp chính `MSP` để bảo đảm toàn quyền truy cập tài nguyên hệ thống khi xử lý sự cố.
+
+Về bản chất, quá trình chuyển đổi từ `Thread Mode` sang `Handler Mode` khi có ngắt xảy ra được thực hiện hoàn toàn tự động bằng phần cứng. Lõi Cortex-M4 sẽ tự động cất các thanh ghi ngữ cảnh (`R0–R3`, `R12`, `LR`, `PC`, `xPSR`) vào ngăn xếp, tự động chuyển con trỏ ngăn xếp về `MSP` (nếu trước đó đang dùng `PSP`), đồng thời nạp địa chỉ của trình phục vụ ngắt tương ứng từ bảng vector ngắt vào bộ đếm chương trình (`PC`). Toàn bộ quá trình này là sự chuyển đổi luồng thực thi ngay bên trong cùng một ảnh chương trình duy nhất (*firmware image*) với độ trễ cực thấp, hoàn toàn khác với cơ chế chuyển đổi tiến trình trong các hệ điều hành đa nhiệm có không gian địa chỉ tách biệt.
 
 ---
 
 ### 1.2.3 Cơ chế Exception, `Stack Frame`, `EXC_RETURN` và NVIC tổng quan
 
-Trong kiến trúc ARM Cortex-M4, mọi sự kiện làm gián đoạn luồng lệnh tuần tự đều gọi chung là **Exception**, chia thành 2 nhóm:
-- **Exception nội tại / hệ thống (System Exceptions, số 1–15):** `Reset` (#1), `NMI` (#2), các lỗi phần cứng đồng bộ/bất đồng bộ như `HardFault`, `MemManage`, `BusFault`, `UsageFault` (#3–6), `SVCall` (#11), `PendSV` (#14), `SysTick` (#15).
-- **Ngắt ngoại vi (Interrupts / IRQ, số ≥ 16):** Tín hiệu từ các ngoại vi STM32F407 như `EXTI0`, `TIM3`, `USART1`... đi qua bộ điều khiển **NVIC** (*Nested Vectored Interrupt Controller*).
+Trong kiến trúc ARM Cortex-M4, mọi sự kiện làm gián đoạn luồng lệnh tuần tự đều gọi chung là **Exception**, gồm hai nhóm chính: các ngoại lệ hệ thống nội tại (*System Exceptions*, số `1–15` như `Reset`, `NMI`, `HardFault`, `SVCall`, `PendSV`, `SysTick`) và các ngắt ngoại vi (*Interrupts / IRQ*, số `≥ 16` như `EXTI0`, `TIM3`, `USART1`) đi qua bộ điều khiển **NVIC** (*Nested Vectored Interrupt Controller*).
 
-```text
-[Thread Mode: đang chạy main()]
-        │
-        │  1. Có Exception/IRQ hợp lệ & đủ ưu tiên (NVIC chấp nhận)
-        ▼
-[Exception Entry (Phần cứng tự động)]:
-  • Đẩy 8 thanh ghi (Stack Frame: R0, R1, R2, R3, R12, LR, PC, xPSR) vào Stack
-  • Nạp mã đặc biệt EXC_RETURN vào LR (ví dụ 0xFFFFFFF9: về Thread Mode dùng MSP)
-  • Đọc địa chỉ Handler từ Vector Table nạp vào PC
-  • Chuyển sang Handler Mode (IPSR = số hiệu Exception)
-        │
-        ▼
-[Handler Mode: thực thi ISR (ví dụ EXTI0_IRQHandler)]
-        │
-        │  2. Gặp lệnh return (BX LR / POP {..., PC} với PC = EXC_RETURN)
-        ▼
-[Exception Return (Phần cứng tự động)]:
-  • Nhận diện EXC_RETURN → Rút 8 thanh ghi (Stack Frame) từ Stack khôi phục lại
-  • Khôi phục Thread Mode và tiếp tục lệnh bị tạm dừng trong main()
-```
+Khi một sự kiện Exception/IRQ hợp lệ được NVIC chấp nhận, chu trình vào và thoát ngắt diễn ra tuần tự qua năm bước phần cứng:
+1. **Lưu ngữ cảnh (`Stacking`):** Phần cứng tự động đẩy `Stack Frame` gồm 8 từ 32-bit (`32 byte`: `xPSR`, `PC`, `LR`, `R12`, `R3`, `R2`, `R1`, `R0`) lên ngăn xếp mà `Thread Mode` đang sử dụng — tức là đẩy lên **`PSP`** nếu `Thread Mode` đang dùng `PSP`, hoặc lên **`MSP`** nếu đang dùng `MSP` *(nếu FPU đang kích hoạt, vùng khung có thể mở rộng thêm `S0–S15` và `FPSCR` theo cơ chế Lazy Stacking)*.
+2. **Chuyển sang `Handler Mode`:** CPU chuyển sang dùng **`MSP`**, cập nhật số hiệu Exception vào `IPSR`, nạp mã đặc biệt **`EXC_RETURN`** (ví dụ `0xFFFFFFF9` hoặc `0xFFFFFFFD`) vào `LR`, đồng thời tra bảng vector ngắt để nạp địa chỉ trình phục vụ ngắt vào `PC`.
+3. **Thực thi ISR:** Bộ xử lý chạy hàm phục vụ ngắt (ví dụ `EXTI0_IRQHandler`) ở mức đặc quyền.
+4. **Khôi phục ngữ cảnh (`Unstacking`):** Khi ISR kết thúc bằng lệnh trả về đưa giá trị `EXC_RETURN` vào `PC` (như `BX LR` hoặc `POP {..., PC}`), phần cứng nhận diện mã `EXC_RETURN` để rút lại `Stack Frame` từ đúng con trỏ ngăn xếp đã cất trước đó, chuyển về `Thread Mode` và tiếp tục lệnh bị tạm dừng trong `main()`.
 
-- **Stack Frame (8 từ 32-bit = 32 byte):** Khi vào Exception, phần cứng tự động đẩy đúng 8 thanh ghi (`xPSR`, `PC`, `LR`, `R12`, `R3`, `R2`, `R1`, `R0`) lên Stack đang hoạt động. Nếu FPU đang được kích hoạt (*Lazy Stacking*), vùng khung có thể mở rộng thêm các thanh ghi `S0–S15` và `FPSCR`.
-- **Tối ưu phần cứng của NVIC (mức giới thiệu):**
-  - **Tail-Chaining:** Khi đang chạy xong một ISR mà có sẵn một ngắt khác đang chờ, CPU bỏ qua bước khôi phục rồi đẩy lại `Stack Frame`, chuyển thẳng sang ISR kế tiếp để giảm độ trễ.
-  - **Late Arrival:** Trong lúc phần cứng đang cất `Stack Frame` cho một ngắt ưu tiên thấp, nếu có ngắt ưu tiên cao hơn xuất hiện, CPU ưu tiên phục vụ ngắt cao hơn trước mà không cần đẩy Stack lại từ đầu.
+<div align="center">
+
+![Chu trình phần cứng Exception Entry và Exception Return trên Cortex-M4](images/ch01/fig_1_6_exception_entry_return.svg)
+
+*Hình 1.6 – Chu trình phần cứng Exception Entry & Return (`Stack Frame`, `EXC_RETURN`, `MSP`/`PSP`) và cơ chế tối ưu `Tail-Chaining` / `Late Arrival` của NVIC.*
+
+</div>
+
+Để giảm độ trễ khi nhiều ngắt xuất hiện liên tiếp, phần cứng NVIC hỗ trợ hai cơ chế tối ưu:
+- **Tail-Chaining:** Khi một ISR vừa kết thúc mà đã có sẵn một ngắt khác đang chờ xử lý, thay vì thực hiện đầy đủ quá trình khôi phục `Stack Frame` để quay lại `Thread Mode` rồi lại đẩy một `Stack Frame` mới, lõi giữ nguyên `Stack Frame` hiện tại trên ngăn xếp và chuyển thẳng sang phục vụ Handler kế tiếp.
+- **Late Arrival:** Trong lúc phần cứng đang cất `Stack Frame` cho một ngắt ưu tiên thấp, nếu có một ngắt ưu tiên cao hơn xuất hiện kịp thời, CPU vẫn tiếp tục hoàn tất quá trình cất khung đó rồi nạp địa chỉ của ngắt ưu tiên cao hơn vào `PC` để phục vụ trước.
 
 ---
 
@@ -199,58 +194,80 @@ Lõi Cortex-M4 kết nối ra bên ngoài qua ba tuyến bus 32-bit chuẩn AMBA
 
 <div align="center">
 
-![Sơ đồ tích hợp lõi Cortex-M4 và hệ thống bus](../images/ch01/fig_010.png)
+![Sơ đồ tích hợp lõi Cortex-M4 và hệ thống bus](images/ch01/fig_1_7_diagram.png)
 
-*Hình 1.6 – Tích hợp lõi Cortex-M4 với hệ thống bus AHB, APB và DMA.*
+*Hình 1.7 – Tích hợp lõi Cortex-M4 với hệ thống bus AHB, APB và DMA.*
 
 </div>
 
 <div align="center">
 
-![Sơ đồ khối cấu trúc phần cứng tổng thể STM32F40x](../images/ch01/fig_011.jpg)
+![Sơ đồ khối cấu trúc phần cứng tổng thể STM32F40x](images/ch01/fig_1_8_diagram.jpg)
 
-*Hình 1.7 – Sơ đồ khối kiến trúc tổng thể STM32F40x (Trích RM0090).*
+*Hình 1.8 – Sơ đồ khối kiến trúc tổng thể STM32F40x (Trích RM0090).*
 
 </div>
 
-1. **`I-Code Bus`:** Nạp mã lệnh từ vùng Code (`0x0000 0000 – 0x1FFF FFFF`).
-2. **`D-Code Bus`:** Đọc hằng số/bảng tra cứu từ vùng Code và kết nối trực tiếp tới `CCM RAM`.
-3. **`S-Bus` (System Bus):** Truy xuất `SRAM1`, `SRAM2`, toàn bộ thanh ghi ngoại vi (`AHB1`, `AHB2`, `APB1`, `APB2`) và bộ nhớ ngoài.
+Lõi `Cortex-M4` sử dụng ba tuyến bus độc lập có độ rộng dữ liệu `32-bit` để kết nối với hệ thống bộ nhớ và ngoại vi bên ngoài lõi. Các tuyến bus này gồm **`I-Code Bus`** (*Instruction Code Bus* – Bus truy cập mã lệnh), **`D-Code Bus`** (*Data Code Bus* – Bus truy cập dữ liệu trong vùng mã) và **`S-Bus`** (*System Bus* – Bus hệ thống). Việc tách riêng đường truy cập lệnh và đường truy cập dữ liệu giúp lõi xử lý có thể thực hiện các hoạt động truy cập khác nhau mà không phải sử dụng chung một tuyến bus trong mọi trường hợp.
 
-Để tránh nghẽn cổ chai khi CPU và DMA cùng hoạt động, STM32F407 sử dụng **Multi-layer AHB Bus Matrix** gồm **8 Masters** và **7 Slaves**:
+1. **`I-Code Bus` (*Instruction Code Bus*):** Được sử dụng chủ yếu để nạp lệnh từ vùng nhớ chứa chương trình. Tuyến bus này kết nối với giao diện truy cập lệnh của `Flash` và có thể phục vụ việc lấy lệnh từ các vùng nhớ mã khác được hỗ trợ trong hệ thống. Dải địa chỉ `0x0000 0000 – 0x1FFF FFFF` thuộc *Code region* trong bản đồ địa chỉ của Cortex-M4; đây là vùng địa chỉ kiến trúc, không có nghĩa toàn bộ dải địa chỉ này đều tương ứng với bộ nhớ Flash vật lý của `STM32F407`.
+2. **`D-Code Bus` (*Data Code Bus*):** Được sử dụng để CPU đọc dữ liệu nằm trong vùng nhớ chứa mã lệnh, chẳng hạn các hằng số hoặc bảng tra cứu được lưu trong `Flash`. Ngoài đường truy cập qua hệ thống bus, `D-Code` còn có kết nối riêng tới **`CCM RAM`** (*Core Coupled Memory* – Bộ nhớ ghép nối trực tiếp với lõi). Nhờ kết nối này, CPU có thể truy cập `CCM RAM` với độ trễ thấp. `CCM RAM` không phải là một Slave của `Bus Matrix` và không thể được các bộ điều khiển `DMA` truy cập trực tiếp.
+3. **`S-Bus` (*System Bus*):** Đảm nhiệm các giao dịch truy cập dữ liệu trong `SRAM`, các thanh ghi ngoại vi và bộ nhớ ngoài. Thông qua tuyến bus này, CPU có thể truy cập `SRAM1`, `SRAM2`, các ngoại vi thuộc `AHB1`, `AHB2`, `APB1`, `APB2` và bộ nhớ ngoài được kết nối thông qua `FSMC` (*Flexible Static Memory Controller* – Bộ điều khiển bộ nhớ tĩnh linh hoạt). Ngoài việc truy cập dữ liệu, `S-Bus` cũng có thể được sử dụng để lấy lệnh trong một số trường hợp, nhưng đây không phải là tuyến chuyên dụng tối ưu cho việc nạp lệnh như `I-Code Bus`.
+
+Ba tuyến bus có nhiệm vụ khác nhau nhưng phối hợp trong quá trình thực thi chương trình. Chẳng hạn, CPU có thể sử dụng `I-Code Bus` để nạp lệnh từ `Flash`, đồng thời sử dụng `D-Code Bus` để đọc một hằng số trong `Flash` hoặc `CCM RAM`. Trong khi đó, `S-Bus` đảm nhiệm việc truy cập dữ liệu trong `SRAM` hoặc đọc, ghi các thanh ghi ngoại vi. Cách tổ chức này giúp giảm sự phụ thuộc vào một đường truy cập duy nhất và nâng cao hiệu quả trao đổi dữ liệu giữa lõi xử lý với hệ thống bên ngoài. Để tránh nghẽn cổ chai khi CPU và các bộ truyền dữ liệu trực tiếp (`DMA`) cùng hoạt động, `STM32F407` sử dụng **Multi-layer AHB Bus Matrix** gồm **8 Masters** và **7 Slaves** (**Hình 1.9**):
 
 <div align="center">
 
-![Ma trận Bus Matrix 8 Master và 7 Slave trên STM32F407](../images/ch01/fig_012.png)
+![Ma trận Bus Matrix 8 Master và 7 Slave trên STM32F407](images/ch01/fig_1_9_diagram.png)
 
-*Hình 1.8 – Ma trận Bus đa tầng 8 Masters / 7 Slaves trên STM32F407 (RM0090).*
+*Hình 1.9 – Ma trận Bus đa tầng 8 Masters / 7 Slaves trên STM32F407 (RM0090).*
 
 </div>
 
 - **8 Bus Masters:** CPU `I-Code`, CPU `D-Code`, CPU `S-Bus`, `DMA1 Memory`, `DMA2 Memory`, `DMA2 Peripheral`, `Ethernet DMA`, `USB OTG HS DMA`.
 - **7 Bus Slaves:** `Flash I-Code`, `Flash D-Code`, `SRAM1 (112 KB)`, `SRAM2 (16 KB)`, `AHB1 Peripherals` (kèm cầu AHB-to-APB), `AHB2 Peripherals`, `FSMC`.
-- **Nguyên tắc vận hành:** Nếu 2 Master truy cập 2 Slave khác nhau, hai giao dịch chạy **song song**; nếu cùng truy cập 1 Slave, mạch phân xử trọng tài (Bus Arbitration) phân chia lượt truy cập theo ưu tiên vòng tròn.
+
+**`Bus Matrix`** (Ma trận liên kết bus) đóng vai trò điều phối các giao dịch giữa những `Bus Master` và `Bus Slave`. Khi một Master khởi tạo yêu cầu đọc hoặc ghi, `Bus Matrix` xác định Slave tương ứng dựa trên địa chỉ đích, sau đó thiết lập đường kết nối để thực hiện giao dịch. Do kiến trúc có nhiều lớp kết nối độc lập, các giao dịch hướng đến những Slave khác nhau có thể diễn ra đồng thời, miễn là không có xung đột trên đường truyền hoặc tài nguyên dùng chung.
+
+Ví dụ, trong khi CPU truy cập `SRAM1` để xử lý dữ liệu, một bộ điều khiển `DMA` có thể đồng thời truy cập `SRAM2` để thực hiện truyền dữ liệu. Vì hai giao dịch hướng đến hai Slave khác nhau nên chúng có thể được thực hiện song song. Ngược lại, nếu CPU và `DMA` cùng yêu cầu truy cập `SRAM1` tại một thời điểm, hệ thống phải phân xử quyền sử dụng Slave này. Theo `RM0090`, `Bus Matrix` sử dụng thuật toán *Round-robin* để luân phiên cấp quyền truy cập giữa các Master đang có yêu cầu; Master chưa được cấp quyền sẽ phải chờ cho đến khi có thể thực hiện giao dịch.
+
+Khả năng truy cập song song của `Bus Matrix` đặc biệt quan trọng trong các hệ thống sử dụng `DMA`. Khi `DMA` thực hiện truyền dữ liệu giữa bộ nhớ và ngoại vi, CPU vẫn có thể tiếp tục thực hiện chương trình hoặc truy cập những vùng tài nguyên khác. Tuy nhiên, mức độ song song thực tế phụ thuộc vào đích truy cập của từng giao dịch: nếu nhiều Master cùng sử dụng một Slave, hoặc cùng cần một tài nguyên dùng chung, hệ thống vẫn có thể phát sinh thời gian chờ do tranh chấp bus.
+
+Cần lưu ý rằng `CCM RAM` không nằm trong bảy Slave của `Bus Matrix`. Đây là vùng bộ nhớ riêng được kết nối trực tiếp với `D-Code Bus` của CPU. Vì vậy, dữ liệu được lưu trong `CCM RAM` không thể được `DMA1` hoặc `DMA2` truy cập trực tiếp. Khi thiết kế chương trình sử dụng `DMA`, vùng đệm dữ liệu cần được bố trí trong `SRAM1` hoặc `SRAM2` thay vì `CCM RAM`.
 
 #### Các trục bus hệ thống (`AHB1`, `AHB2`, `APB1`, `APB2`)
 
 <div align="center">
 
-![Phân phối xung nhịp từ RCC đến các trục Bus](../images/ch01/fig_013.png)
+![Phân phối xung nhịp từ RCC đến các trục Bus](images/ch01/fig_1_10_diagram.png)
 
-*Hình 1.9 – Phân phối xung nhịp từ khối RCC tới các trục bus hệ thống và ngoại vi.*
+*Hình 1.10 – Phân phối xung nhịp từ khối RCC tới các trục bus hệ thống và ngoại vi.*
 
 </div>
 
-- **Trục `AHB1` (`0x4002 0000`, `HCLK = 168 MHz`):** Kết nối `GPIOA–GPIOI`, `RCC`, `CRC`, `Flash Interface`, `DMA1`, `DMA2`.
-- **Trục `AHB2` (`0x5000 0000`, `HCLK = 168 MHz`):** Kết nối `USB OTG FS`, `DCMI`, `RNG`.
-- **Bus `APB1` (`0x4000 0000`, giới hạn `PCLK1 ≤ 42 MHz`):** Gắn qua cầu AHB-to-APB1; chứa `TIM2–TIM7`, `TIM12–TIM14`, `USART2/3`, `UART4/5`, `I2C1–3`, `SPI2/3`, `CAN1/2`, `DAC`, `PWR`, `WWDG`.
-- **Bus `APB2` (`0x4001 0000`, giới hạn `PCLK2 ≤ 84 MHz`):** Gắn qua cầu AHB-to-APB2; chứa `TIM1`, `TIM8–TIM11`, `USART1/6`, `SPI1`, `ADC1–3`, `SYSCFG`, `SDIO`.
+Trong `STM32F407`, các ngoại vi được kết nối với hệ thống bus thông qua những miền bus khác nhau, chủ yếu gồm **`AHB1`** (*Advanced High-performance Bus 1* – Bus hiệu năng cao 1), **`AHB2`** (*Advanced High-performance Bus 2* – Bus hiệu năng cao 2), **`APB1`** (*Advanced Peripheral Bus 1* – Bus ngoại vi 1) và **`APB2`** (*Advanced Peripheral Bus 2* – Bus ngoại vi 2). Việc phân chia này nhằm tổ chức đường truy cập giữa lõi xử lý, bộ nhớ và các ngoại vi, đồng thời cho phép từng nhóm ngoại vi hoạt động với miền clock phù hợp. Các địa chỉ cơ sở của từng miền bus cũng được sử dụng để xác định vùng địa chỉ ánh xạ thanh ghi của các ngoại vi trực thuộc.
+
+**`AHB1`** hoạt động trong miền clock `HCLK`, với tần số tối đa `168 MHz`. Miền bus này kết nối các ngoại vi và khối chức năng quan trọng như `GPIOA–GPIOI`, `RCC`, `CRC`, `Flash Interface`, `DMA1` và `DMA2`. Đây là nhóm có vai trò đáng kể trong việc truy cập bộ nhớ, điều khiển các cổng vào ra và quản lý hoạt động của hệ thống. Vùng địa chỉ ngoại vi `AHB1` bắt đầu tại `0x4002 0000`.
+
+**`AHB2`** cũng thuộc miền clock `HCLK` và có tần số tối đa `168 MHz`. Bus này kết nối một số ngoại vi có chức năng chuyên biệt như `USB OTG FS`, `DCMI` và `RNG`. Việc bố trí các ngoại vi này trên một miền bus riêng giúp tổ chức truy cập và trao đổi dữ liệu với các khối chức năng tương ứng. Vùng địa chỉ ngoại vi `AHB2` bắt đầu tại `0x5000 0000`.
+
+**`APB1`** được kết nối với hệ thống AHB thông qua cầu `AHB-to-APB1`. Đây là miền bus dành cho nhiều ngoại vi điều khiển và giao tiếp thông dụng, bao gồm `TIM2–TIM7`, `TIM12–TIM14`, `USART2/3`, `UART4/5`, `I2C1–I2C3`, `SPI2/SPI3`, `CAN1/CAN2`, `DAC`, `PWR` và `WWDG`. Tần số `PCLK1` tối đa là `42 MHz`. Vùng địa chỉ ngoại vi `APB1` bắt đầu tại `0x4000 0000`.
+
+**`APB2`** được kết nối với hệ thống AHB thông qua cầu `AHB-to-APB2`, có giới hạn tần số `PCLK2` tối đa là `84 MHz`. Miền bus này kết nối các ngoại vi như `TIM1`, `TIM8–TIM11`, `USART1/USART6`, `SPI1`, `ADC1–ADC3`, `SYSCFG` và `SDIO`. Đây là nhóm bao gồm các ngoại vi có yêu cầu về tốc độ hoạt động tương đối cao, chẳng hạn bộ chuyển đổi `ADC` và các bộ định thời nâng cao. Vùng địa chỉ ngoại vi `APB2` bắt đầu tại `0x4001 0000`.
+
+Cần phân biệt tần số của bus `APB` với tần số clock thực tế cấp cho bộ định thời. Trong `STM32F407`, khi bộ chia trước (`prescaler`) của `APB` bằng `1`, clock của Timer bằng `PCLK` tương ứng; khi `prescaler` lớn hơn `1`, clock của Timer được nhân đôi so với `PCLK`. Vì vậy, với cấu hình `HCLK = 168 MHz`, `APB1 prescaler = 4` và `APB2 prescaler = 2`, ta có `PCLK1 = 42 MHz`, `PCLK2 = 84 MHz`, trong khi clock cấp cho các Timer `APB1` và `APB2` lần lượt là `84 MHz` và `168 MHz`. Quy tắc này cần được tính đến khi cấu hình `Prescaler` và `ARR` để tạo khoảng thời gian hoặc tần số tín hiệu mong muốn.
+
+Trong kiến trúc `STM32F407`, hệ thống `AHB` và `APB` không chỉ đảm nhiệm việc truyền dữ liệu mà còn được tổ chức thành các miền clock riêng. Clock từ khối **`RCC`** (*Reset and Clock Control* – Khối điều khiển reset và xung nhịp) được phân phối đến các miền bus thông qua hệ thống bộ chia tần số. `HCLK` là clock của miền `AHB`, trong khi `PCLK1` và `PCLK2` lần lượt là clock của hai miền `APB`. Việc sử dụng các bộ chia khác nhau cho phép lựa chọn tần số phù hợp với đặc tính hoạt động của từng nhóm ngoại vi.
+
+Các cầu `AHB-to-APB1` và `AHB-to-APB2` đảm nhiệm việc kết nối các giao dịch giữa miền `AHB` và hai miền `APB`. Nhờ đó, CPU có thể truy cập các thanh ghi ngoại vi `APB` thông qua không gian địa chỉ được ánh xạ, mặc dù các ngoại vi này hoạt động trên những miền bus có tần số thấp hơn `HCLK`. Trước khi sử dụng một ngoại vi, chương trình còn phải bật clock tương ứng thông qua các thanh ghi `RCC`. Đây là cơ sở để hiểu tại sao việc xác định đúng bus và bật đúng bit clock là bước cần thiết trong quá trình cấu hình ngoại vi.
 
 ---
 
-### 1.3.2 Bản đồ bộ nhớ 4 GB (`Memory-Mapped I/O`)
+### 1.3.2 Bản đồ bộ nhớ 4 GB (`Memory-Mapped I/O`) *(Tổng quan bắt buộc; chi tiết tự học)*
 
-Lõi 32-bit quản lý không gian địa chỉ tuyến tính `4 GB` (`0x0000 0000` – `0xFFFF FFFF`). Mọi vùng nhớ và thanh ghi ngoại vi đều dùng chung cơ chế đọc/ghi qua địa chỉ (**Memory-Mapped I/O**):
+Lõi 32-bit quản lý một **không gian địa chỉ tuyến tính `4 GB`** (`0x0000 0000` – `0xFFFF FFFF`), trong đó mọi vùng nhớ và thanh ghi ngoại vi đều dùng chung cơ chế đọc/ghi qua địa chỉ (**Memory-Mapped I/O**). Cần phân biệt rõ hai khái niệm có liên quan nhưng không đồng nhất: **không gian địa chỉ logic của CPU** là thống nhất (`0x0000 0000`–`0xFFFF FFFF`), còn **đường truyền dữ liệu vật lý** lại đi qua các tuyến bus khác nhau (`I-Code`, `D-Code`, `S-Bus`) và được định tuyến qua **Bus Matrix** tới từng Slave tương ứng. Vì vậy, việc dùng chung không gian địa chỉ không đồng nghĩa với việc mọi giao dịch đều đi trên một bus vật lý duy nhất.
+
+Trong không gian địa chỉ đó, **`Flash` (`0x0800 0000`)** đảm nhận vai trò lưu trữ ổn định mã lệnh chương trình, dữ liệu hằng số và bảng vector ngắt khi mất điện; **`SRAM1`/`SRAM2` (`0x2000 0000`)** chứa dữ liệu thay đổi trong quá trình chạy như biến toàn cục, biến cục bộ trên `Stack` và vùng cấp phát `Heap`; còn các vùng **`0x4000 0000`–`0x5003 FFFF`** ánh xạ trực tiếp tới thanh ghi điều khiển và dữ liệu của từng ngoại vi.
 
 | Phân vùng bộ nhớ | Dải địa chỉ vật lý | Kích thước | Chức năng trên `STM32F407VET6` |
 |---|:---:|:---:|---|
@@ -269,9 +286,9 @@ Lõi 32-bit quản lý không gian địa chỉ tuyến tính `4 GB` (`0x0000 00
 
 <div align="center">
 
-![Bảng phân bổ các Sector của bộ nhớ Flash STM32F40x](../images/ch01/fig_014.png)
+![Bảng phân bổ các Sector của bộ nhớ Flash STM32F40x](images/ch01/fig_1_11_diagram.png)
 
-*Hình 1.10 – Tổ chức Sector của bộ nhớ Flash STM32F40x (RM0090).*
+*Hình 1.11 – Tổ chức Sector của bộ nhớ Flash STM32F40x (RM0090).*
 
 </div>
 
@@ -280,14 +297,13 @@ Lõi 32-bit quản lý không gian địa chỉ tuyến tính `4 GB` (`0x0000 00
 
 <div align="center">
 
-![Bản đồ phân vùng không gian bộ nhớ SRAM và CCM RAM](../images/ch01/fig_015.png) &nbsp;&nbsp;&nbsp; ![Đường kết nối trực tiếp giữa CCM RAM và CPU D-Bus](../images/ch01/fig_016.png)
+![Bản đồ phân vùng không gian bộ nhớ SRAM và CCM RAM](images/ch01/fig_1_12_diagram.png) &nbsp;&nbsp;&nbsp; ![Đường kết nối trực tiếp giữa CCM RAM và CPU D-Bus](images/ch01/fig_1_12_ccm_ram_dbus.png)
 
-*Hình 1.11 – Phân vùng `SRAM1`/`SRAM2` (nối Bus Matrix) và `CCM RAM` (nối thẳng `D-Bus`, không qua Bus Matrix).*
+*Hình 1.12 – Phân vùng `SRAM1`/`SRAM2` (nối Bus Matrix) và `CCM RAM` (nối thẳng `D-Bus`, không qua Bus Matrix).*
 
 </div>
 
-> [!CAUTION] **Giới hạn phần cứng của `CCM RAM`:**
-> Do `CCM RAM` (`0x1000 0000`) nối thẳng vào `D-Bus` của CPU và không nối vào `Bus Matrix`, các bộ điều khiển `DMA1`/`DMA2` **không thể** đọc/ghi vào vùng nhớ này. Mọi bộ đệm phục vụ DMA bắt buộc phải đặt trong `SRAM1` hoặc `SRAM2`.
+Về mặt phần cứng, do `CCM RAM` (`0x1000 0000`) nối thẳng vào `D-Bus` của CPU mà không đi qua `Bus Matrix`, các bộ điều khiển `DMA1`/`DMA2` không thể đọc hoặc ghi vào vùng nhớ này. Vì vậy, mọi bộ đệm dữ liệu phục vụ truyền dẫn DMA bắt buộc phải đặt trong `SRAM1` hoặc `SRAM2`.
 
 #### Ví dụ tổng hợp: Đường đi khi CPU bật LED1 (`PA6`, Active-Low) trên Kit F4VE
 Giả sử `GPIOA` đã được cấp clock và `PA6` đã cấu hình Output:
@@ -295,71 +311,73 @@ Giả sử `GPIOA` đã được cấp clock và `PA6` đã cấu hình Output:
 2. Giao dịch đi qua **System Bus (`S-Bus`)** vào **AHB Bus Matrix**, được định tuyến sang trục **AHB1 (`168 MHz`)** tới khối **GPIOA**.
 3. Mạch phần cứng `GPIOA` xóa bit 6 trong `ODR` về `0` → kéo chân `PA6` xuống `0 V` → LED1 sáng.
 
+Lưu ý rằng các ví dụ đề cập `DMA1`/`DMA2` trong mục này nhằm làm rõ kiến trúc Bus Matrix và giới hạn phần cứng của `CCM RAM`; kỹ thuật lập trình và cấu hình DMA thuộc học phần *Ghép nối ngoại vi và Ứng dụng hệ thống nhúng*, không nằm trong phạm vi thực hành của học phần Cơ sở này.
+
 ---
 
 ## 1.4 Quá trình khởi động và môi trường thực thi
 
-Khởi động (**Boot**) là toàn bộ chuỗi thao tác đưa vi điều khiển từ thời điểm thoát Reset đến khi bắt đầu chạy `main()`, chia thành hai giai đoạn phần cứng và phần mềm.
+Trong phạm vi giáo trình này, quá trình khởi động (**Boot**) được xét là chuỗi thao tác đưa vi điều khiển từ thời điểm thoát trạng thái Reset cho đến khi bắt đầu thực thi hàm `main()`, bao gồm hai giai đoạn liên tiếp là khởi động phần cứng (*Hardware Boot*) và khởi động phần mềm (*Software Startup*). Trên thực tế, giữa lúc cấp nguồn và lúc mã người dùng chạy ổn định còn có thể tồn tại các bước trung gian ở mức mạch ổn áp, mạch giám sát nguồn hoặc trình nạp hệ thống tùy theo cấu hình khởi động. Việc nắm rõ ranh giới giữa phần việc do phần cứng tự động đảm nhiệm và phần việc do mã khởi động phần mềm thực hiện giúp lập trình viên hiểu đúng vì sao CPU có thể định vị chương trình đầu tiên và chuẩn bị đầy đủ dữ liệu trước khi vào `main()`.
 
 ### 1.4.1 Giai đoạn phần cứng (`Hardware Boot`)
 
 <div align="center">
 
-![Sơ đồ mạch Reset gốc từ Figure 20 RM0090](../images/ch02_v2/fig_02_6a_reset_circuit.png)
+![Sơ đồ mạch Reset gốc từ Figure 20 RM0090](images/ch01/fig_1_13_reset_circuit.png)
 
-*Hình 1.12a – Sơ đồ gốc mạch tạo tín hiệu Reset hệ thống trên STM32F405xx/07xx (RM0090 Rev 21, Figure 20).*
+*Hình 1.13 – Sơ đồ gốc mạch tạo tín hiệu Reset hệ thống trên STM32F405xx/07xx (RM0090 Rev 21, Figure 20).*
 
 </div>
 
 <div align="center">
 
-![Sơ đồ mạch nguyên lý cấu hình chân BOOT](../images/ch02/fig_028.png) &nbsp;&nbsp;&nbsp; ![Sơ đồ khối 5 giai đoạn khởi động Boot Sequence STM32F407](../images/ch02_v2/fig_02_6_boot_sequence.png)
+![Sơ đồ mạch nguyên lý cấu hình chân BOOT](images/ch01/fig_1_14_boot_and_startup.png) &nbsp;&nbsp;&nbsp; ![Sơ đồ khối 5 giai đoạn khởi động Boot Sequence STM32F407](images/ch02_v2/fig_02_6_boot_sequence.png)
 
-*Hình 1.12b – Mạch chọn chân `BOOT0`/`BOOT1` và 5 khối của chuỗi khởi động (`Hardware Boot` → `Software Startup`).*
+*Hình 1.14 – Mạch chọn chân `BOOT0`/`BOOT1` và 5 khối của chuỗi khởi động (`Hardware Boot` → `Software Startup`).*
 
 </div>
 
-1. **Ổn định nguồn & nhả Reset:** Khi `V_DD` đạt ngưỡng hoạt động và `NRST` lên mức cao, mạch Reset bên trong giải phóng lõi Cortex-M4.
-2. **Lấy mẫu chân `BOOT0` và `BOOT1` (`PB2`):** Phần cứng chốt mức logic hai chân để quyết định vùng nhớ ánh xạ về địa chỉ gốc `0x0000 0000` (**Boot Aliasing**):
+Quan sát **Hình 1.13** và **Hình 1.14**, giai đoạn khởi động phần cứng bắt đầu khi điện áp nguồn `V_DD` vượt qua ngưỡng hoạt động cho phép và mạch tạo Reset nội tại phối hợp với chân vật lý `NRST` nhả tín hiệu Reset cho lõi Cortex-M4. Theo tài liệu tham chiếu RM0090, vi điều khiển không chốt cấu hình khởi động tại đúng khoảnh khắc `NRST` chuyển mức, mà thực hiện lấy mẫu mức logic trên hai chân `BOOT0` và `BOOT1` (`PB2`) tại **cạnh lên thứ tư của xung nhịp `SYSCLK` sau khi thoát Reset**. Cơ chế trễ bốn chu kỳ xung nhịp này bảo đảm tín hiệu trên hai chân cấu hình đã ổn định trước khi phần cứng quyết định vùng nhớ khởi động.
 
-| `BOOT0` | `BOOT1` (`PB2`) | Vùng nhớ ánh xạ về `0x0000 0000` | Chế độ khởi động |
-| :---: | :---: | :--- | :--- |
-| `0` | `X` | **Main Flash** (`0x0800 0000`) | Chạy chương trình người dùng *(mặc định trên Kit F4VE)*. |
-| `1` | `0` | **System Memory** (`0x1FFF 0000`) | Chạy Bootloader gốc của ST (nạp qua USART1/USB DFU). |
-| `1` | `1` | **Embedded SRAM** (`0x2000 0000`) | Chạy chương trình nạp trực tiếp trong SRAM. |
+Sau khi lấy mẫu, bộ điều khiển bộ nhớ sử dụng cơ chế ánh xạ địa chỉ phần cứng (**Memory Aliasing**) để ánh xạ vùng nhớ được chọn vào vùng địa chỉ boot alias bắt đầu tại `0x0000 0000`. Cần phân biệt rõ đây là thao tác ánh xạ địa chỉ của bộ giải mã bus chứ không phải sao chép dữ liệu vật lý: mỗi vùng nhớ vẫn giữ nguyên địa chỉ thực của mình trong không gian địa chỉ 4 GB (`0x0800 0000` đối với Main Flash, `0x1FFF 0000` đối với System Memory và `0x2000 0000` đối với Embedded SRAM), đồng thời xuất hiện tương ứng tại cửa sổ `0x0000 0000` khi được chọn làm nguồn khởi động.
 
-3. **Đọc 2 từ đầu tiên của Vector Table tại `0x0000 0000`:**
-   - Word `0x0000 0000` → Nạp giá trị khởi tạo vào **`MSP`**.
-   - Word `0x0000 0004` → Nạp địa chỉ **`Reset_Handler`** vào **`PC`**.
+| `BOOT0` | `BOOT1` (`PB2`) | Vùng nhớ vật lý (địa chỉ thực) | Vùng ánh xạ tại `0x0000 0000` | Chế độ khởi động |
+| :---: | :---: | :--- | :--- | :--- |
+| `0` | `X` | **Main Flash** (`0x0800 0000`) | Boot alias trỏ về Main Flash | Chạy chương trình người dùng *(mặc định trên Kit F4VE)*. |
+| `1` | `0` | **System Memory** (`0x1FFF 0000`) | Boot alias trỏ về System Memory | Chạy Bootloader gốc của ST (hỗ trợ `USART1`, `USART3`, `CAN2`, `USB OTG FS DFU` tùy phiên bản chip theo AN2606). |
+| `1` | `1` | **Embedded SRAM** (`0x2000 0000`) | Boot alias trỏ về Embedded SRAM | Chạy chương trình nạp trực tiếp trong SRAM *(phục vụ gỡ lỗi nhanh hoặc kiểm thử không ghi Flash)*. |
+
+Khi vùng nhớ khởi động đã được ánh xạ về `0x0000 0000`, lõi Cortex-M4 tự động đọc hai từ dữ liệu 32-bit đầu tiên của bảng vector ngắt (**Vector Table**) thông qua vùng boot alias này. Cụ thể, từ thứ nhất tại `0x0000 0000` chứa giá trị khởi tạo ban đầu cho con trỏ ngăn xếp chính **`MSP`**, còn từ thứ hai tại `0x0000 0004` chứa địa chỉ của trình phục vụ **`Reset_Handler`** để nạp vào thanh ghi đếm chương trình **`PC`**. Hai giá trị này là các dữ liệu khởi tạo hệ thống (địa chỉ ngăn xếp và địa chỉ điểm vào chương trình), không phải mã lệnh thực thi trực tiếp; ngay sau khi nạp xong `MSP` và `PC`, CPU bắt đầu giải mã và thực thi các lệnh đầu tiên tại địa chỉ của `Reset_Handler`.
 
 ---
 
-### 1.4.2 Giai đoạn phần mềm (`Software Startup` & Môi trường C Runtime)
+### 1.4.2 Giai đoạn phần mềm (`Software Startup` & Môi trường C Runtime) *(Chi tiết Startup & Linker Script: Tự học)*
 
-Ngay khi `PC` nhận địa chỉ `Reset_Handler` từ Vector Table, phần mềm khởi động (nằm trong tệp startup như `startup_stm32f407xx.s` và tệp `system_stm32f4xx.c`) thực hiện tuần tự:
+Ngay sau khi `PC` nhận địa chỉ của `Reset_Handler` từ bảng vector ngắt, quá trình điều khiển chuyển sang giai đoạn khởi động phần mềm do tệp startup (chẳng hạn `startup_stm32f407xx.s`), tệp cấu hình hệ thống (`system_stm32f4xx.c`) và thư viện C Runtime đảm nhiệm. Trình tự thực thi cụ thể giữa các bước khởi tạo dữ liệu, gọi `SystemInit()` và nạp thư viện chuẩn không cố định duy nhất mà phụ thuộc vào tệp startup, kịch bản liên kết (Linker Script) và bộ trình dịch sử dụng (Keil ARMCC/ARMCLANG hay GCC). Chẳng hạn, trong tệp startup chuẩn của ST cho GCC, `Reset_Handler` lần lượt sao chép vùng `.data`, xóa vùng `.bss`, gọi `SystemInit()`, gọi `__libc_init_array()` rồi mới nhảy vào `main()`; trong khi ở Keil MDK, `Reset_Handler` thường gọi `SystemInit()` trước rồi mới chuyển sang hàm `__main` của thư viện C Runtime để khởi tạo `.data`/`.bss` và gọi hàm `main()` của người dùng.
 
 ```text
-[1. Nguồn ổn định, nhả NRST] ──► [2. Chốt BOOT0/BOOT1 → Ánh xạ 0x0000 0000]
-                                                │
-                                                ▼
-[4. Nạp MSP (0x0000 0000)]   ◄── [3. Đọc Vector Table]
-            │
-            ▼
-[5. Nạp PC (0x0000 0004)]    ──► [6. Thực thi Reset_Handler (startup_stm32f407xx.s)]
-                                                │
-                                                ▼
-[8. Gọi SystemClock_Config() trong main()] ◄── [7. SystemInit() → Copy .data, Xóa .bss, C Runtime (__main)]
+[1. Nguồn ổn định, nhả NRST]
+        │
+        ▼
+[2. Lấy mẫu BOOT0/BOOT1 tại cạnh lên thứ 4 của SYSCLK → Memory Aliasing về 0x0000 0000]
+        │
+        ▼
+[3. Đọc 2 từ đầu của Vector Table qua boot alias: MSP ← [0x0000 0000], PC ← [0x0000 0004]]
+        │
+        ▼
+[4. Thực thi Reset_Handler (startup_stm32f407xx.s)]
+        │   (Thứ tự các bước dưới đây phụ thuộc Startup & Toolchain)
+        ├── Khởi tạo vùng nhớ C: Copy .data từ Flash sang RAM, xóa .bss về 0
+        ├── Gọi SystemInit() (FPU, VTOR, thiết lập hệ thống tùy phiên bản)
+        └── Khởi tạo thư viện C Runtime (__main / __libc_init_array)
+        │
+        ▼
+[5. Vào hàm main() → Cấu hình hệ thống/ngoại vi (ví dụ gọi SystemClock_Config() trên dự án mẫu)]
 ```
 
-- **Vai trò của Linker Script (`.sct` trong Keil / `.ld` trong GCC):** Quy định vị trí đặt từng phân vùng bộ nhớ:
-  - `.text` (mã lệnh) và `.rodata` (hằng số `const`) nằm trong **Flash** (`0x0800 0000+`).
-  - `.data` (biến toàn cục/static có giá trị khởi tạo `≠ 0`): giá trị ban đầu lưu trong Flash, lúc khởi động được sao chép sang **SRAM1** (`0x2000 0000+`).
-  - `.bss` (biến toàn cục/static chưa khởi tạo hoặc `= 0`): được xóa toàn bộ về `0` trong **SRAM1**.
-- **Phân biệt `SystemInit()` và `SystemClock_Config()`:**
-  - `SystemInit()` được gọi **trước** `main()` (trong `Reset_Handler`): thường bật FPU (`SCB->CPACR`), đưa RCC về trạng thái mặc định (chạy HSI `16 MHz`) và thiết lập `SCB->VTOR` (tùy cấu hình dự án).
-  - `SystemClock_Config()` được gọi **bên trong** `main()`: chủ động nâng xung nhịp từ `HSI 16 MHz` lên cấu hình mục tiêu (`HSE 8 MHz → PLL 168 MHz`).
+Để chương trình C vận hành đúng, **Linker Script** (tệp `.sct` trong Keil hoặc `.ld` trong GCC) đóng vai trò phân bổ các phân vùng logic của mã chương trình vào bộ nhớ vật lý. Phân vùng mã lệnh (`.text`) và hằng số chỉ đọc (`.rodata`) thường được đặt trong bộ nhớ không bay hơi **Flash** (bắt đầu từ `0x0800 0000`) để tồn tại lâu dài ngay cả khi mất nguồn. Đối với các biến toàn cục hoặc biến `static` có giá trị khởi tạo khác `0` (phân vùng `.data`), giá trị khởi tạo ban đầu được lưu giữ trong Flash, nhưng trước khi vào `main()`, mã startup phải sao chép chúng sang vùng RAM được chỉ định (có thể là `SRAM1`, `SRAM2` hoặc `CCM RAM` tùy cấu hình trong `.sct`/`.ld`) để CPU có thể đọc và ghi đè trong quá trình chạy. Ngược lại, các biến toàn cục hoặc `static` chưa khởi tạo tường minh hoặc khởi tạo bằng `0` (phân vùng `.bss`) không cần lưu bản sao trong Flash mà chỉ cần được mã startup ghi giá trị `0` vào vùng RAM tương ứng theo đúng quy chuẩn ngôn ngữ C.
 
-*(Lưu ý: Thứ tự chính xác giữa `SystemInit()` và khâu khởi tạo `.data`/`.bss`/`__main` phụ thuộc vào tệp startup của trình biên dịch Keil ARMCC hay GCC; sinh viên cần mở trực tiếp file `startup_stm32f407xx.s` trong dự án để đối chiếu.)*
+Trong quá trình này, cần phân biệt rõ vai trò của hai hàm `SystemInit()` và `SystemClock_Config()`. Về mặt phần cứng, ngay khi thoát Reset, bộ điều khiển xung nhịp `RCC` đã tự động mặc định dùng nguồn dao động nội `HSI 16 MHz`. Hàm `SystemInit()` được gọi từ bên trong `Reset_Handler` (trước `main()`) để thực hiện các thiết lập hệ thống nền tảng tùy theo từng phiên bản thư viện CMSIS và cấu hình dự án, chẳng hạn như cấp quyền truy cập cho khối tính toán dấu chấm động `FPU` thông qua thanh ghi `SCB->CPACR`, cấu hình địa chỉ bảng vector ngắt `SCB->VTOR` hoặc thiết lập trạng thái khởi đầu cho khối `RCC`. Trong khi đó, `SystemClock_Config()` là hàm mức ứng dụng thường được gọi ở đầu hàm `main()` (do STM32CubeMX sinh ra hoặc lập trình viên tự viết) nhằm chuyển đổi xung nhịp hệ thống từ trạng thái mặc định sau Reset sang cấu hình mục tiêu của bài toán — ví dụ trên dự án mẫu của Kit F4VE là kích hoạt thạch anh ngoài `HSE 8 MHz` và bộ nhân tần `Main PLL` để đạt `168 MHz`, chứ không phải cấu hình mặc định bắt buộc cho mọi ứng dụng STM32F407. Sinh viên có thể mở trực tiếp tệp `startup_stm32f407xx.s` và `system_stm32f4xx.c` trong dự án Keil hoặc CubeIDE để đối chiếu thứ tự thực thi thực tế của toolchain đang sử dụng.
 
 ---
 
@@ -406,15 +424,15 @@ Thanh ghi **`RCC_CSR`** (Offset `0x74` tại `RCC_BASE = 0x4002 3800`) lưu các
 | 25 | `BORRSTF` | Reset do mạch Brown-out (`BOR`) |
 | 24 | `RMVF` | Ghi `1` vào bit này để **xóa tất cả các cờ Reset** trên |
 
-**Quy trình kiểm tra chuẩn khi khởi động:** Đọc `RCC->CSR` ở đầu `main()` để ghi nhận nguyên nhân Reset (lưu vào biến trạng thái hoặc bật LED chỉ thị), sau đó **bắt buộc ghi `RCC->CSR |= RCC_CSR_RMVF;`** (hoặc gọi `__HAL_RCC_CLEAR_RESET_FLAGS()`) để xóa cờ cũ cho lần kiểm tra kế tiếp.
+**Quy trình kiểm tra chuẩn khi khởi động:** Trong thực tế gỡ lỗi, việc biết hệ thống vừa khởi động lại do cấp nguồn mới, do nhấn `NRST`, do phần mềm tự reset hay do bộ giám sát Watchdog (`IWDG`/`WWDG`) giúp khoanh vùng nhanh nguyên nhân treo mạch hoặc sụt áp. Vì các cờ trong `RCC->CSR` tích lũy qua các lần Reset nếu không được xóa, phần mềm cần đọc và **lưu giá trị `RCC->CSR` vào biến trạng thái trước**, sau đó mới ghi `RCC->CSR |= RCC_CSR_RMVF;` (hoặc gọi `__HAL_RCC_CLEAR_RESET_FLAGS()`) để xóa sạch cờ cũ cho lần kiểm tra kế tiếp.
 
 ---
 
-## 1.6 Hệ thống nguồn và chế độ tiết kiệm năng lượng
+## 1.6 Hệ thống nguồn và chế độ tiết kiệm năng lượng *(Đọc thêm / Tự học)*
 
 ### 1.6.1 Khối `PWR` và 4 chế độ hoạt động
 
-Khối **PWR** (Power Controller, trên bus `APB1` tại `0x4000 7000`, cần bật `RCC_APB1ENR_PWREN` trước khi cấu hình) phối hợp với thanh ghi điều khiển lõi `SCB->SCR` để đưa STM32F407 vào các trạng thái tiêu thụ năng lượng khác nhau:
+Trong các hệ thống nhúng dùng pin hoặc yêu cầu giảm nhiệt độ hoạt động, việc quản lý nguồn nhằm cân bằng giữa hiệu năng tính toán và công suất tiêu thụ bằng cách chủ động tắt bớt xung nhịp CPU, tắt các dao động chính hoặc ngắt nguồn miền lõi khi hệ thống ở trạng thái nhàn rỗi. Khối **PWR** (Power Controller, trên bus `APB1` tại `0x4000 7000`, cần bật `RCC_APB1ENR_PWREN` trước khi cấu hình) phối hợp với thanh ghi điều khiển lõi `SCB->SCR` để đưa STM32F407 vào các chế độ tiêu thụ năng lượng khác nhau:
 
 | Chế độ | Trạng thái CPU | Xung nhịp hệ thống (`PLL/HSI/HSE`) | Duy trì `SRAM` & Thanh ghi | Đường thoát / Đánh thức (Wake-up) |
 |---|---|---|---|---|
@@ -423,15 +441,15 @@ Khối **PWR** (Power Controller, trên bus `APB1` tại `0x4000 7000`, cần b�
 | **`Stop`** | **Dừng** | **Dừng** `HSI`, `HSE`, `PLL` (`LSI`/`LSE` có thể chạy) | **Duy trì SRAM & thanh ghi** | Ngắt ngoài `EXTI` (kể cả `RTC Alarm/Wakeup` qua EXTI); thoát ra chạy lại từ **`HSI`** |
 | **`Standby`** | **Tắt miền nguồn `1.2 V`** | **Tắt hết** (trừ `LSI`/`LSE` nếu bật cho Backup) | **Mất toàn bộ SRAM1/2 & thanh ghi** | Chân `WK_UP` (`PA0`), `NRST`, `IWDG`, `RTC`; thoát ra tương đương **khởi động lại từ đầu** |
 
+Sự khác biệt lớn nhất giữa ba chế độ tiết kiệm năng lượng nằm ở mức độ bảo toàn ngữ cảnh và cách thức phục hồi khi thức dậy. Ở chế độ **`Sleep`**, chỉ riêng lõi CPU tạm dừng nạp lệnh trong khi cây xung nhịp và mọi ngoại vi vẫn chạy bình thường, nên CPU có thể tiếp tục ngay tại câu lệnh kế tiếp khi có bất kỳ ngắt nào xảy ra. Sang chế độ **`Stop`**, toàn bộ xung nhịp tốc độ cao (`HSI`, `HSE`, `PLL`) đều bị dừng để giảm sâu dòng tiêu thụ nhưng dữ liệu trên `SRAM` và thanh ghi vẫn được giữ nguyên; khi được đánh thức qua `EXTI`, CPU chạy tiếp nhưng đang tạm dùng `HSI (16 MHz)`. Ngược lại, ở chế độ **`Standby`**, miền nguồn `1.2 V` của lõi và SRAM bị tắt hoàn toàn (ngoại trừ Backup Domain nếu được cấp nguồn), nên khi có tín hiệu đánh thức, vi điều khiển không thể tiếp tục tại lệnh đang thực hiện mà phải đi lại toàn bộ chuỗi khởi động từ đầu giống như vừa Reset.
+
 ### 1.6.2 Thanh ghi `SCB->SCR`, lệnh `WFI`/`WFE` và lưu ý đánh thức
 
 - **`SCB->SCR` (System Control Register trong lõi Cortex-M4):**
   - `SLEEPDEEP` (bit 2): `0` → vào chế độ **`Sleep`**; `1` → kết hợp với bit `PDDS` trong `PWR->CR` để vào **`Stop`** (`PDDS = 0`) hoặc **`Standby`** (`PDDS = 1`).
   - `SLEEPONEXIT` (bit 1): Nếu đặt `= 1`, CPU tự động quay lại trạng thái ngủ ngay sau khi thoát khỏi một ISR (hữu ích cho hệ thống hoàn toàn hướng sự kiện).
-- **Lệnh vào chế độ ngủ:**
-  - `__WFI()` (*Wait For Interrupt*): Dừng CPU cho tới khi có ngắt hợp lệ.
-  - `__WFE()` (*Wait For Event*): Dừng CPU cho tới khi có sự kiện phần cứng (`SEV`/Event line).
-- **Lưu ý thực tế khi quay lại từ `Stop`:** Vì `HSE` và `PLL` bị tắt trong chế độ `Stop`, sau khi được đánh thức bởi `EXTI`, hệ thống đang chạy tạm bằng `HSI (16 MHz)` — phần mềm cần gọi lại `SystemClock_Config()` nếu muốn khôi phục tốc độ `168 MHz`. Ngoài ra, khi gỡ lỗi qua SWD, chế độ `Sleep`/`Stop` có thể làm mất kết nối Debugger nếu chưa cấu hình các bit giữ Debug trong `DBGMCU->CR`.
+- **Lệnh vào chế độ ngủ:** Khi phần mềm đã cấu hình xong `SLEEPDEEP`/`PDDS`, CPU thực thi lệnh **`__WFI()`** (*Wait For Interrupt*) trong trường hợp muốn tạm dừng cho tới khi có ngắt hợp lệ đánh thức, hoặc **`__WFE()`** (*Wait For Event*) khi hệ thống đồng bộ bằng tín hiệu sự kiện phần cứng (`Event line` / `SEV`) mà không cần nhảy vào ISR.
+- **Lưu ý thực tế khi quay lại từ `Stop`:** Vì `HSE` và `PLL` bị tắt trong chế độ `Stop`, sau khi được đánh thức bởi `EXTI`, phần mềm cần gọi lại `SystemClock_Config()` nếu muốn khôi phục tốc độ `168 MHz`. Ngoài ra, khi gỡ lỗi qua SWD, chế độ `Sleep`/`Stop` có thể làm mất kết nối Debugger nếu chưa cấu hình các bit giữ Debug trong `DBGMCU->CR`.
 
 ---
 
@@ -445,18 +463,27 @@ $$
 P_{\text{dynamic}} = \alpha \cdot C \cdot V_{DD}^2 \cdot f
 $$
 
-Mặc định sau Reset, khối **RCC** (`0x4002 3800`) ngắt xung nhịp tới hầu hết ngoại vi thông qua cơ chế **Clock Gating** (Hình 1.13a–b) nhằm giảm công suất tiêu thụ động *(lưu ý: Clock Gating không triệt tiêu dòng rò tĩnh của transistor)*.
+Mặc định sau Reset, khối **RCC** (`0x4002 3800`) ngắt xung nhịp tới hầu hết ngoại vi thông qua cơ chế **Clock Gating** (Hình 1.15) nhằm giảm công suất tiêu thụ động *(lưu ý: Clock Gating không triệt tiêu dòng rò tĩnh của transistor)*.
 
 <div align="center">
 
-![Vùng Clock Enable trích từ Figure 21 RM0090](../images/ch02_v2/fig_02_1a_clock_gating.png) &nbsp;&nbsp;&nbsp; ![Sơ đồ khối phân rã cơ chế Clock Gating](../images/ch02_v2/fig_02_1_clock_gating.png)
+![Vùng Clock Enable trích từ Figure 21 RM0090](images/ch01/fig_1_15_clock_gating.png) &nbsp;&nbsp;&nbsp; ![Sơ đồ khối phân rã cơ chế Clock Gating](images/ch02_v2/fig_02_1_clock_gating.png)
 
-*Hình 1.13 – Cổng cho phép xung nhịp (RM0090 Figure 21) và mô hình 4 khối của cơ chế Clock Gating.*
+*Hình 1.15 – Cổng cho phép xung nhịp (RM0090 Figure 21) và mô hình 4 khối của cơ chế Clock Gating.*
 
 </div>
 
-> [!IMPORTANT] **Quy tắc bắt buộc:**
-> Luôn bật bit Enable của ngoại vi trong `RCC->AHB1ENR` / `APB1ENR` / `APB2ENR` **và đọc lại thanh ghi RCC** (`(void)RCC->AHB1ENR;`) để đồng bộ trễ bus **trước khi** ghi bất kỳ thanh ghi cấu hình nào của ngoại vi đó.
+Về mặt mô hình logic (**Hình 1.15**), cơ chế `Clock Gating` có thể được biểu diễn bằng một cổng cho phép xung nhịp: khi bit Enable tương ứng trong thanh ghi `RCC` được đặt bằng `1`, clock được phân phối đến ngoại vi; khi bit này bằng `0`, clock của ngoại vi bị dừng. Trong phần cứng thực tế, mạch cho phép clock được thiết kế chuyên biệt để bảo đảm quá trình đóng/ngắt không tạo ra các xung clock giả hoặc xung không hợp lệ. Khi clock bị dừng, các mạch tuần tự đồng bộ bên trong ngoại vi không tiếp tục cập nhật trạng thái theo cạnh xung nhịp, giúp giảm công suất tiêu thụ động trên toàn chip (dù không loại bỏ hoàn toàn dòng rò tĩnh của transistor), đồng thời khiến ngoại vi không thể hoạt động hoặc chốt giá trị cấu hình cho đến khi clock được cấp trở lại.
+
+Khi bật clock cho một ngoại vi qua `RCC->AHB1ENR` / `APB1ENR` / `APB2ENR`, phần mềm cần phân biệt giữa thời điểm ghi thành công bit Enable vào thanh ghi `RCC` và thời điểm xung nhịp thực sự có hiệu lực tại ngoại vi. Hai thời điểm này không trùng nhau do tồn tại độ trễ truyền và đồng bộ tín hiệu clock trong hệ thống bus. Theo **Errata Sheet ES0182** dành cho STM32F405/407, độ trễ sau khi bật clock có thể tương ứng với `2` chu kỳ `AHB` đối với ngoại vi ánh xạ trên `AHB`, hoặc `(1 + AHB/APB prescaler)` chu kỳ đối với ngoại vi ánh xạ trên `APB`. Tài liệu kỹ thuật này khuyến nghị các biện pháp xử lý như sử dụng lệnh `__DSB()` để chờ các thao tác truy cập trước đó hoàn tất, hoặc chèn số lệnh `NOP` thích hợp trước khi truy cập vào thanh ghi ngoại vi. Chẳng hạn, khi bật clock cho `GPIOA`, đoạn mã có thể viết như sau:
+
+```c
+RCC->AHB1ENR |= RCC_AHB1ENR_GPIOAEN;
+__DSB(); // Đồng bộ các thao tác truy cập bộ nhớ và ngoại vi
+GPIOA->MODER &= ~(3U << (6U * 2U));
+```
+
+Lệnh `__DSB()` giúp xử lý thứ tự và bảo đảm các thao tác ghi trước đó hoàn tất theo cơ chế của bộ xử lý. Khi thiết kế chương trình thực tế, người lập trình cần đối chiếu Errata Sheet và tài liệu của ngoại vi để lựa chọn biện pháp phù hợp, không nên mặc định rằng chỉ cần đọc lại thanh ghi `RCC` (ví dụ `(void)RCC->AHB1ENR;`) là đã loại bỏ được mọi độ trễ sau khi bật clock.
 
 ---
 
@@ -464,30 +491,34 @@ Mặc định sau Reset, khối **RCC** (`0x4002 3800`) ngắt xung nhịp tới
 
 <div align="center">
 
-![Sơ đồ khối bốn nguồn xung nhịp gốc STM32F407VET6](../images/ch02_v2/fig_02_2_clock_sources.png) &nbsp;&nbsp;&nbsp; ![Cấu hình phần cứng HSE/LSE từ Figure 22 RM0090](../images/ch02_v2/fig_02_2b_hse_lse_sources.png)
+![Sơ đồ khối bốn nguồn xung nhịp gốc STM32F407VET6](images/ch01/fig_1_16_clock_sources.png) &nbsp;&nbsp;&nbsp; ![Cấu hình phần cứng HSE/LSE từ Figure 22 RM0090](images/ch02_v2/fig_02_2b_hse_lse_sources.png)
 
-*Hình 1.14 – Bốn nguồn xung nhịp gốc (`HSI`, `HSE`, `LSI`, `LSE`) và cấu hình phần cứng `HSE`/`LSE` (RM0090 Figure 22).*
+*Hình 1.16 – Bốn nguồn xung nhịp gốc (`HSI`, `HSE`, `LSI`, `LSE`) và cấu hình phần cứng `HSE`/`LSE` (RM0090 Figure 22).*
 
 </div>
 
+Bốn nguồn xung nhịp `HSI`, `HSE`, `LSI` và `LSE` cung cấp các tín hiệu clock phục vụ những mục đích khác nhau trong STM32F407. Hai nguồn tốc độ cao **`HSI`** và **`HSE`** chủ yếu dùng cho hệ thống clock chính: `HSI` (`16 MHz`) là bộ dao động RC tích hợp sẵn bên trong chip để khởi động nhanh sau Reset, còn `HSE` sử dụng thạch anh ngoài (`8 MHz` trên Kit F4VE) nhằm đạt độ ổn định tần số cao làm nguồn tham chiếu cho `Main PLL`. Đối với các chức năng tần số thấp và duy trì khi tiết kiệm năng lượng, **`LSI`** là bộ dao động RC nội có công suất tiêu thụ thấp (`~32 kHz`), thường được sử dụng làm nguồn clock cho bộ giám sát độc lập `IWDG`, đồng thời cũng có thể được chọn làm nguồn clock cho `RTC` trong những ứng dụng không yêu cầu độ chính xác thời gian cao. Trong khi đó, **`LSE`** sử dụng thạch anh ngoài có tần số danh định `32,768 kHz`, thường được ưu tiên cho đồng hồ thời gian thực `RTC` nhờ độ ổn định tần số tốt và thuận tiện khi chia nhị phân xuống tần số `1 Hz`. Việc lựa chọn nguồn clock phụ thuộc vào yêu cầu độ chính xác, công suất tiêu thụ và chức năng của từng ngoại vi.
+
 | Nguồn | Tần số danh định | Loại dao động | Đặc tính & Phạm vi sử dụng chuẩn |
 | :---: | :---: | :--- | :--- |
-| **`HSI`** | `16 MHz` | RC nội | Mặc định sau Reset (~1% ở 25 °C, trôi theo nhiệt độ/`V_DD`); nguồn dự phòng khi CSS kích hoạt. |
+| **`HSI`** | `16 MHz` | RC nội | Mặc định sau Reset (sai số danh định khoảng `±1%` tại $T_A = 25\,^\circ\mathrm{C}$ theo thông số hiệu chuẩn; tần số có thể thay đổi theo điện áp nguồn và nhiệt độ); nguồn dự phòng khi CSS kích hoạt. |
 | **`HSE`** | **`8 MHz`** *(Kit F4VE)* | Thạch anh ngoài (`PH0`/`PH1`) hoặc Bypass | Độ ổn định cao; nguồn tham chiếu chuẩn cho `Main PLL` đạt `168 MHz`. |
-| **`LSI`** | `~32 kHz` | RC nội công suất thấp | Sai số lớn; cấp cho bộ giám sát `IWDG` và `RTC` dự phòng. |
+| **`LSI`** | `~32 kHz` | RC nội công suất thấp | Sai số lớn; cấp cho bộ giám sát `IWDG` và có thể dùng cho `RTC` khi không yêu cầu độ chính xác cao. |
 | **`LSE`** | `32.768 kHz` | Thạch anh ngoài (`PC14`/`PC15`) | $32\,768 = 2^{15}\text{ Hz}$ dễ chia xuống `1 Hz` cho đồng hồ thời gian thực `RTC`. |
 
 #### Hệ thống giám sát xung nhịp `CSS` (Clock Security System) *(Đọc thêm)*
 
 <div align="center">
 
-![Sơ đồ khối hệ thống giám sát an toàn xung nhịp CSS](../images/ch02_v2/fig_02_4_css.png)
+![Sơ đồ khối hệ thống giám sát an toàn xung nhịp CSS](images/ch01/fig_1_17_css.png)
 
-*Hình 1.15 – Cơ chế bảo vệ khi mất xung `HSE` của hệ thống `CSS`.*
+*Hình 1.17 – Cơ chế bảo vệ khi mất xung `HSE` của hệ thống `CSS`.*
 
 </div>
 
-Khi bật `RCC_CR_CSSON`: nếu `HSE` mất dao động, phần cứng tự động tắt `HSE`, chuyển `SYSCLK` về `HSI (16 MHz)` (nếu đang chạy từ `HSE`/`PLL`), dựng cờ `CSSF` trong `RCC->CIR`, phát ngắt **`NMI`** và kích hoạt ngõ **Break** của `TIM1`/`TIM8`. Trong `NMI_Handler()` cần xóa cờ `CSSC`, gọi `SystemCoreClockUpdate()` và đặt cờ báo cho vòng lặp chính xử lý an toàn.
+Khi bật `RCC_CR_CSSON`, phần cứng kích hoạt hệ thống giám sát an toàn xung nhịp `CSS` để theo dõi nguồn `HSE`. Nếu phát hiện `HSE` bị mất hoặc không còn dao động hợp lệ (ví dụ hỏng thạch anh hoặc chập chân dao động), phần cứng tự động vô hiệu hóa `HSE`. Trường hợp `HSE` đang được sử dụng trực tiếp làm `SYSCLK`, hoặc được dùng làm nguồn đầu vào cho `PLL` đang cấp clock hệ thống, phần cứng chuyển `SYSCLK` về `HSI (16 MHz)` và **vô hiệu hóa `PLL` có liên quan**.
+
+Đồng thời, phần cứng đặt cờ `CSSF` trong `RCC->CIR`, phát sinh sự kiện ngắt **`NMI`** và đưa tín hiệu lỗi tới ngõ vào **Break** của các bộ định thời điều khiển nâng cao `TIM1` và `TIM8`. Tuy nhiên, việc đầu ra PWM có chuyển về trạng thái an toàn hay không còn phụ thuộc vào cấu hình chức năng Break, các bit điều khiển đầu ra trong thanh ghi `TIMx_BDTR` và cấu hình trạng thái an toàn của từng kênh *(các bit `LOCK` chủ yếu kiểm soát khả năng thay đổi một số cấu hình sau khi khóa, không phải điều kiện bắt buộc để chức năng Break hoạt động)*. Trong `NMI_Handler()`, chương trình cần kiểm tra nguyên nhân ngắt, xóa cờ `CSSF` bằng cách ghi `1` vào bit `CSSC` trong `RCC->CIR`, cập nhật biến `SystemCoreClock` bằng `SystemCoreClockUpdate()` khi cần thiết và đặt cờ báo lỗi để vòng lặp chính xử lý an toàn, giữ cho phần xử lý bên trong `NMI` thật ngắn gọn.
 
 ---
 
@@ -495,43 +526,49 @@ Khi bật `RCC_CR_CSSON`: nếu `HSE` mất dao động, phần cứng tự đ�
 
 <div align="center">
 
-![Sơ đồ khối Main PLL trên STM32F407 theo RM0090](../images/ch02_v2/fig_02_3_main_pll.png)
+![Sơ đồ khối Main PLL trên STM32F407 theo RM0090](images/ch01/fig_1_18_main_pll.png)
 
-*Hình 1.16 – Cấu trúc 5 khối của `Main PLL` với bộ tham số chuẩn (`HSE = 8 MHz; M = 4, N = 168, P = 2, Q = 7`).*
+*Hình 1.18 – Cấu trúc 5 khối của `Main PLL` với bộ tham số chuẩn (`HSE = 8 MHz; M = 4, N = 168, P = 2, Q = 7`).*
 
 </div>
+
+Với nguồn `HSE = 8 MHz` đã chọn làm đầu vào tham chiếu, khối **`Main PLL`** (**Hình 1.18**) thực hiện ba công đoạn liên tiếp: chia trước bởi hệ số `M = 4` để đưa tần số vào bộ dao động điều khiển bằng điện áp (`VCO`) đạt `2 MHz` (đáp ứng dải `1–2 MHz` và giảm nhiễu pha jitter), nhân tần số lên `N = 168` để thu được `f_VCO-OUT = 336 MHz` (trong dải `192–432 MHz`), rồi tách ra hai ngõ ra độc lập là **`PLLCLK`** (chia `P = 2` tạo `168 MHz` cấp cho `SYSCLK`) và **`PLL48CK`** (chia `Q = 7` tạo `48 MHz`). Như vậy, `PLLCLK` và `PLL48CK` là hai nhánh đầu ra khác nhau của cùng một `VCO`, còn `SYSCLK` là tín hiệu sau bộ chọn nguồn `SW` của hệ thống. Riêng đối với nhánh `PLL48CK`, dù dùng chung ngõ ra `PLLQ` nhưng yêu cầu tần số của từng ngoại vi không hoàn toàn giống nhau: `USB OTG FS` bắt buộc yêu cầu đúng `48 MHz` để hoạt động chính xác, trong khi `RNG` và `SDIO` có thể sử dụng xung nhịp với tần số không vượt quá `48 MHz`. Do đó, việc lựa chọn các hệ số `PLL` cần đồng thời đáp ứng yêu cầu của toàn hệ thống và yêu cầu riêng của từng ngoại vi.
 
 Công thức và kiểm chứng ràng buộc theo **RM0090 Rev 21 (Mục 7.3.2)**:
-- $f_{\text{VCO-IN}} = \frac{\text{HSE}}{M} = \frac{8\text{ MHz}}{4} = 2\text{ MHz}$ *(hợp lệ trong dải $1 \dots 2\text{ MHz}$, khuyến nghị $2\text{ MHz}$ giảm jitter)*.
+- $f_{\text{VCO-IN}} = \frac{\text{HSE}}{M} = \frac{8\text{ MHz}}{4} = 2\text{ MHz}$ *(hợp lệ trong dải $1 \dots 2\text{ MHz}$)*.
 - $f_{\text{VCO-OUT}} = f_{\text{VCO-IN}} \times N = 2\text{ MHz} \times 168 = 336\text{ MHz}$ *(hợp lệ trong dải $192 \dots 432\text{ MHz}$)*.
 - $f_{\text{PLLCLK}} = \frac{f_{\text{VCO-OUT}}}{P} = \frac{336\text{ MHz}}{2} = 168\text{ MHz} \implies \text{SYSCLK} = 168\text{ MHz}$.
-- $f_{\text{PLL48CK}} = \frac{f_{\text{VCO-OUT}}}{Q} = \frac{336\text{ MHz}}{7} = 48\text{ MHz}$ *(cấp cho `USB OTG FS`, `RNG`, `SDIO`)*.
+- $f_{\text{PLL48CK}} = \frac{f_{\text{VCO-OUT}}}{Q} = \frac{336\text{ MHz}}{7} = 48\text{ MHz}$ *(`USB OTG FS` yêu cầu `48 MHz`; `RNG`, `SDIO` yêu cầu `≤ 48 MHz`)*.
 
 <div align="center">
 
-![Sơ đồ gốc toàn cảnh Figure 21 Clock tree từ RM0090](../images/ch02_v2/fig_02_5a_clock_tree_full.png)
+![Sơ đồ gốc toàn cảnh Figure 21 Clock tree từ RM0090](images/ch01/fig_1_19_clock_tree_full.png)
 
-*Hình 1.17a – Sơ đồ gốc Cây phân phối xung nhịp STM32F405xx/07xx (RM0090 Rev 21, Figure 21).*
+*Hình 1.19 – Sơ đồ gốc Cây phân phối xung nhịp STM32F405xx/07xx (RM0090 Rev 21, Figure 21).*
 
 </div>
 
 <div align="center">
 
-![Sơ đồ khối phân rã Cây phân phối xung nhịp STM32F407](../images/ch02_v2/fig_02_5_clock_tree_blocks.png)
+![Sơ đồ khối phân rã Cây phân phối xung nhịp STM32F407](images/ch01/fig_1_20_clock_tree_blocks.png)
 
-*Hình 1.17b – Phân rã 5 khối phân phối chính (`SW/SWS`, `HPRE`, `PPRE1`, `PPRE2`, `Timer ×2`) và ngõ xuất kiểm tra `MCO1`/`MCO2`.*
+*Hình 1.20 – Phân rã 5 khối phân phối chính (`SW/SWS`, `HPRE`, `PPRE1`, `PPRE2`, `Timer ×2`) và ngõ xuất kiểm tra `MCO1`/`MCO2`.*
 
 </div>
 
-#### Bảng tổng hợp miền xung nhịp chuẩn (áp dụng toàn giáo trình)
+Hai sơ đồ trên đảm nhận hai góc nhìn bổ trợ cho nhau: **Hình 1.19** trình bày toàn cảnh tất cả các nguồn clock và các nhánh phân phối của STM32F407 theo tài liệu gốc, trong khi **Hình 1.20** tách riêng đường đi trọng tâm từ `SYSCLK` qua các bộ chia đến `HCLK`, `PCLK1`, `PCLK2`, xung nhịp `Timer` và các ngõ xuất kiểm tra `MCO1`/`MCO2`. Trên đường truyền này, bộ chọn kênh (**MUX**) quyết định nguồn cấp cho `SYSCLK` (từ `HSI`, `HSE` hoặc `PLLCLK`). Cần phân biệt rõ hai trường bit `SW` và `SWS` trong `RCC_CFGR`: phần mềm ghi các bit `SW` để yêu cầu lựa chọn nguồn clock hệ thống, còn phần cứng cập nhật `SWS` để phản ánh nguồn clock đang thực sự được sử dụng; vì vậy khi chuyển nguồn, chương trình không được mặc định thao tác ghi `SW` có hiệu lực ngay mà phải kiểm tra trạng thái `SWS` trước khi tiếp tục các bước phụ thuộc vào tần số mới. Từ `SYSCLK`, xung nhịp đi qua bộ chia `HPRE` tạo ra `HCLK` cho lõi và trục `AHB`, sau đó tiếp tục qua các bộ chia `PPRE1` và `PPRE2` để hạ tần số xuống đúng giới hạn của hai bus ngoại vi `APB1` và `APB2`, kèm nhánh nhân đôi tự động cho các bộ định thời (`Timer ×2`) khi hệ số chia lớn hơn `1`.
+
+#### Bảng tổng hợp miền xung nhịp chuẩn trên Kit F4VE (áp dụng toàn giáo trình)
 
 | Miền xung nhịp | Bộ chia / Quy tắc | Tần số chuẩn | Ghi chú quan trọng |
 |---|---| :---: |---|
-| `SYSCLK` / `HCLK` | `SW = PLL`, `HPRE = /1` | **`168 MHz`** | CPU, Flash, SRAM, DMA, GPIO, SysTick (`/1`) |
+| `SYSCLK` / `HCLK` | `SW = PLL`, `HPRE = /1` | **`168 MHz`** | CPU, Flash, SRAM, DMA và bus AHB. `SysTick` chọn `HCLK` hoặc `HCLK/8` tùy cấu hình `CLKSOURCE` trong `SysTick->CTRL`. |
 | `PCLK1` (APB1) | `PPRE1 = /4` (`≤ 42 MHz`) | **`42 MHz`** | I2C, DAC, USART2/3, thanh ghi ngoại vi APB1 |
 | **`TIM_APB1`** (`TIM2–7, 12–14`) | Do `PPRE1 = 4 > 1` → **`× 2`** | **`84 MHz`** | **Không lấy nhầm `42 MHz`** khi tính PSC/ARR |
 | `PCLK2` (APB2) | `PPRE2 = /2` (`≤ 84 MHz`) | **`84 MHz`** | ADC, SPI1, USART1/6, SYSCFG |
 | **`TIM_APB2`** (`TIM1, 8–11`) | Do `PPRE2 = 2 > 1` → **`× 2`** | **`168 MHz`** | **Không lấy nhầm `84 MHz`** khi tính PSC/ARR |
+
+*(Lưu ý: Đây là cấu hình chuẩn của Kit F4VE được sử dụng làm cơ sở tính toán xuyên suốt trong các chương Timer tiếp theo, không phải cấu hình mặc định cố định cho mọi ứng dụng STM32F407.)*
 
 ---
 
@@ -542,11 +579,18 @@ Công thức và kiểm chứng ràng buộc theo **RM0090 Rev 21 (Mục 7.3.2)*
 | `RCC_CR` | `0x00` | `HSION/HSIRDY` `[1:0]`, `HSEON/HSERDY` `[17:16]`, `HSEBYP` `[18]`, `CSSON` `[19]`, `PLLON/PLLRDY` `[25:24]` |
 | `RCC_PLLCFGR` | `0x04` | `PLLM` `[5:0]`, `PLLN` `[14:6]`, `PLLP` `[17:16]`, `PLLSRC` `[22]`, `PLLQ` `[27:24]` → Chuẩn `168 MHz`: **`0x07402A04`** |
 | `RCC_CFGR` | `0x08` | `SW` `[1:0]`, `SWS` `[3:2]`, `HPRE` `[7:4]`, `PPRE1` `[12:10]`, `PPRE2` `[15:13]`, `MCO1/2` |
-| `RCC_CIR` | `0x0C` | Cờ và xóa cờ ngắt clock (`CSSF`, `CSSC`) |
+| `RCC_CIR` | `0x0C` | Cờ và điều khiển ngắt liên quan đến trạng thái nguồn clock; `CSSF` được phần cứng đặt khi phát hiện lỗi `HSE`, phần mềm ghi `1` vào `CSSC` để xóa cờ |
 | `RCC_AHB1ENR` | `0x30` | Bật/tắt Clock Gating cho `GPIOA..I`, `DMA1/2`, `CRC` |
+| `RCC_AHB2ENR` | `0x34` | Các bit Enable cho `USB OTG FS`, `RNG` |
+| `RCC_AHB3ENR` | `0x38` | `FSMCEN` – cho phép clock bộ điều khiển bộ nhớ ngoài `FSMC` |
 | `RCC_APB1ENR` | `0x40` | Bật/tắt Clock Gating cho `TIM2..7`, `PWREN`, `I2C`, `USART2/3`, `DAC` |
 | `RCC_APB2ENR` | `0x44` | Bật/tắt Clock Gating cho `TIM1/8..11`, `USART1/6`, `SPI1`, `ADC1..3`, `SYSCFGEN` |
+| `RCC_BDCR` | `0x70` | `LSEON`, `LSERDY`, `LSEBYP`, `RTCSEL`, `RTCEN`, `BDRST` (điều khiển `LSE` và `RTC` thuộc Backup Domain) |
 | `RCC_CSR` | `0x74` | `LSION/LSIRDY` `[1:0]` và các cờ nguyên nhân Reset `[31:24]` |
+
+*Lưu ý: Bảng trên chỉ liệt kê các trường bit trọng tâm thường sử dụng trong phạm vi giáo trình, không thể hiện toàn bộ các bit Enable của từng thanh ghi. Khi cấu hình ngoại vi khác, cần tra cứu đầy đủ sơ đồ bit và mô tả thanh ghi tương ứng trong Reference Manual RM0090.*
+
+Khi cấu hình hệ thống xung nhịp ở mức thanh ghi, các thanh ghi trên phối hợp với nhau theo một trình tự chặt chẽ: trước tiên phần mềm dùng `RCC_CR` để bật nguồn dao động gốc (như `HSEON`) và chờ cờ sẵn sàng (`HSERDY`), sau đó cấu hình các hệ số `M, N, P, Q` và nguồn đầu vào trong `RCC_PLLCFGR` *(chỉ được phép ghi khi `PLLON = 0`)*, tiếp tục bật `PLLON` trong `RCC_CR` và chờ `PLLRDY`, rồi mới chuyển nguồn `SYSCLK` thông qua `SW` và kiểm tra xác nhận `SWS` trong `RCC_CFGR` (kèm thiết lập `HPRE`, `PPRE1`, `PPRE2`). Sau khi xung nhịp hệ thống đã ổn định, phần mềm mới cấp clock cho từng ngoại vi thông qua các thanh ghi `AHB1ENR`/`AHB2ENR`/`AHB3ENR`/`APB1ENR`/`APB2ENR` (và sử dụng `RCC_BDCR` hoặc `RCC_CSR` khi làm việc với các nguồn tần số thấp `LSE`/`LSI` và `RTC`). Trình tự khái quát này là cơ sở để sinh viên đối chiếu với mã nguồn cấu hình của CubeMX/HAL và tự triển khai ở các bài thực hành sau.
 
 ---
 
@@ -556,22 +600,23 @@ Thực hiện theo đúng quy trình chuẩn của giáo trình: **Điều kiệ
 
 ### 1.8.1 Điều kiện tiên quyết (`PWR Scale 1`, `Flash Latency 5WS`, `HSE_VALUE`)
 
-Trước khi chuyển `SYSCLK` lên `168 MHz`, bắt buộc phải đáp ứng đủ 3 điều kiện:
-1. **`HSE_VALUE = 8000000U`:** Khai báo đúng trong CubeMX / `stm32f4xx_hal_conf.h` / Preprocessor Symbols (tránh giá trị mặc định `25000000U` của thư viện ST làm sai toàn bộ thời gian hệ thống).
-2. **`PWR->CR` chọn Voltage Scale 1 (`VOS = 1`):** Bắt buộc khi chạy `168 MHz` trên STM32F407 *(F407 không có chế độ Over-drive như F42x/43x)*.
-3. **`FLASH->ACR` đặt `LATENCY = 5WS`:** Với dải nguồn `2.7 V – 3.6 V` và `168 MHz` (RM0090 Mục 3.5.1), phải cấu hình `5 Wait States` **trước** khi chuyển sang PLL; kết hợp bật `ICEN`, `DCEN`, `PRFTEN` (ART Accelerator).
+Trước khi chuyển `SYSCLK` lên `168 MHz` trên Kit F4VE, bắt buộc phải đáp ứng đủ ba điều kiện sau:
+
+1. **`HSE_VALUE = 8000000U`:** Khai báo đúng tần số danh định của thạch anh ngoài trên Kit F4VE. Hằng số phần mềm này được các hàm thư viện sử dụng để tính toán tần số clock hệ thống, chẳng hạn `SystemCoreClockUpdate()` và `HAL_RCC_GetSysClockFreq()`. Cần bảo đảm định nghĩa `HSE_VALUE` thống nhất giữa các thành phần chương trình có sử dụng hằng số này, đặc biệt là `stm32f4xx_hal_conf.h` và `system_stm32f4xx.c` *(tệp `system_stm32f4xx.c` mặc định dùng `25000000U` nếu chưa được định nghĩa lại qua cấu hình tiền xử lý của project hoặc trong tệp cấu hình)*. Nếu giữ giá trị mặc định `25000000U` trong khi phần cứng thực tế dùng thạch anh `8 MHz`, tần số `PLL` do phần cứng tạo ra không tự thay đổi, nhưng các phép tính tần số trong phần mềm (`SystemCoreClock`, `SysTick`, `HAL_Delay()`) sẽ sai lệch.
+2. **`PWR->CR` chọn Voltage Scale 1 (`VOS = 1`):** Đối với STM32F407, phải chọn `Voltage Scale 1` (`VOS = 1`) khi cấu hình `HCLK` lên đến `168 MHz`. Ở `Voltage Scale 2` (`VOS = 0`), tần số `HCLK` tối đa chỉ đạt `144 MHz`. Lưu ý rằng STM32F407 không sử dụng chế độ *Over-drive* như một số dòng STM32F42x/F43x.
+3. **`FLASH->ACR` đặt `LATENCY = 5WS`:** Với dải nguồn `2.7 V – 3.6 V` và tần số `HCLK` trong khoảng trên `150 MHz` đến `168 MHz` (RM0090 Bảng 11), phải cấu hình `5 Wait States` (`LATENCY = 5`) **trước** khi chuyển sang `PLL`. Đồng thời bật *Prefetch*, *Instruction Cache* và *Data Cache* thông qua các bit `PRFTEN`, `ICEN`, `DCEN` trong `FLASH_ACR`, hỗ trợ cơ chế tăng tốc truy cập Flash của `ART Accelerator`.
 
 ### 1.8.2 Triển khai bằng CubeMX & HAL (Project mẫu `STM32F407VET6_F4VE_BASE`)
 
 <div align="center">
 
-![Cấu hình Cây xung nhịp chuẩn trên STM32CubeMX](../images/ch02/fig_029.png)
+![Cấu hình Cây xung nhịp chuẩn trên STM32CubeMX](images/ch01/fig_1_21_cubemx_clock_tree_168mhz.png)
 
-*Hình 1.18 – Thiết lập Clock Tree chuẩn `168 MHz` trên STM32CubeMX từ `HSE = 8 MHz` (lưu ý đặt `/Q = /7` để `PLL48CK = 48 MHz`).*
+*Hình 1.21 – Thiết lập Clock Tree chuẩn `168 MHz` trên STM32CubeMX từ `HSE = 8 MHz` (lưu ý đặt `/Q = /7` để `PLL48CK = 48 MHz`).*
 
 </div>
 
-Mã nguồn `SystemClock_Config()` chuẩn do STM32CubeMX sinh ra cho thư viện **STM32CubeF4 HAL**:
+Trong một project HAL điển hình, hàm `HAL_Init()` được gọi trước `SystemClock_Config()`. Ở giai đoạn này, hệ thống thường vẫn đang sử dụng `HSI 16 MHz` làm nguồn clock và `SysTick` được cấu hình làm cơ sở thời gian cho HAL. Khi `SystemClock_Config()` thay đổi tần số `HCLK`, thư viện HAL sẽ cập nhật lại cấu hình `SysTick` để duy trì chu kỳ thời gian theo cấu hình mới *(trạng thái cụ thể trước `SystemClock_Config()` phụ thuộc vào mã khởi tạo thực tế của project mẫu)*. Dưới đây là mã nguồn `SystemClock_Config()` chuẩn do STM32CubeMX sinh ra cho thư viện **STM32CubeF4 HAL**:
 
 ```c
 void SystemClock_Config(void)
@@ -609,27 +654,37 @@ void SystemClock_Config(void)
 }
 ```
 
+Trình tự thực thi trong `SystemClock_Config()` tuân thủ các giới hạn hoạt động của phần cứng. Trước hết, chương trình bật clock cho khối `PWR` và chọn `Voltage Scale 1` để bảo đảm điều kiện cấp nguồn cho hệ thống khi `HCLK` đạt `168 MHz`. Tiếp theo, `HAL_RCC_OscConfig()` bật bộ dao động thạch anh ngoài `HSE`, chờ cờ **`HSERDY`** xác nhận nguồn clock đã sẵn sàng, sau đó cấu hình các hệ số của `Main PLL`, bật `PLL` và chờ cờ **`PLLRDY`**. Cuối cùng, `HAL_RCC_ClockConfig()` thiết lập số *Wait States* phù hợp cho Flash, cấu hình các bộ chia clock và chuyển nguồn `SYSCLK` sang `PLLCLK` sau khi kiểm tra `PLL` đã sẵn sàng; phần mềm chờ trạng thái **`SWS`** xác nhận nguồn clock mới đã được lựa chọn, sau đó cập nhật các bộ chia `APB` và cấu hình lại `SysTick` theo tần số `HCLK` mới *(trình tự chi tiết bên trong có thể thay đổi nhẹ theo phiên bản HAL)*. Như vậy, thư viện HAL đảm nhiệm các bước kiểm tra và phối hợp thao tác thanh ghi theo trình tự phù hợp với phần cứng, còn người lập trình chủ yếu khai báo các tham số cấu hình và kiểm tra giá trị trả về của từng hàm.
+
 ### 1.8.3 Kiểm chứng trên Keil Debugger
 
-Đặt 2 Breakpoint: **Mốc A** ngay trước `SystemClock_Config()` và **Mốc B** ngay sau `SystemClock_Config()`. Quan sát trong cửa sổ **System Viewer / SFRs (`RCC`, `FLASH`, `PWR`)** và **Watch (`SystemCoreClock`)**:
+Đặt 2 Breakpoint trong `main()`: **Mốc A** sau khi thực hiện `HAL_Init()`, ngay trước khi gọi `SystemClock_Config()`, và **Mốc B** ngay sau khi `SystemClock_Config()` trả về thành công (`HAL_OK`). Quan sát trong cửa sổ **System Viewer / SFRs (`RCC`, `FLASH`, `PWR`)** và **Watch (`SystemCoreClock`)**:
 
-| Đối tượng quan sát | Giá trị kỳ vọng tại Mốc A (mới vào `main`) | Giá trị kỳ vọng tại Mốc B (sau cấu hình) |
+| Đối tượng quan sát | Mốc A – sau `HAL_Init()`, trước cấu hình clock | Mốc B – sau cấu hình clock thành công |
 |---|---|---|
-| `SystemCoreClock` | `16000000` (`16 MHz` HSI) | **`168000000`** (`168 MHz`) |
-| `RCC->CR` | `HSION = 1, HSIRDY = 1, HSEON = 0, PLLON = 0` | `HSEON = HSERDY = PLLON = PLLRDY = 1` |
-| `RCC->PLLCFGR` | Giá trị mặc định sau Reset (`0x24003010`) | **`0x07402A04`** (`M=4, N=168, P=2, Q=7, HSE`) |
-| `RCC->CFGR` | `SWS = 00` (`HSI`), `HPRE = PPRE1 = PPRE2 = 0` | `SWS = 10` (`PLL`), `PPRE1 = 5` (`/4`), `PPRE2 = 4` (`/2`) |
-| `FLASH->ACR` | `LATENCY = 0` | `LATENCY = 5`, `PRFTEN = ICEN = DCEN = 1` |
-| `PWR->CR` (`VOS`) | `1` (mặc định Reset ở F407) | `1` (`Voltage Scale 1`) |
+| `SystemCoreClock` *(tần số `HCLK` do CMSIS tính toán)* | `16000000` nếu hệ thống đang dùng `HSI` và `HCLK = 16 MHz` | **`168000000`** (`168 MHz`) |
+| `RCC->CR` | `HSI` bật và sẵn sàng; `HSE`, `PLL` thường chưa bật trong project khởi tạo chuẩn | `HSEON = HSERDY = PLLON = PLLRDY = 1` |
+| `RCC->PLLCFGR` | Thường là giá trị mặc định `0x24003010` nếu startup code đã đưa `RCC` về trạng thái chuẩn | **`0x07402A04`** (`M=4, N=168, P=2, Q=7, HSE`) |
+| `RCC->CFGR` | `SWS = 00` nếu `SYSCLK` đang dùng `HSI`; các prescaler thường ở trạng thái `/1` | `SWS = 10` (`PLL`), `PPRE1 = 5` (`/4`), `PPRE2 = 4` (`/2`), `HPRE = /1` |
+| `FLASH->ACR` | Thường `LATENCY = 0` sau Reset | `LATENCY = 5`, `PRFTEN = ICEN = DCEN = 1` |
+| `PWR->CR` (`VOS`) | Đọc giá trị thực tế; không dùng làm điều kiện xác nhận clock tại Mốc A | `VOS = 1` (`Voltage Scale 1`) |
+
+Tại **Mốc A**, nếu project sử dụng trình tự khởi tạo chuẩn của STM32CubeF4 và chưa thực hiện thay đổi clock trong `main()`, hệ thống thường đang sử dụng `HSI 16 MHz`; khi đó `SystemCoreClock` có giá trị `16000000` và `SWS` phản ánh `HSI` là nguồn clock hệ thống. Các giá trị còn lại cần được đối chiếu trực tiếp với mã nguồn `SystemInit()`, `HAL_Init()` và cấu hình startup thực tế của project đang dùng, thay vì giả định mọi project đều có trạng thái giống hệt nhau.
+
+Tại **Mốc B**, sau khi `SystemClock_Config()` trả về `HAL_OK`, hệ thống phải đạt cấu hình mục tiêu trên Kit F4VE: `HCLK = 168 MHz`, `PCLK1 = 42 MHz`, `PCLK2 = 84 MHz`; `Main PLL` sử dụng `HSE 8 MHz` với các hệ số `M = 4`, `N = 168`, `P = 2`, `Q = 7`. Lưu ý rằng trong cấu hình này, `SystemCoreClock` bằng `168 MHz` là vì `HCLK` được đặt bằng `SYSCLK` thông qua bộ chia `AHB` bằng `1`; khi thay đổi bộ chia `AHB`, biến `SystemCoreClock` phản ánh tần số `HCLK` chứ không nhất thiết bằng `SYSCLK`. Để phân biệt lỗi cấu hình phần cứng với lỗi tính toán tần số trong phần mềm, sinh viên cần kiểm tra đồng thời các trường thanh ghi: `RCC->CFGR.SWS` (nguồn `SYSCLK` thực tế), `RCC->PLLCFGR` (hệ số PLL), `RCC->CFGR.HPRE`/`PPRE1`/`PPRE2` (bộ chia bus), `FLASH->ACR.LATENCY` (số *Wait States*) và `PWR->CR.VOS` (*Voltage Scale*).
+
+**Kiểm chứng độc lập bằng ngõ xuất `MCO2` *(Mở rộng)*:** Ngoài việc quan sát các thanh ghi trong Keil Debugger, có thể kiểm chứng độc lập tần số `SYSCLK` trên phần cứng bằng cách xuất clock ra chân `MCO2` (`PC9` thông qua chức năng *Alternate Function*). Khi chọn `SYSCLK` làm nguồn cho `MCO2` với bộ chia `/4`, tần số tín hiệu đo được tại `PC9` bằng $f_{\text{MCO2}} = f_{\text{SYSCLK}} / 4 = 168 / 4 = 42\text{ MHz}$. Sử dụng máy hiện sóng hoặc thiết bị đo tần số phù hợp để quan sát xung tại `PC9` giúp xác nhận tín hiệu clock thực tế trên chip khớp với giá trị phần mềm tính toán.
 
 ### 1.8.4 Đối chiếu cấu hình bằng CMSIS-Device (thanh ghi trực tiếp)
 
-Sau khi đã chạy và thấy kết quả HAL trên Debugger, đoạn mã dưới đây giúp đối chiếu từng thao tác HAL xuống thanh ghi phần cứng thông qua các định nghĩa chuẩn của **CMSIS-Device** (`stm32f407xx.h`):
+Ở thời điểm Buổi 01, sinh viên chưa học sâu về toán tử bit và con trỏ thanh ghi (sẽ học ở **Chương 02**); vì vậy, đoạn mã dưới đây dùng để **đối chiếu trực quan** xem các hàm HAL ở Mục 1.8.2 đang tác động xuống những thanh ghi phần cứng nào thông qua các định nghĩa chuẩn của **CMSIS-Device** (`stm32f407xx.h`), sau khi đã chạy và quan sát kết quả HAL trên Debugger.
+
+Đoạn chương trình CMSIS-Device này được xây dựng với giả thiết hệ thống vừa khởi động, đang sử dụng `HSI` làm `SYSCLK` và `Main PLL` chưa được bật (`PLLON = 0`). Đây là chương trình minh họa quá trình cấu hình clock ban đầu, không phải hàm thay đổi clock có thể gọi tùy ý trong mọi trạng thái hoạt động. Theo yêu cầu phần cứng, các hệ số trong `RCC->PLLCFGR` chỉ được thay đổi khi `PLL` đã tắt; nếu cần thay đổi cấu hình `PLL` khi hệ thống đang chạy, chương trình phải chuyển `SYSCLK` sang nguồn clock khác, tắt `PLL` và chờ `PLL` dừng (`PLLRDY = 0`) trước khi ghi cấu hình mới.
 
 ```c
 #include "stm32f4xx.h"
 
-#define CLK_TIMEOUT 500000UL
+#define CLK_TIMEOUT 500000UL // Giới hạn số vòng lặp, không phải thời gian ms
 
 uint32_t SystemClock_Config_CMSIS(void)
 {
@@ -637,7 +692,7 @@ uint32_t SystemClock_Config_CMSIS(void)
 
     /* 1. Bật clock PWR và chọn Voltage Scale 1 */
     RCC->APB1ENR |= RCC_APB1ENR_PWREN;
-    (void)RCC->APB1ENR;
+    __DSB();
     PWR->CR |= PWR_CR_VOS;
 
     /* 2. Bật HSE và chờ HSERDY */
@@ -647,6 +702,7 @@ uint32_t SystemClock_Config_CMSIS(void)
     if ((RCC->CR & RCC_CR_HSERDY) == 0U) { RCC->CR &= ~RCC_CR_HSEON; return 1U; }
 
     /* 3. Cấu hình Flash Latency 5WS + ART Accelerator TRƯỚC khi tăng SYSCLK */
+    /* Ghi toàn bộ cấu hình khởi tạo; khi sửa riêng LATENCY lúc đang chạy cần đọc-sửa-ghi */
     FLASH->ACR = FLASH_ACR_ICEN | FLASH_ACR_DCEN | FLASH_ACR_PRFTEN | FLASH_ACR_LATENCY_5WS;
     if ((FLASH->ACR & FLASH_ACR_LATENCY) != FLASH_ACR_LATENCY_5WS) { return 2U; }
 
@@ -654,7 +710,7 @@ uint32_t SystemClock_Config_CMSIS(void)
     RCC->CFGR &= ~(RCC_CFGR_HPRE | RCC_CFGR_PPRE1 | RCC_CFGR_PPRE2);
     RCC->CFGR |= (RCC_CFGR_HPRE_DIV1 | RCC_CFGR_PPRE1_DIV4 | RCC_CFGR_PPRE2_DIV2);
 
-    /* 5. Cấu hình Main PLL (M=4, N=168, P=2 [00], Q=7, nguồn HSE) */
+    /* 5. Cấu hình Main PLL (M=4, N=168, P=2 [00], Q=7, nguồn HSE; chỉ ghi khi PLLON = 0) */
     RCC->PLLCFGR = (4U << RCC_PLLCFGR_PLLM_Pos)
                  | (168U << RCC_PLLCFGR_PLLN_Pos)
                  | (0U << RCC_PLLCFGR_PLLP_Pos)
@@ -680,15 +736,21 @@ uint32_t SystemClock_Config_CMSIS(void)
 }
 ```
 
+Các giá trị trả về `1U`, `2U`, `3U`, `4U` dùng để phân biệt các tình huống lỗi trong quá trình cấu hình clock, lần lượt tương ứng với `HSE` không sẵn sàng, `Flash Latency` không được thiết lập đúng, `PLL` không khóa và không chuyển được `SYSCLK` sang `PLL`. Đây là ví dụ minh họa cơ chế kiểm tra lỗi bằng giới hạn số vòng lặp (`CLK_TIMEOUT`, phụ thuộc tần số CPU và mức tối ưu trình biên dịch chứ không phải khoảng thời gian mili-giây cố định). Trong ứng dụng thực tế, không nên xem việc trả về mã lỗi là đã hoàn tất quá trình phục hồi hệ thống (ví dụ khi chuyển `SYSCLK` thất bại, `PLL` có thể vẫn đang bật); chương trình gọi hàm cần có phương án xử lý phù hợp như tiếp tục duy trì `HSI` nếu còn hoạt động, ghi nhận nguyên nhân lỗi và tránh thực hiện các tác vụ phụ thuộc vào tần số clock chưa được xác nhận.
+
+Ở bước cuối cùng, `SystemCoreClockUpdate()` đọc lại các thanh ghi cấu hình clock hiện tại để tính lại biến phần mềm `SystemCoreClock`, hoàn toàn không làm thay đổi nguồn dao động hay bộ chia phần cứng. Việc cập nhật chính xác biến này rất quan trọng đối với `SysTick` và các thư viện sử dụng tần số `HCLK` làm tham số tính toán thời gian. Đồng thời, trong ví dụ khởi tạo từ trạng thái ban đầu này, chương trình gán trực tiếp toàn bộ cấu hình cho `FLASH->ACR`; khi chỉ cần thay đổi riêng trường `LATENCY` trong một chương trình đang hoạt động, cần dùng thao tác đọc–sửa–ghi để bảo toàn các bit điều khiển khác. Như vậy, dù triển khai bằng API của thư viện **HAL** (`SystemClock_Config()`) hay thanh ghi trực tiếp qua **CMSIS-Device**, đích tác động phần cứng cuối cùng đều trùng khớp trên các thanh ghi `PWR->CR`, `FLASH->ACR`, `RCC->CR`, `RCC->PLLCFGR` và `RCC->CFGR` như đã kiểm chứng tại **Mốc B** trên Debugger.
+
 ---
 
 ## 1.9 Tổng kết, câu hỏi ôn tập và bài tập
 
 ### 1.9.1 Tóm tắt chương
-1. **Lõi Cortex-M4 & Thực thi:** Kiến trúc Harvard cải tiến, Pipeline 3 tầng, tập lệnh Thumb/Thumb-2, có FPU/DSP; vận hành ở **`Thread Mode`** (chương trình chính) và **`Handler Mode`** (Exception/ISR) với cơ chế tự động cất/rút **Stack Frame** 8 thanh ghi và `EXC_RETURN` trong `LR`.
-2. **Bus Matrix & Memory Map:** 8 Masters / 7 Slaves cho phép CPU và DMA chạy song song trên các Slave khác nhau; nhớ giới hạn **`CCM RAM` (`0x1000 0000`) không truy cập được bởi DMA**.
-3. **Khởi động, Reset & Nguồn:** Phân biệt **Reset** (kiểm tra nguyên nhân qua `RCC->CSR` và xóa bằng `RMVF`), **Boot** (`BOOT0/1` ánh xạ `0x0000 0000` → `MSP` & `PC` → `Reset_Handler` → `SystemInit()` → `.data/.bss` → `main()`), và 4 chế độ nguồn (`Run`, `Sleep`, `Stop`, `Standby`).
-4. **Clock Tree chuẩn `168 MHz`:** Luôn bật `Clock Gating` trước khi cấu hình ngoại vi; dùng `HSE = 8 MHz` (`HSE_VALUE = 8000000U`), `M=4, N=168, P=2, Q=7`, `PWR Scale 1`, `FLASH 5WS`, cho `PCLK1 = 42 MHz` (`TIM_APB1 = 84 MHz`) và `PCLK2 = 84 MHz` (`TIM_APB2 = 168 MHz`).
+
+Chương 01 hệ thống hóa bốn trụ cột vận hành của vi điều khiển `STM32F407VET6` trước khi đi vào lập trình từng ngoại vi. Ở tầng lõi xử lý, kiến trúc Harvard cải tiến kết hợp đường ống Pipeline 3 tầng và tập lệnh Thumb-2 cho phép nạp lệnh và xử lý dữ liệu hiệu quả, trong khi hai chế độ `Thread Mode` / `Handler Mode` cùng cặp con trỏ `MSP`/`PSP` và cơ chế `Stacking` tự động giúp CPU chuyển đổi mượt mà và an toàn giữa chương trình chính và trình phục vụ ngắt.
+
+Để kết nối lõi xử lý với bộ nhớ và ngoại vi, hệ thống bus `I-Code`, `D-Code`, `S-Bus` đi qua Ma trận Bus đa tầng (`8 Masters / 7 Slaves`) định tuyến vào không gian địa chỉ `4 GB` thống nhất (`Memory-Mapped I/O`). Trong bản đồ bộ nhớ đó, cần ghi nhớ sự phân tách vai trò giữa `Flash`, `SRAM1`/`SRAM2` và đặc biệt là giới hạn phần cứng của `CCM RAM` (`0x1000 0000`) không kết nối qua Bus Matrix nên không thể dùng cho DMA.
+
+Khi cấp nguồn hoặc xuất hiện Reset (có thể nhận diện nguyên nhân qua `RCC->CSR` trước khi xóa bằng `RMVF`), phần cứng chốt mức `BOOT0`/`BOOT1` để ánh xạ bộ nhớ khởi động về `0x0000 0000`, nạp `MSP` và nhảy tới `Reset_Handler` thực thi `SystemInit()`, sao chép `.data`, xóa `.bss` rồi mới vào `main()`. Cuối cùng, khối `RCC` quản lý `Clock Gating` cho từng ngoại vi và nhân tần số từ thạch anh ngoài `HSE = 8 MHz` qua `Main PLL` (`M = 4, N = 168, P = 2, Q = 7`) để tạo cấu hình chuẩn `SYSCLK = HCLK = 168 MHz`, `PCLK1 = 42 MHz` (`TIM_APB1 = 84 MHz`) và `PCLK2 = 84 MHz` (`TIM_APB2 = 168 MHz`) làm nền tảng thống nhất cho toàn bộ các chương tiếp theo.
 
 ### 1.9.2 Câu hỏi ôn tập
 1. Giải thích vì sao kiến trúc Harvard cải tiến trên STM32F407 vẫn có thể xảy ra tranh chấp bus khi CPU và DMA hoạt động đồng thời.
@@ -704,8 +766,8 @@ uint32_t SystemClock_Config_CMSIS(void)
 2. **Bài tập 2 (Tính toán PLL & Thanh ghi):** Một bo mạch dùng thạch anh `HSE = 12 MHz`. Tính `M, N, P, Q` để đạt `SYSCLK = 168 MHz`, `PLL48CK = 48 MHz` với `f_VCO_IN = 2 MHz`, và tính giá trị thập lục phân của `RCC_PLLCFGR` *(Đáp số tham chiếu: `M=6, N=168, P=2, Q=7`, `RCC_PLLCFGR = 0x07402A06`)*.
 3. **Bài tập 3 (Tính toán Timer Clock):** Với `TIM_APB1 = 84 MHz` và `TIM_APB2 = 168 MHz`:
    - Tính `TIM6->PSC` và `TIM6->ARR` để tạo chu kỳ tràn `T = 0,5 s` với `f_CNT = 10 kHz` *(Đáp số: `PSC = 8399, ARR = 4999`)*.
-   - Đặt `TIM1->PSC = 0`, tính `TIM1->ARR` để tạo tần số PWM `20 kHz` *(Đáp số: `ARR = 8399`)*.
-4. **Bài tập 4 (Quan sát Exception & Stack):** Cấu hình 1 ngắt bất kỳ (hoặc `SysTick`), đặt Breakpoint bên trong `SysTick_Handler`. Khi CPU dừng trong ISR, quan sát cửa sổ **Registers** (`xPSR.IPSR`, `LR = EXC_RETURN`, `SP = MSP`) và xem 8 từ `Stack Frame` tại địa chỉ `MSP` trong cửa sổ **Memory**.
+   - Đặt `TIM1->PSC = 0`, tính `TIM1->ARR` để tạo chu kỳ tràn `T = 50 µs` (`f_UEV = 20 kHz`) *(Đáp số: `ARR = 8399`)*.
+4. **Bài tập 4 (Quan sát Exception & Stack):** Mở dự án mẫu `STM32F407VET6_F4VE_BASE` (đã kích hoạt sẵn ngắt `SysTick 1 ms` trong `HAL_Init()`), đặt Breakpoint bên trong hàm `SysTick_Handler()` tại tệp `stm32f4xx_it.c`. Khi CPU dừng trong ISR, quan sát cửa sổ **Registers** (`xPSR.IPSR`, `LR = EXC_RETURN`, `SP = MSP`) và xem 8 từ `Stack Frame` tại địa chỉ `MSP` trong cửa sổ **Memory**.
 5. **Bài tập 5 (Phân tích nguyên nhân Reset qua `RCC_CSR`):** Viết đoạn mã đọc `RCC->CSR` ngay đầu `main()` lưu vào biến toàn cục `g_reset_flags` rồi xóa cờ bằng `RCC->CSR |= RCC_CSR_RMVF;`. Thực hiện 3 tình huống: (a) Rút/cắm nguồn USB, (b) Nhấn nút `RESET` (`NRST`), (c) Gọi `NVIC_SystemReset()`. Quan sát cờ tương ứng trên Watch.
 
 ### 1.9.4 Tài liệu tham khảo
@@ -717,7 +779,7 @@ uint32_t SystemClock_Config_CMSIS(void)
 ---
 
 > [!NAV] **ĐIỀU HƯỚNG GIÁO TRÌNH STM32F407**
-> [← Chương 00: Lời nói đầu & Khung đề cương](Chương%2000%20-%20Lời%20nói%20đầu%20và%20Khung%20đề%20cương%20chi%20tiết.md) | [[Dashboard - Giáo trình STM32F407|🏠 Dashboard]] | [Chương 03: Cơ sở ngôn ngữ C trong lập trình Bare-Metal →](Chương%2003%20-%20Cơ%20sở%20ngôn%20ngữ%20C%20trong%20lập%20trình%20Bare-Metal.md)
+> [← Chương 00: Lời nói đầu & Khung đề cương](Chương%2000%20(Mới)%20-%20Lời%20nói%20đầu%20và%20Khung%20đề%20cương%20chi%20tiết.md) | [[Dashboard - Giáo trình STM32F407|🏠 Dashboard]] | [Chương 02: Cơ sở ngôn ngữ C trong lập trình Bare-Metal →](Chương%2002%20(Mới)%20-%20Cơ%20sở%20ngôn%20ngữ%20C%20trong%20lập%20trình%20Bare-Metal.md)
 
 ---
 
